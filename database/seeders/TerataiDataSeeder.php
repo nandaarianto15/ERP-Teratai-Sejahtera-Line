@@ -151,43 +151,27 @@ class TerataiDataSeeder extends Seeder
             Role::updateOrCreate(['slug' => $role['slug']], $role);
         }
 
-        // Kredensial testing lokal (file di-.gitignore). Password Developer awal = alenkosa123.
+        // Kredensial testing lokal (file di-.gitignore).
+        // 5 akun perusahaan: email @tsl.com dengan kata sandi awal default "password".
+        // Akun Developer terpisah: devtsl@alenkosa.com / alenkosa123 (tidak ditampilkan di pilihan login).
         $credPath = base_path('.credentials.local.json');
-        // Baca kredensial yang sudah ada (dipetakan per email) agar seed ulang tidak merotasi password.
-        $credentials = [];
-        if (is_file($credPath)) {
-            $decoded = json_decode((string) file_get_contents($credPath), true);
-            foreach ((is_array($decoded) ? ($decoded['accounts'] ?? []) : []) as $row) {
-                if (! empty($row['email']) && ! empty($row['initial_password'])) {
-                    $credentials[$row['email']] = $row['initial_password'];
-                }
-            }
-        }
 
         $accounts = [
-            ['key' => 'direktur', 'name' => 'H. Syarif', 'email' => 'direktur@tsl.co.id', 'role' => 'direktur'],
-            ['key' => 'administrator', 'name' => 'Administrator Sistem', 'email' => 'administrator@tsl.co.id', 'role' => 'administrator'],
-            ['key' => 'operasional', 'name' => 'Kepala Operasional', 'email' => 'operasional@tsl.co.id', 'role' => 'operasional'],
-            ['key' => 'finance', 'name' => 'Staf Keuangan', 'email' => 'finance@tsl.co.id', 'role' => 'finance'],
-            ['key' => 'hr_inventory', 'name' => 'HR & Inventory', 'email' => 'hrinventory@tsl.co.id', 'role' => 'hr_inventory'],
-            ['key' => 'developer', 'name' => 'Developer Alenkosa', 'email' => 'devtsl@alenkosa.com', 'role' => 'developer'],
+            ['key' => 'direktur', 'name' => 'H. Syarif', 'email' => 'direktur@tsl.com', 'role' => 'direktur', 'password' => 'password'],
+            ['key' => 'administrator', 'name' => 'Administrator Sistem', 'email' => 'administrator@tsl.com', 'role' => 'administrator', 'password' => 'password'],
+            ['key' => 'operasional', 'name' => 'Kepala Operasional', 'email' => 'operasional@tsl.com', 'role' => 'operasional', 'password' => 'password'],
+            ['key' => 'finance', 'name' => 'Staf Keuangan', 'email' => 'finance@tsl.com', 'role' => 'finance', 'password' => 'password'],
+            ['key' => 'hr_inventory', 'name' => 'HR & Inventory', 'email' => 'hrinventory@tsl.com', 'role' => 'hr_inventory', 'password' => 'password'],
+            ['key' => 'developer', 'name' => 'Developer Alenkosa', 'email' => 'devtsl@alenkosa.com', 'role' => 'developer', 'password' => (string) env('TSL_DEV_PASSWORD', 'alenkosa123')],
         ];
 
         foreach ($accounts as $acc) {
-            if (empty($credentials[$acc['email']])) {
-                $password = $acc['role'] === 'developer'
-                    ? (string) env('TSL_DEV_PASSWORD', 'alenkosa123')
-                    : 'Tsl!'.Str::random(8).'9a'.Str::random(2);
-                $credentials[$acc['email']] = $password;
-            }
-            $password = (string) $credentials[$acc['email']];
-
             $user = User::updateOrCreate(
                 ['email' => $acc['email']],
                 [
                     'name' => $acc['name'],
-                    'password' => Hash::make($password),
-                    'must_change_password' => true,
+                    'password' => Hash::make($acc['password']),
+                    'must_change_password' => false,
                     'is_active' => true,
                     'email_verified_at' => now(),
                 ]
@@ -196,11 +180,18 @@ class TerataiDataSeeder extends Seeder
             $this->users[$acc['key']] = $user;
         }
 
+        // Bersihkan akun lama yang emailnya sudah tidak dipakai (mis. domain lama).
+        $activeEmails = array_column($accounts, 'email');
+        User::whereNotIn('email', $activeEmails)->get()->each(function (User $stale) {
+            $stale->roles()->detach();
+            $stale->delete();
+        });
+
         $payload = [
             // catatan: hanya untuk pengujian lokal, JANGAN di-commit (lihat .gitignore)
             'company' => self::COMPANY,
             'generated_at' => now()->toDateTimeString(),
-            'note' => 'Kata sandi awal - wajib diganti saat login pertama.',
+            'note' => 'Kata sandi awal default akun perusahaan: password.',
             'accounts' => [],
         ];
         foreach ($accounts as $acc) {
@@ -208,7 +199,7 @@ class TerataiDataSeeder extends Seeder
                 'role' => Role::where('slug', $acc['role'])->value('name'),
                 'name' => $acc['name'],
                 'email' => $acc['email'],
-                'initial_password' => $credentials[$acc['email']],
+                'initial_password' => $acc['password'],
             ];
         }
         file_put_contents($credPath, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
@@ -224,7 +215,7 @@ class TerataiDataSeeder extends Seeder
             'address' => 'Jl. Mulawarman No. 23, Samarinda, Kalimantan Timur',
             'city' => 'Samarinda',
             'phone' => '(0541) 731034',
-            'email' => 'admin@tertaisejahteraline.co.id',
+            'email' => 'admin@tsl.com',
         ]);
 
         $settings = [

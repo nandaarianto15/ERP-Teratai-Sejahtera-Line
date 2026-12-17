@@ -7,7 +7,6 @@ export interface User {
     is_developer?: boolean;
     permissions?: string[];
     can_batch?: boolean;
-    must_change_password?: boolean;
 }
 
 export interface WatermarkPayload {

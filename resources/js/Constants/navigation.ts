@@ -152,13 +152,14 @@ export function visibleNavGroups(userRoles: string[]): NavGroup[] {
         .filter((group) => group.items.length > 0);
 }
 
+// Pilihan akun awal di halaman login: hanya 5 akun perusahaan.
+// Akun Developer (devtsl@alenkosa.com) sengaja tidak ditampilkan di daftar login.
 export const DEMO_ACCOUNTS = [
-    { role: 'Direktur', email: 'direktur@tsl.co.id' },
-    { role: 'Administrator', email: 'administrator@tsl.co.id' },
-    { role: 'Operasional', email: 'operasional@tsl.co.id' },
-    { role: 'Finance', email: 'finance@tsl.co.id' },
-    { role: 'HR / Inventory', email: 'hrinventory@tsl.co.id' },
-    { role: 'Developer', email: 'devtsl@alenkosa.com' },
+    { role: 'Direktur', email: 'direktur@tsl.com' },
+    { role: 'Administrator', email: 'administrator@tsl.com' },
+    { role: 'Operasional', email: 'operasional@tsl.com' },
+    { role: 'Finance', email: 'finance@tsl.com' },
+    { role: 'HR / Inventory', email: 'hrinventory@tsl.com' },
 ];
 
 // label status (pusat, dipakai seluruh UI)

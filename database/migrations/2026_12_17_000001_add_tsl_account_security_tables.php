@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             if (! Schema::hasColumn('users', 'must_change_password')) {
-                $table->boolean('must_change_password')->default(true)->after('password');
+                $table->boolean('must_change_password')->default(false)->after('password');
             }
             if (! Schema::hasColumn('users', 'is_active')) {
                 $table->boolean('is_active')->default(true)->after('must_change_password');

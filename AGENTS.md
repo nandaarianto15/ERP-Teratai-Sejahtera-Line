@@ -17,8 +17,8 @@ php artisan migrate:fresh --seed
 
 ## Aturan penting
 
-- **6 akun awal**: `direktur@tsl.co.id` (Direktur), `administrator@tsl.co.id`, `operasional@tsl.co.id`, `finance@tsl.co.id`, `hrinventory@tsl.co.id`, dan `devtsl@alenkosa.com` (Developer, password awal `alenkosa123`). Password sementara 5 akun perusahaan ada di `.credentials.local.json` (gitignored) — jangan commit.
-- Semua akun wajib ganti password saat login pertama (`must_change_password`, middleware `EnsurePasswordChanged`, halaman `/ganti-password`).
+- **6 akun awal**: `direktur@tsl.com` (Direktur), `administrator@tsl.com`, `operasional@tsl.com`, `finance@tsl.com`, `hrinventory@tsl.com`, dan `devtsl@alenkosa.com` (Developer, password awal `alenkosa123`). Password awal 5 akun perusahaan adalah `password` (panel Akun awal di halaman login hanya menampilkan 5 akun ini; akun Developer tidak ditampilkan).
+- Tidak ada fitur paksa ganti kata sandi saat login pertama. Login langsung ke dasbor; pengguna dapat mengganti kata sandi sendiri via menu Profil. Middleware `EnsureActiveAccount` hanya menolak akun nonaktif.
 - Tidak ada role `super_admin`. Role: `direktur`, `administrator`, `operasional`, `finance`, `hr_inventory`, `developer`.
 - **Batch export/download HANYA Developer**: `documents.batch_download`, `reports.batch_export`; endpoint `/dokumen/export/zip`, `/laporan/export/batch`, `/analytics/export/batch`. Ditolak `403` untuk role lain (frontend + backend). Dicatat di `batch_export_logs` dan `dev_activity_logs`.
 - **Tidak ada pratinjau PDF** di seluruh aplikasi (tidak ada route `/dokumen/{id}/preview`, tidak ada iframe/modal PDF). Hanya gambar JPG/PNG (`/dokumen/{id}/gambar`) yang boleh inline. Dokumen PDF diunduh (attachment).
@@ -36,7 +36,7 @@ php artisan migrate:fresh --seed
 
 - `app/Http/Controllers/` — Dashboard, Document, Fleet, Voyage, Operations, Approvals, Finance, Inventory, Hr, Payroll, Attendance, Analytics, Reports, AuditTrail, Settings, Developer.
 - `app/Services/` — DocumentFileService (metadata berkas), DocumentArchiveService, DocumentCompletenessService, NumberingService, VoyageWorkflowService, CrewComplianceService, JournalService, PayrollService, ReminderService, PermissionCatalog, BatchExportLogger.
-- `app/Http/Middleware/` — HandleInertiaRequests, EnsurePasswordChanged, EnsureDeveloper.
+- `app/Http/Middleware/` — HandleInertiaRequests, EnsureActiveAccount, EnsureDeveloper.
 - `database/seeders/TerataiDataSeeder.php` + `RbacPermissionSeeder.php`.
 - Test utama: `tests/Feature/TerataiSejahteraLinesTest.php`.
 
@@ -47,4 +47,4 @@ php artisan migrate:fresh --seed
 - PowerShell `Set-Content -Encoding UTF8` menulis BOM → fatal PHP; gunakan `[System.IO.File]::WriteAllText(..., UTF8Encoding($false))`.
 - Test memakai MySQL test DB dari `phpunit.xml`; pastikan `teratai_sejahtera_lines_test` ada.
 - `Role::permissionCodes()` di-cache 10 menit; `RbacPermissionSeeder` melakukan `Cache::forget` per role.
-- Seeder membaca `.credentials.local.json` per email agar seed ulang tidak merotasi password awal.
+- Seeder menulis ringkasan kredensial lokal ke `.credentials.local.json` (gitignored); password awal akun perusahaan selalu `password`, Developer `alenkosa123`.

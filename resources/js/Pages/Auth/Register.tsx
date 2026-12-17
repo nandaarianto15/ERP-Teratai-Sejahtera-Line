@@ -53,7 +53,7 @@ export default function Register() {
                         value={data.email}
                         autoComplete="username"
                         onChange={(e) => setData('email', e.target.value)}
-                        placeholder="nama@tsl.co.id"
+                        placeholder="nama@tsl.com"
                         size="large"
                     />
                 </Form.Item>

@@ -63,19 +63,16 @@ class TerataiSejahteraLinesTest extends TestCase
     private function user(string $roleOrEmail): User
     {
         $emails = [
-            'direktur' => 'direktur@tsl.co.id',
-            'administrator' => 'administrator@tsl.co.id',
-            'operasional' => 'operasional@tsl.co.id',
-            'finance' => 'finance@tsl.co.id',
-            'hr_inventory' => 'hrinventory@tsl.co.id',
+            'direktur' => 'direktur@tsl.com',
+            'administrator' => 'administrator@tsl.com',
+            'operasional' => 'operasional@tsl.com',
+            'finance' => 'finance@tsl.com',
+            'hr_inventory' => 'hrinventory@tsl.com',
             'developer' => 'devtsl@alenkosa.com',
         ];
         $email = $emails[$roleOrEmail] ?? $roleOrEmail;
-        $user = User::where('email', $email)->firstOrFail();
-        // Lewati gerbang ganti-password untuk pengujian modul (gerbang diuji terpisah).
-        $user->forceFill(['must_change_password' => false])->save();
 
-        return $user->fresh();
+        return User::where('email', $email)->firstOrFail();
     }
 
     private function pdfBytes(int $padding = 0): string
@@ -120,17 +117,18 @@ class TerataiSejahteraLinesTest extends TestCase
         // 5 akun perusahaan + 1 Developer terpisah.
         $this->assertSame('developer', User::where('email', 'devtsl@alenkosa.com')->firstOrFail()->roles->first()->slug);
         foreach ([
-            'direktur@tsl.co.id' => 'direktur',
-            'administrator@tsl.co.id' => 'administrator',
-            'operasional@tsl.co.id' => 'operasional',
-            'finance@tsl.co.id' => 'finance',
-            'hrinventory@tsl.co.id' => 'hr_inventory',
+            'direktur@tsl.com' => 'direktur',
+            'administrator@tsl.com' => 'administrator',
+            'operasional@tsl.com' => 'operasional',
+            'finance@tsl.com' => 'finance',
+            'hrinventory@tsl.com' => 'hr_inventory',
         ] as $email => $role) {
             $user = User::where('email', $email)->firstOrFail();
             $this->assertSame([$role], $user->roles->pluck('slug')->all());
-            $this->assertTrue($user->must_change_password);
-            $this->assertNotSame($this->passwordFor($email), $user->password, 'Password harus tersimpan sebagai hash.');
-            $this->assertTrue(Hash::check($this->passwordFor($email), $user->password));
+            $this->assertFalse((bool) $user->must_change_password);
+            $this->assertSame('password', $this->passwordFor($email));
+            $this->assertNotSame('password', $user->password, 'Password harus tersimpan sebagai hash.');
+            $this->assertTrue(Hash::check('password', $user->password));
         }
         $dev = User::where('email', 'devtsl@alenkosa.com')->firstOrFail();
         $this->assertTrue(Hash::check('alenkosa123', $dev->password));
@@ -177,43 +175,40 @@ class TerataiSejahteraLinesTest extends TestCase
         }
     }
 
-    public function test_first_login_forces_password_change_for_all_initial_accounts(): void
+    public function test_all_initial_accounts_can_login_with_default_password_and_reach_dashboard(): void
     {
-        // Developer: password awal wajib alenkosa123.
+        // Developer: password awal alenkosa123, langsung ke dashboard (tanpa paksa ganti sandi).
         $this->post('/login', ['email' => 'devtsl@alenkosa.com', 'password' => 'alenkosa123'])
-            ->assertRedirect('/ganti-password');
+            ->assertRedirect('/dashboard');
         $this->assertAuthenticated();
-        $this->get('/dashboard')->assertRedirect('/ganti-password');
-        $this->get('/pengaturan')->assertRedirect('/ganti-password');
-
-        // Password baru tidak boleh sama dengan password awal.
-        $this->put('/ganti-password', [
-            'current_password' => 'alenkosa123',
-            'password' => 'alenkosa123',
-            'password_confirmation' => 'alenkosa123',
-        ])->assertSessionHasErrors('password');
-
-        $this->put('/ganti-password', [
-            'current_password' => 'alenkosa123',
-            'password' => 'GantiBaru2026',
-            'password_confirmation' => 'GantiBaru2026',
-        ])->assertRedirect('/dashboard');
-
-        $dev = User::where('email', 'devtsl@alenkosa.com')->firstOrFail();
-        $this->assertFalse($dev->must_change_password);
-        $this->assertTrue(Hash::check('GantiBaru2026', $dev->password));
         $this->get('/dashboard')->assertOk();
+        $this->get('/pengaturan')->assertOk();
         $this->post('/logout');
+        $this->assertGuest();
 
-        // Lima akun perusahaan dapat login dengan password sementara dari file kredensial.
-        foreach (['direktur@tsl.co.id', 'administrator@tsl.co.id', 'operasional@tsl.co.id', 'finance@tsl.co.id', 'hrinventory@tsl.co.id'] as $email) {
-            $this->post('/login', ['email' => $email, 'password' => $this->passwordFor($email)])
-                ->assertRedirect('/ganti-password');
+        // Lima akun perusahaan: email @tsl.com, password default "password", langsung ke dashboard.
+        foreach (['direktur@tsl.com', 'administrator@tsl.com', 'operasional@tsl.com', 'finance@tsl.com', 'hrinventory@tsl.com'] as $email) {
+            $this->assertSame('password', $this->passwordFor($email));
+            $this->post('/login', ['email' => $email, 'password' => 'password'])
+                ->assertRedirect('/dashboard');
             $this->assertAuthenticated();
-            $this->assertTrue(User::where('email', $email)->firstOrFail()->must_change_password);
+            $this->get('/dashboard')->assertOk();
             $this->post('/logout');
             $this->assertGuest();
         }
+
+        // Password salah tetap ditolak.
+        $this->post('/login', ['email' => 'direktur@tsl.com', 'password' => 'salah'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        // Fitur paksa ganti kata sandi pertama sudah dihapus.
+        $this->assertFalse(Route::has('password.force.edit'));
+        $this->actingAs($this->user('direktur'));
+        $this->get('/ganti-password')->assertNotFound();
+        $this->assertFileDoesNotExist(app_path('Http/Controllers/Auth/ForcePasswordController.php'));
+        $this->assertFileDoesNotExist(app_path('Http/Middleware/EnsurePasswordChanged.php'));
+        $this->assertFileDoesNotExist(resource_path('js/Pages/Auth/ForceChangePassword.tsx'));
     }
 
     public function test_director_can_access_all_company_modules_and_detail_pages(): void
@@ -293,14 +288,13 @@ class TerataiSejahteraLinesTest extends TestCase
         $this->post('/keuangan/invoice', [])->assertForbidden();
         $this->post('/keuangan/tutup-buku', [])->assertForbidden();
         $this->post('/pengaturan/users', [
-            'name' => 'Coba', 'email' => 'coba@tsl.co.id', 'password' => 'Rahasia123', 'role' => 'operasional',
+            'name' => 'Coba', 'email' => 'coba@tsl.com', 'password' => 'Rahasia123', 'role' => 'operasional',
         ])->assertRedirect();
 
         // Finance tidak dapat menambah pengguna / mengubah RBAC.
         $this->actingAs($this->user('finance'));
         $this->post('/pengaturan/users', [])->assertForbidden();
         $this->put('/pengaturan/rbac/'.Role::where('slug', 'finance')->value('id'), [])->assertForbidden();
-        $this->post('/ganti-password', [])->assertStatus(405);
     }
 
     public function test_batch_export_and_download_only_for_developer_and_audited(): void
@@ -515,12 +509,12 @@ class TerataiSejahteraLinesTest extends TestCase
     public function test_account_change_requests_require_formal_director_approval(): void
     {
         $admin = $this->user('administrator');
-        $target = User::where('email', 'finance@tsl.co.id')->firstOrFail();
+        $target = User::where('email', 'finance@tsl.com')->firstOrFail();
 
         $this->actingAs($admin);
         $this->put("/pengaturan/users/{$target->id}", [
             'name' => $target->name,
-            'email' => 'finance.baru@tsl.co.id',
+            'email' => 'finance.baru@tsl.com',
             'role' => 'hr_inventory',
             'status' => 'nonaktif',
             'reason' => 'Rotasi jabatan & penyeragaman email',
@@ -528,7 +522,7 @@ class TerataiSejahteraLinesTest extends TestCase
 
         // Belum diterapkan sebelum disetujui Direktur.
         $fresh = $target->fresh();
-        $this->assertSame('finance@tsl.co.id', $fresh->email);
+        $this->assertSame('finance@tsl.com', $fresh->email);
         $this->assertSame('finance', $fresh->roles->first()->slug);
         $this->assertTrue((bool) $fresh->is_active);
 
@@ -538,7 +532,7 @@ class TerataiSejahteraLinesTest extends TestCase
         // Perubahan nama boleh langsung.
         $this->put("/pengaturan/users/{$target->id}", [
             'name' => 'Staf Keuangan Baru',
-            'email' => 'finance@tsl.co.id',
+            'email' => 'finance@tsl.com',
             'role' => 'finance',
             'status' => 'aktif',
         ])->assertRedirect();
@@ -561,14 +555,14 @@ class TerataiSejahteraLinesTest extends TestCase
         }
 
         $final = $target->fresh();
-        $this->assertSame('finance.baru@tsl.co.id', $final->email);
+        $this->assertSame('finance.baru@tsl.com', $final->email);
         $this->assertSame('hr_inventory', $final->roles->first()->slug);
         $this->assertFalse((bool) $final->is_active);
         $this->assertDatabaseHas('audit_logs', ['action' => 'account_change_approved', 'entity_id' => $target->id]);
 
         // Pengguna nonaktif tidak bisa login.
         $this->post('/logout');
-        $this->post('/login', ['email' => 'finance.baru@tsl.co.id', 'password' => $this->passwordFor('finance@tsl.co.id')])
+        $this->post('/login', ['email' => 'finance.baru@tsl.com', 'password' => $this->passwordFor('finance@tsl.com')])
             ->assertSessionHasErrors('email');
         $this->assertGuest();
     }

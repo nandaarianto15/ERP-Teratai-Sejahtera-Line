@@ -176,7 +176,7 @@ class SettingsController extends Controller
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
-            'must_change_password' => true,
+            'must_change_password' => false,
             'is_active' => true,
         ]);
         $user->roles()->attach(Role::where('slug', $data['role'])->first());

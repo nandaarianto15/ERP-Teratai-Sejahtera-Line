@@ -54,12 +54,6 @@ Route::middleware('auth')->group(function () {
 
     Route::put('password', [PasswordController::class, 'update'])->name('password.update');
 
-    // Wajib ganti kata sandi setelah login pertama.
-    Route::get('ganti-password', [\App\Http\Controllers\Auth\ForcePasswordController::class, 'edit'])
-        ->name('password.force.edit');
-    Route::put('ganti-password', [\App\Http\Controllers\Auth\ForcePasswordController::class, 'update'])
-        ->name('password.force.update');
-
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');
 });

@@ -2,7 +2,8 @@
 // [WATERMARK NONAKTIF] Aktifkan kembali watermark dengan menghapus komentar pada import ini
 // dan pada pemakaian <SecurityWatermark /> di bagian bawah file ini.
 // import SecurityWatermark from '@/Components/watermark/SecurityWatermark';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { type PageProps } from '@/types';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     FormEventHandler,
     MouseEventHandler,
@@ -22,38 +23,59 @@ export default function Login({
     status?: string;
     canResetPassword: boolean;
 }) {
-    const { data, setData, post, processing, errors, reset } = useForm({
-        email: '',
-        password: '',
-        remember: false as boolean,
-    });
+    const { errors } = usePage<PageProps>().props;
+
+    // Input email & kata sandi sengaja TIDAK dikendalikan state React (uncontrolled).
+    // Nilai dibaca langsung dari elemen form saat submit agar isian dari browser
+    // autofill / password manager tidak pernah hilang dan selalu terkirim ke server.
+    const emailRef = useRef<HTMLInputElement>(null);
+    const passwordRef = useRef<HTMLInputElement>(null);
+    const [remember, setRemember] = useState(false);
+    const [processing, setProcessing] = useState(false);
+    const [selectedEmail, setSelectedEmail] = useState('');
 
     const [demoOpen, setDemoOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
+        if (processing) return;
 
-        post(route('login'), {
-            onSuccess: (page) => {
-                // Autentikasi berhasil: pasang penanda SEBELUM berpindah halaman.
-                try {
-                    window.sessionStorage.setItem(POP_KEY, '1');
-                } catch {
-                    /* sessionStorage tak tersedia: animasi dilewati. */
-                }
-                // Muat ulang penuh agar sesi Laravel, sync engine, dan realtime
-                // membaca identitas pengguna yang baru (bukan state tamu/login).
-                const mustChange = Boolean((page.props as any)?.auth?.user?.must_change_password);
-                window.location.assign(mustChange ? '/ganti-password' : '/dashboard');
+        const email = (emailRef.current?.value ?? '').trim();
+        const password = passwordRef.current?.value ?? '';
+
+        setProcessing(true);
+        router.post(
+            route('login'),
+            { email, password, remember },
+            {
+                preserveScroll: true,
+                onSuccess: (page) => {
+                    // Autentikasi berhasil: pasang penanda SEBELUM berpindah halaman.
+                    try {
+                        window.sessionStorage.setItem(POP_KEY, '1');
+                    } catch {
+                        /* sessionStorage tak tersedia: animasi dilewati. */
+                    }
+                    // Langsung masuk dasbor; muat ulang penuh agar sesi Laravel,
+                    // sync engine, dan realtime membaca identitas pengguna baru.
+                    window.location.assign('/dashboard');
+                },
+                onError: () => {
+                    // Email dipertahankan; kata sandi dikosongkan untuk percobaan berikutnya.
+                    if (passwordRef.current) passwordRef.current.value = '';
+                },
+                onFinish: () => setProcessing(false),
             },
-            onFinish: () => reset('password'),
-        });
+        );
     };
 
     const fillDemo = (email: string) => {
-        // Hanya mengisi email; kata sandi awal tidak pernah ditanam di frontend.
-        setData('email', email);
+        // Isi email DAN kata sandi awal default ("password") agar tombol akun
+        // langsung bisa dipakai login tanpa field password kosong.
+        setSelectedEmail(email);
+        if (emailRef.current) emailRef.current.value = email;
+        if (passwordRef.current) passwordRef.current.value = 'password';
     };
 
     const handleMouseMove: MouseEventHandler<HTMLDivElement> = (e) => {
@@ -275,16 +297,17 @@ export default function Login({
                                     Email
                                 </label>
                                 <input
+                                    ref={emailRef}
                                     id="email"
                                     type="email"
                                     name="email"
-                                    value={data.email}
+                                    defaultValue=""
                                     autoFocus
                                     autoComplete="username"
                                     onChange={(e) =>
-                                        setData('email', e.target.value)
+                                        setSelectedEmail(e.target.value)
                                     }
-                                    placeholder="nama@tsl.co.id"
+                                    placeholder="nama@tsl.com"
                                     className="mt-1.5 block h-11 w-full rounded-lg border border-muted/60 bg-white px-3.5 text-sm text-ink placeholder:text-muted/80 transition hover:border-ink/50 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15"
                                 />
                                 {errors.email && (
@@ -305,14 +328,12 @@ export default function Login({
                                     Kata Sandi
                                 </label>
                                 <input
+                                    ref={passwordRef}
                                     id="password"
                                     type="password"
                                     name="password"
-                                    value={data.password}
+                                    defaultValue=""
                                     autoComplete="current-password"
-                                    onChange={(e) =>
-                                        setData('password', e.target.value)
-                                    }
                                     placeholder="........"
                                     className="mt-1.5 block h-11 w-full rounded-lg border border-muted/60 bg-white px-3.5 text-sm text-ink placeholder:text-muted/80 transition hover:border-ink/50 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15"
                                 />
@@ -332,12 +353,9 @@ export default function Login({
                                         type="checkbox"
                                         id="remember"
                                         name="remember"
-                                        checked={data.remember}
+                                        checked={remember}
                                         onChange={(e) =>
-                                            setData(
-                                                'remember',
-                                                e.target.checked,
-                                            )
+                                            setRemember(e.target.checked)
                                         }
                                         className="h-4 w-4 rounded-sm border-muted bg-white text-primary focus:ring-2 focus:ring-primary/25"
                                     />
@@ -413,10 +431,9 @@ export default function Login({
                                     className="pb-1 pt-3"
                                 >
                                     <p className="text-xs leading-relaxed text-ink/70">
-                                        Klik salah satu akun untuk mengisi email.
-                                        Kata sandi awal tersimpan di file
-                                        kredensial lokal dan wajib diganti
-                                        setelah login pertama.
+                                        Klik salah satu akun untuk mengisi email
+                                        dan kata sandi awal (default:{' '}
+                                        <span className="font-mono">password</span>).
                                     </p>
 
                                     <div className="mt-3 grid grid-cols-2 gap-2">
@@ -436,7 +453,7 @@ export default function Login({
                                                         fillDemo(acc.email)
                                                     }
                                                     className={`flex w-full flex-col items-center rounded-full border px-3 py-2.5 text-center transition duration-200 ease-out hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                                                        data.email ===
+                                                        selectedEmail ===
                                                         acc.email
                                                             ? 'border-primary bg-primary-tint shadow-[0_10px_30px_-14px_rgba(186,12,47,0.5)]'
                                                             : 'border-hairline bg-white/80 hover:border-primary/50 hover:bg-white'

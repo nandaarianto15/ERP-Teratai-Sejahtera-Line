@@ -28,15 +28,15 @@ Build produksi: `npm run build`. Test: `php artisan test` (database test default
 
 | Role | Email | Password awal |
 |---|---|---|
-| Direktur | `direktur@tsl.co.id` | sementara (lihat file kredensial lokal) |
-| Administrator | `administrator@tsl.co.id` | sementara (lihat file kredensial lokal) |
-| Operasional | `operasional@tsl.co.id` | sementara (lihat file kredensial lokal) |
-| Finance | `finance@tsl.co.id` | sementara (lihat file kredensial lokal) |
-| HR / Inventory | `hrinventory@tsl.co.id` | sementara (lihat file kredensial lokal) |
-| Developer | `devtsl@alenkosa.com` | `alenkosa123` (wajib diganti saat login pertama) |
+| Direktur | `direktur@tsl.com` | `password` |
+| Administrator | `administrator@tsl.com` | `password` |
+| Operasional | `operasional@tsl.com` | `password` |
+| Finance | `finance@tsl.com` | `password` |
+| HR / Inventory | `hrinventory@tsl.com` | `password` |
+| Developer | `devtsl@alenkosa.com` | `alenkosa123` |
 
-- Password disimpan sebagai hash dan **semua akun wajib mengganti password saat login pertama** (`/ganti-password`).
-- Password sementara 5 akun perusahaan dibuat acak kuat oleh seeder dan disimpan di `.credentials.local.json` (di-`.gitignore`, **jangan di-commit**). Seed ulang mempertahankan password yang sama.
+- Di halaman login, panel **Akun awal** hanya menampilkan 5 akun perusahaan (akun Developer tidak ditampilkan). Mengklik salah satu akun akan mengisi email dan kata sandi default `password`.
+- Password disimpan sebagai hash. Tidak ada kewajiban ganti password saat login pertama; pengguna dapat mengganti password sendiri kapan saja melalui menu **Profil**. Setelah login langsung masuk ke dasbor.
 - Akun Developer terpisah: akses panel `/developer`, satu-satunya role dengan batch export/download. Aktif bila `DEV_MODE=true`.
 
 ## Aturan bisnis utama
@@ -69,6 +69,6 @@ Build produksi: `npm run build`. Test: `php artisan test` (database test default
 ## Keamanan
 
 - RBAC katalog `app/Services/PermissionCatalog.php` + pivot `role_permission`; `Gate::before` menolak izin batch untuk semua role perusahaan.
-- Route middleware `can:menu.*` pada seluruh modul; `EnsurePasswordChanged` memaksa ganti password pertama dan menolak akun nonaktif.
+- Route middleware `can:menu.*` pada seluruh modul; `EnsureActiveAccount` menolak akun nonaktif.
 - File dokumen privat di `storage/app/private/documents` (di luar public), diunduh melalui route terautentikasi.
 - Audit trail (`audit_logs`); aktivitas Developer terpisah di `dev_activity_logs`.

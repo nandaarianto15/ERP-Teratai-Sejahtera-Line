@@ -245,7 +245,6 @@ export default function SettingsIndex({
             title: 'Status', key: 'status', render: (_: any, r: any) => (
                 <div className="flex flex-wrap gap-1">
                     <Badge tone={r.is_active === false ? 'danger' : 'success'}>{r.is_active === false ? 'Nonaktif' : 'Aktif'}</Badge>
-                    {r.must_change_password && <Badge tone="warning">Wajib ganti sandi</Badge>}
                 </div>
             ),
         },
@@ -551,7 +550,7 @@ export default function SettingsIndex({
                         </Card>
                     </div>
                     <div className="space-y-5">
-                        <Card title="Tambah Pengguna" description="Administrator / Direktur. Pengguna baru wajib mengganti kata sandi saat login pertama.">
+                        <Card title="Tambah Pengguna" description="Administrator / Direktur. Pengguna baru langsung dapat login dengan kata sandi awal yang dibuat.">
                             {canManageUsers ? (
                                 <form onSubmit={submitUser} className="space-y-3">
                                     <div>
