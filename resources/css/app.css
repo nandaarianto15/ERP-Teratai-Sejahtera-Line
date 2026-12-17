@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Tab menempel ke konten (tanpa gap bawaan AntD). */
+.bt-tabs .ant-tabs-nav {
+    margin-bottom: 0 !important;
+}
+.bt-tabs .ant-tabs-content-holder {
+    padding-top: 0 !important;
+}
+.bt-tabs .ant-tabs-nav::before {
+    border-bottom-color: #E3E8F0 !important;
+}
+
+/* Tabel data yang konsisten di seluruh modul operasional. */
+.ant-table-wrapper .ant-table {
+    border: 1px solid #E3E8F0;
+    border-radius: 14px;
+    overflow: hidden;
+}
+.ant-table-wrapper .ant-table-thead > tr > th {
+    background: #F5F7FA !important;
+    color: #5B6474 !important;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+.ant-table-wrapper .ant-table-tbody > tr > td {
+    font-size: 13px;
+}
+.ant-table-wrapper .ant-table-tbody > tr:hover > td {
+    background: #F8FAFC !important;
+}
+.ant-table-wrapper .ant-pagination {
+    padding: 12px 16px;
+    margin: 0 !important;
+    border-top: 1px solid #E3E8F0;
+}
+
+
+@theme {
+    /* Palet resmi: putih, navy, merah, ink, kanvas */
+    --color-primary: #BA0C2F;
+    --color-primary-hover: #8E0924;
+    --color-primary-tint: #FBEAEE;
+    --color-primary-tintborder: #F3D2D9;
+
+    --color-ink: #111827;
+    --color-muted: #5B6474;
+    --color-appbg: #F5F7FA;
+    --color-hairline: #E3E8F0;
+
+    --color-navy: #00205B;
+    --color-maritime: #00205B;
+    --color-oceanteal: #0B4A8F;
+    --color-warn: #B45309;
+    --color-ok: #15803D;
+    --color-danger: #BA0C2F;
+    --color-sidebar: #FFFFFF;
+    --color-sidebarhover: #F5F7FA;
+
+    /* Tipografi */
+    --font-sans: 'Archivo', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
