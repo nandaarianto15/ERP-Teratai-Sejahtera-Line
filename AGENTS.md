@@ -42,6 +42,7 @@ php artisan migrate:fresh --seed
 
 ## Jebakan
 
+- **JANGAN pasang `AddLinkHeadersForPreloadedAssets`** di grup middleware `web`. Di build produksi middleware itu menulis header `Link` berisi puluhan asset (halaman dashboard ±4,4 KB, 47 entri) sehingga total header > `fastcgi_buffer_size` nginx (4 KB) dan nginx membalas **502 Bad Gateway** untuk semua halaman terautentikasi. Preload sudah ditangani tag `<link rel="modulepreload">` dari `@vite`.
 - `Relation::morphMap` wajib (`voyage`, `document`).
 - `AuditService::log()` return union `AuditLog|DevActivityLog`.
 - PowerShell `Set-Content -Encoding UTF8` menulis BOM → fatal PHP; gunakan `[System.IO.File]::WriteAllText(..., UTF8Encoding($false))`.

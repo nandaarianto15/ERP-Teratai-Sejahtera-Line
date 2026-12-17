@@ -12,10 +12,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Catatan: AddLinkHeadersForPreloadedAssets sengaja TIDAK dipakai.
+        // Di build produksi middleware itu menulis header `Link` berisi puluhan
+        // asset (4KB+ untuk halaman dashboard) yang melampaui fastcgi_buffer_size
+        // nginx (4KB) sehingga nginx membalas 502 Bad Gateway. Preload asset sudah
+        // ditangani tag <link rel="modulepreload"> di HTML oleh @vite.
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
             \App\Http\Middleware\EnsureActiveAccount::class,
-            \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
         ]);
 
         $middleware->alias([
