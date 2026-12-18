@@ -3,18 +3,21 @@
 namespace App\Http\Controllers\Dev;
 
 use App\Http\Controllers\Controller;
+use App\Models\AccountChangeRequest;
 use App\Models\DevActivityLog;
 use App\Models\Device;
 use App\Models\DocumentTemplate;
+use App\Models\Permission;
+use App\Models\RoleChangeRequest;
 use App\Models\SyncConflict;
 use App\Models\User;
 use App\Services\Dev\DevActivityService;
 use App\Services\Dev\FeatureFlagService;
 use App\Services\Dev\SqlConsoleService;
 use App\Services\Dev\SystemInfoService;
+use App\Services\PermissionCatalog;
 use App\Services\ReminderService;
 use App\Services\WatermarkService;
-use Database\Seeders\DemoDataSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Inertia\Inertia;
@@ -27,7 +30,7 @@ use Inertia\Response;
 class DeveloperController extends Controller
 {
     private const TABS = [
-        'ringkasan', 'akses', 'maintenance', 'data',
+        'ringkasan', 'akses', 'persetujuan', 'maintenance', 'data',
         'sinkronisasi', 'log', 'fitur', 'sql', 'nomor', 'watermark',
     ];
 
@@ -43,6 +46,12 @@ class DeveloperController extends Controller
             'tabs' => self::TABS,
             'system' => SystemInfoService::summary(),
             'users' => $tab === 'akses' ? $this->userRows() : [],
+            'accountRequests' => in_array($tab, ['akses', 'persetujuan'], true) ? $this->accountRequestRows() : [],
+            'roleRequests' => $tab === 'persetujuan' ? $this->roleRequestRows() : [],
+            'pendingCounts' => [
+                'accounts' => AccountChangeRequest::where('status', 'pending')->count(),
+                'roles' => RoleChangeRequest::where('status', 'pending')->count(),
+            ],
             'devLogs' => in_array($tab, ['ringkasan', 'log'], true) ? $this->devLogRows() : [],
             'devices' => $tab === 'sinkronisasi' ? $this->deviceRows() : [],
             'conflicts' => $tab === 'sinkronisasi' ? $this->conflictRows() : [],
@@ -81,31 +90,14 @@ class DeveloperController extends Controller
         }
     }
 
-    /** Aksi data berat - sengaja butuh konfirmasi teks. */
+    /** Aksi data: sinkronisasi reminder manual. */
     public function dataAction(Request $request)
     {
-        $data = $request->validate([
-            'action' => ['required', 'in:reseed_demo,reminder_sync'],
-            'confirm' => ['nullable', 'string', 'max:20'],
+        $request->validate([
+            'action' => ['required', 'in:reminder_sync'],
         ]);
 
         try {
-            if ($data['action'] === 'reseed_demo') {
-                if (($data['confirm'] ?? '') !== 'RESEED') {
-                    return back()->with('error', 'Ketik RESEED pada kolom konfirmasi untuk menjalankan seed demo.');
-                }
-
-                @set_time_limit(0);
-                Artisan::call('db:seed', [
-                    '--class' => DemoDataSeeder::class,
-                    '--force' => true,
-                ]);
-
-                DevActivityService::log('data_reseed', 'system', null, null, null, 'Seed demo dijalankan ulang dari panel developer');
-
-                return back()->with('success', 'Seed demo selesai dijalankan.');
-            }
-
             app(ReminderService::class)->sync();
 
             DevActivityService::log('data_reminder_sync', 'system', null, null, null, 'Sinkronisasi reminder dijalankan manual');
@@ -222,6 +214,53 @@ class DeveloperController extends Controller
             ])
             ->values()
             ->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function accountRequestRows(): array
+    {
+        return AccountChangeRequest::with(['user:id,name,email', 'requester:id,name', 'reviewer:id,name'])
+            ->latest()->limit(80)->get()->map(fn ($r) => [
+                'id' => $r->id,
+                'user_id' => $r->user_id,
+                'user_name' => $r->user?->name ?? ($r->payload['name'] ?? '-'),
+                'user_email' => $r->user?->email ?? ($r->payload['email'] ?? '-'),
+                'type' => $r->type,
+                'type_label' => $r->typeLabel(),
+                'old_value' => $r->old_value,
+                'new_value' => $r->new_value,
+                'payload' => $r->payload,
+                'reason' => $r->reason,
+                'status' => $r->status,
+                'requested_by' => $r->requester?->name,
+                'reviewed_by' => $r->reviewer?->name,
+                'reviewed_at' => $r->reviewed_at?->toDateTimeString(),
+                'review_notes' => $r->review_notes,
+                'created_at' => $r->created_at?->toDateTimeString(),
+            ])->values()->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function roleRequestRows(): array
+    {
+        $labels = collect(PermissionCatalog::all())->pluck('label', 'code');
+
+        return RoleChangeRequest::with(['role:id,slug,name', 'requester:id,name', 'reviewer:id,name'])
+            ->latest()->limit(60)->get()->map(fn ($r) => [
+                'id' => $r->id,
+                'role_id' => $r->role_id,
+                'role_slug' => $r->role?->slug,
+                'role_name' => $r->role?->name,
+                'permissions' => $r->permissions ?? [],
+                'permission_labels' => collect($r->permissions ?? [])->map(fn ($code) => $labels[$code] ?? $code)->values()->all(),
+                'reason' => $r->reason,
+                'status' => $r->status,
+                'requested_by' => $r->requester?->name,
+                'reviewed_by' => $r->reviewer?->name,
+                'reviewed_at' => $r->reviewed_at?->toDateTimeString(),
+                'review_notes' => $r->review_notes,
+                'created_at' => $r->created_at?->toDateTimeString(),
+            ])->values()->all();
     }
 
     /** @return list<array<string, mixed>> */

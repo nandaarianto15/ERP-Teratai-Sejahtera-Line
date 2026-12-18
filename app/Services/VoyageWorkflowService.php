@@ -363,7 +363,7 @@ class VoyageWorkflowService
                 ->filter(fn ($c) => $c->requirement?->code === 'F_LAPORAN_TIBA'
                     && $c->completion_status !== ChecklistCompletion::Terpenuhi->value);
             if ($missingArrivalDocs->isNotEmpty()) {
-                $this->notifyRoles(['operasional', 'direktur'], NotificationType::ArrivalReportMissing, 'Laporan kedatangan belum diisi', "Perjalanan {$voyage->voyage_code} membutuhkan laporan kedatangan.", 'voyage', $voyage->id);
+                $this->notifyRoles(['kepala_operasional', 'direktur'], NotificationType::ArrivalReportMissing, 'Laporan kedatangan belum diisi', "Perjalanan {$voyage->voyage_code} membutuhkan laporan kedatangan.", 'voyage', $voyage->id);
             }
         }
     }
@@ -400,7 +400,7 @@ class VoyageWorkflowService
         );
 
         if ($status !== ApprovalStatus::Approved->value) {
-            $this->notifyRoles(['operasional', 'administrator', 'direktur'], NotificationType::VoyageIncomplete, 'Perjalanan perlu tindakan', "Perjalanan {$voyage->voyage_code}: {$comment}", 'voyage', $voyage->id);
+            $this->notifyRoles(['kepala_operasional', 'administrator', 'direktur'], NotificationType::VoyageIncomplete, 'Perjalanan perlu tindakan', "Perjalanan {$voyage->voyage_code}: {$comment}", 'voyage', $voyage->id);
         }
 
         return $approval;

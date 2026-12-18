@@ -21,7 +21,7 @@ const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker
-            .register('/build/sw.js', { scope: '/' })
+            .register('/sw.js', { scope: '/' })
             .catch((error) => {
                 console.warn(
                     '[PWA] Service worker gagal registrasi (cek header Service-Worker-Allowed: /):',

@@ -138,8 +138,8 @@ class AuditTrailController extends Controller
                 'accountChanges' => AccountChangeRequest::with(['user:id,name,email', 'requester:id,name', 'reviewer:id,name'])
                     ->latest()->paginate(30)->withQueryString()->through(fn ($r) => [
                         'id' => $r->id,
-                        'user_name' => $r->user?->name,
-                        'user_email' => $r->user?->email,
+                        'user_name' => $r->user?->name ?? ($r->payload['name'] ?? '-'),
+                        'user_email' => $r->user?->email ?? ($r->payload['email'] ?? '-'),
                         'type_label' => $r->typeLabel(),
                         'old_value' => $r->old_value,
                         'new_value' => $r->new_value,

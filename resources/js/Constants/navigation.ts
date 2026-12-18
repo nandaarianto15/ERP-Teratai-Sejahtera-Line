@@ -22,102 +22,65 @@ export interface NavItem {
     href: string;
     label: string;
     icon: LucideIcon;
-    roles: string[]; // kosong = semua role
-    badge?: 'notifications';
-    /** Hanya tampil untuk akun Developer. */
+    /** Kode izin menu.* yang diperlukan untuk melihat modul. */
+    permission?: string;
+    /** Hanya tampil untuk akun ber-role Developer. */
     dev?: boolean;
 }
 
+/**
+ * Urutan modul mengikuti alur kerja bisnis dari awal (persiapan armada & SDM)
+ * sampai akhir (operasional pelayaran, keuangan, pelaporan, administrasi sistem).
+ */
 export const NAV_ITEMS: NavItem[] = [
-    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: [] },
-    { href: '/dokumen', label: 'Document Center', icon: FileStack, roles: [] },
-    { href: '/armada', label: 'Fleet Management', icon: Ship, roles: ['direktur', 'administrator', 'operasional'] },
-    { href: '/perjalanan', label: 'Voyage Management', icon: Anchor, roles: ['direktur', 'administrator', 'operasional'] },
-    { href: '/operasional', label: 'Operations', icon: Gauge, roles: ['direktur', 'administrator', 'operasional'] },
-    {
-        href: '/persetujuan',
-        label: 'Approvals',
-        icon: ClipboardCheck,
-        roles: ['direktur', 'administrator'],
-    },
-    {
-        href: '/keuangan',
-        label: 'Keuangan',
-        icon: Landmark,
-        roles: ['direktur', 'administrator', 'finance'],
-    },
-    {
-        href: '/payroll',
-        label: 'Payroll',
-        icon: WalletCards,
-        roles: ['direktur', 'administrator', 'hr_inventory'],
-    },
-    {
-        href: '/inventory',
-        label: 'Inventory',
-        icon: Boxes,
-        roles: ['direktur', 'administrator', 'operasional', 'hr_inventory'],
-    },
-    {
-        href: '/sdm',
-        label: 'SDM & Karyawan',
-        icon: Users,
-        roles: ['direktur', 'administrator', 'hr_inventory'],
-    },
-    {
-        href: '/absensi',
-        label: 'Absensi',
-        icon: CalendarCheck,
-        roles: ['direktur', 'administrator', 'hr_inventory'],
-    },
-    {
-        href: '/analytics',
-        label: 'Analytics',
-        icon: ChartNoAxesCombined,
-        roles: ['direktur', 'administrator', 'finance'],
-    },
-    { href: '/laporan', label: 'Laporan', icon: ScrollText, roles: [] },
-    {
-        href: '/audit',
-        label: 'Audit & Akun',
-        icon: BookOpen,
-        roles: ['direktur', 'administrator'],
-    },
-    {
-        href: '/pengaturan',
-        label: 'Pengaturan',
-        icon: Cog,
-        roles: ['direktur', 'administrator'],
-    },
-    {
-        href: '/developer',
-        label: 'Developer',
-        icon: Terminal,
-        roles: ['developer'],
-        dev: true,
-    },
+    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'menu.dashboard' },
+
+    // Persiapan & kepatuhan
+    { href: '/armada', label: 'Fleet Management', icon: Ship, permission: 'menu.fleet' },
+    { href: '/dokumen', label: 'Document Center', icon: FileStack, permission: 'menu.documents' },
+
+    // SDM & payroll
+    { href: '/sdm', label: 'SDM & Karyawan', icon: Users, permission: 'menu.hr' },
+    { href: '/absensi', label: 'Absensi', icon: CalendarCheck, permission: 'menu.attendance' },
+    { href: '/payroll', label: 'Payroll', icon: WalletCards, permission: 'menu.payroll' },
+
+    // Operasional pelayaran
+    { href: '/perjalanan', label: 'Voyage Management', icon: Anchor, permission: 'menu.voyages' },
+    { href: '/operasional', label: 'Operations', icon: Gauge, permission: 'menu.operations' },
+    { href: '/inventory', label: 'Inventory', icon: Boxes, permission: 'menu.inventory' },
+    { href: '/persetujuan', label: 'Approvals', icon: ClipboardCheck, permission: 'menu.approvals' },
+
+    // Keuangan & analitik
+    { href: '/keuangan', label: 'Keuangan', icon: Landmark, permission: 'menu.finance' },
+    { href: '/analytics', label: 'Analytics', icon: ChartNoAxesCombined, permission: 'menu.analytics' },
+    { href: '/laporan', label: 'Laporan', icon: ScrollText, permission: 'menu.reports' },
+
+    // Administrasi sistem
+    { href: '/audit', label: 'Audit & Akun', icon: BookOpen, permission: 'menu.audit' },
+    { href: '/pengaturan', label: 'Pengaturan', icon: Cog, permission: 'menu.settings' },
+    { href: '/developer', label: 'Developer', icon: Terminal, dev: true },
 ];
 
 export const ROLE_LABELS: Record<string, string> = {
     direktur: 'Direktur',
     administrator: 'Administrator',
-    operasional: 'Operasional',
+    hr: 'HR',
+    inventory: 'Inventory',
+    kepala_operasional: 'Kepala Operasional',
     finance: 'Finance',
-    hr_inventory: 'HR / Inventory',
     developer: 'Developer',
 };
 
-export function visibleNavItems(userRoles: string[]): NavItem[] {
-    // Menu developer hanya untuk akun Developer (terpisah dari 5 akun perusahaan).
-    const items = NAV_ITEMS.filter((item) => !item.dev || userRoles.includes('developer'));
+export function visibleNavItems(userRoles: string[], permissions: string[] = []): NavItem[] {
+    const isDeveloperRole = userRoles.includes('developer');
 
-    if (userRoles.includes('developer')) {
-        return items;
-    }
+    return NAV_ITEMS.filter((item) => {
+        if (item.dev) {
+            return isDeveloperRole;
+        }
 
-    return items.filter(
-        (item) => item.roles.length === 0 || item.roles.some((r) => userRoles.includes(r)),
-    );
+        return Boolean(item.permission && permissions.includes(item.permission));
+    });
 }
 
 export interface NavGroup {
@@ -126,19 +89,18 @@ export interface NavGroup {
     items: NavItem[];
 }
 
-/** Pemisah / kelompok menu sidebar (Komersial, Operasional, SDM, dst.). */
+/** Kelompok menu sidebar berdasarkan tahapan alur kerja bisnis. */
 export const NAV_GROUP_DEFS: Array<{ key: string; label: string; hrefs: string[] }> = [
     { key: 'utama', label: 'Utama', hrefs: ['/dashboard'] },
-    { key: 'komersial', label: 'Komersial', hrefs: ['/dokumen', '/armada', '/perjalanan', '/persetujuan'] },
-    { key: 'operasional', label: 'Operasional', hrefs: ['/operasional', '/inventory'] },
-    { key: 'keuangan', label: 'Keuangan', hrefs: ['/keuangan', '/payroll'] },
-    { key: 'sdm', label: 'SDM', hrefs: ['/sdm', '/absensi'] },
-    { key: 'analitik', label: 'Analitik & Laporan', hrefs: ['/analytics', '/laporan', '/audit'] },
-    { key: 'sistem', label: 'Sistem', hrefs: ['/pengaturan', '/developer'] },
+    { key: 'persiapan', label: 'Persiapan & Kepatuhan', hrefs: ['/armada', '/dokumen'] },
+    { key: 'sdm', label: 'SDM & Payroll', hrefs: ['/sdm', '/absensi', '/payroll'] },
+    { key: 'operasional', label: 'Operasional Pelayaran', hrefs: ['/perjalanan', '/operasional', '/inventory', '/persetujuan'] },
+    { key: 'keuangan', label: 'Keuangan & Analitik', hrefs: ['/keuangan', '/analytics', '/laporan'] },
+    { key: 'sistem', label: 'Administrasi Sistem', hrefs: ['/audit', '/pengaturan', '/developer'] },
 ];
 
-export function visibleNavGroups(userRoles: string[]): NavGroup[] {
-    const visible = visibleNavItems(userRoles);
+export function visibleNavGroups(userRoles: string[], permissions: string[] = []): NavGroup[] {
+    const visible = visibleNavItems(userRoles, permissions);
     const byHref = new Map(visible.map((item) => [item.href, item]));
 
     return NAV_GROUP_DEFS
@@ -151,16 +113,6 @@ export function visibleNavGroups(userRoles: string[]): NavGroup[] {
         }))
         .filter((group) => group.items.length > 0);
 }
-
-// Pilihan akun awal di halaman login: hanya 5 akun perusahaan.
-// Akun Developer (devtsl@alenkosa.com) sengaja tidak ditampilkan di daftar login.
-export const DEMO_ACCOUNTS = [
-    { role: 'Direktur', email: 'direktur@tsl.com' },
-    { role: 'Administrator', email: 'administrator@tsl.com' },
-    { role: 'Operasional', email: 'operasional@tsl.com' },
-    { role: 'Finance', email: 'finance@tsl.com' },
-    { role: 'HR / Inventory', email: 'hrinventory@tsl.com' },
-];
 
 // label status (pusat, dipakai seluruh UI)
 export const VOYAGE_STATUS_LABELS: Record<string, string> = {

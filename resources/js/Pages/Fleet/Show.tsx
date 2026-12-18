@@ -245,10 +245,10 @@ export default function FleetShow({
     const tabItems = [
         { key: 'overview', label: 'Overview', icon: Anchor },
         { key: 'dokumen', label: `Dokumen (${documents.length})`, icon: FileStack },
-        { key: 'perjalanan', label: `Riwayat Perjalanan (${voyages.length})`, icon: ClipboardList },
         { key: 'awak', label: `Awak Kapal (${crews.length})`, icon: UserRound },
         { key: 'pemeliharaan', label: `Pemeliharaan (${services.length})`, icon: Wrench },
         { key: 'kondisi', label: `Kondisi & BBM (${conditions.length + fuelLogs.length})`, icon: Fuel },
+        { key: 'perjalanan', label: `Riwayat Perjalanan (${voyages.length})`, icon: ClipboardList },
         { key: 'aktivitas', label: `Riwayat Aktivitas (${auditLogs.length})`, icon: History },
     ];
 

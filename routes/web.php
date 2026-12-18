@@ -16,17 +16,17 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportsController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\VoyageController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::get('/', function () {
-    return auth()->check()
-        ? redirect('/dashboard')
-        : redirect('/login');
-});
+// Service worker PWA: disajikan dari root agar scope '/' diizinkan tanpa header nginx tambahan.
+Route::get('/sw.js', \App\Http\Controllers\ServiceWorkerController::class)->name('pwa.sw');
+
+Route::get('/', \App\Http\Controllers\HomeController::class);
 
 // API mesin absensi (autentikasi API key alat / x-device-key, tanpa sesi login)
 Route::post('/api/attendance/ingest', [\App\Http\Controllers\Api\AttendanceDeviceApiController::class, 'ingest'])->name('api.attendance.ingest');
@@ -34,6 +34,7 @@ Route::get('/api/attendance/device/{deviceId}/commands', [\App\Http\Controllers\
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::get('/search', [SearchController::class, 'index'])->name('search');
 
     Route::middleware('can:menu.notifications')->group(function () {
         Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
@@ -99,11 +100,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/perjalanan/{voyage}/fuel', [VoyageController::class, 'storeFuelLog'])->name('voyages.fuel');
     });
 
-    // Approvals
+    // Approvals (dokumen & voyage). Pengajuan akun/role ditangani Developer di panel Developer.
     Route::get('/persetujuan', [ApprovalsController::class, 'index'])
         ->middleware('can:menu.approvals')->name('approvals.index');
-    Route::post('/persetujuan/perubahan-akun/{accountChangeRequest}/{decision}', [SettingsController::class, 'decideAccountChange'])
-        ->middleware('can:menu.approvals')->name('approvals.account-change');
 
     Route::middleware('can:menu.operations')->group(function () {
         Route::get('/operasional', [OperationsController::class, 'index'])->name('operations.index');
@@ -362,6 +361,9 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/maintenance', [\App\Http\Controllers\Dev\DeveloperController::class, 'maintenance'])->name('maintenance');
             Route::post('/data', [\App\Http\Controllers\Dev\DeveloperController::class, 'dataAction'])->name('data');
             Route::post('/konflik/{conflict}', [\App\Http\Controllers\Dev\DeveloperController::class, 'resolveConflict'])->name('conflicts.resolve');
+            // Persetujuan pengajuan perubahan akun & role (hanya Developer).
+            Route::post('/pengajuan/akun/{accountChangeRequest}/{decision}', [SettingsController::class, 'decideAccountChange'])->name('account-change.decide');
+            Route::post('/pengajuan/role/{roleChangeRequest}/{decision}', [SettingsController::class, 'decideRoleChange'])->name('role-change.decide');
             Route::post('/fitur', [\App\Http\Controllers\Dev\DeveloperController::class, 'updateFlags'])->name('flags.update');
             Route::post('/nomor/{template}', [\App\Http\Controllers\Dev\DeveloperController::class, 'resetCounter'])->name('numbering.reset');
             Route::post('/sql', [\App\Http\Controllers\Dev\DeveloperController::class, 'runSql'])->name('sql.run');

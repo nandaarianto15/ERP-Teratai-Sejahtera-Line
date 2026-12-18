@@ -462,7 +462,7 @@ class DocumentController extends Controller
 
         AuditService::log('revision_required', 'document', $document->id, $before, ['status' => 'revision_required'], 'Dikembalikan untuk revisi', $request->string('comments')->toString(), 'document', $document->id);
 
-        $this->notifyRoles(['operasional', 'administrator', 'direktur'], NotificationType::DocRevision, 'Dokumen perlu revisi', "\"{$document->document_name}\": {$request->string('comments')}", 'document', $document->id);
+        $this->notifyRoles(['kepala_operasional', 'administrator', 'direktur'], NotificationType::DocRevision, 'Dokumen perlu revisi', "\"{$document->document_name}\": {$request->string('comments')}", 'document', $document->id);
 
         return back()->with('success', 'Dokumen dikembalikan untuk revisi.');
     }

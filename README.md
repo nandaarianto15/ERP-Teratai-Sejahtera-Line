@@ -1,6 +1,6 @@
 # Teratai Sejahtera Line ERP
 
-ERP pelayaran untuk **PT Teratai Sejahtera Line** dengan dua kapal operasional (1 Tugboat + 1 Tongkang), dikembangkan secara independen dari project sumber Bunga Teratai.
+ERP pelayaran untuk **PT Teratai Sejahtera Line**, dikembangkan secara independen dari project sumber Bunga Teratai.
 
 ## Stack
 
@@ -9,14 +9,14 @@ ERP pelayaran untuk **PT Teratai Sejahtera Line** dengan dua kapal operasional (
 - PDF: `barryvdh/laravel-dompdf`, Excel: `maatwebsite/excel`
 - Build: Vite 7
 
-## Menjalankan aplikasi
+## Menjalankan lokal
 
 ```powershell
 composer install
 copy .env.example .env
 php artisan key:generate
 # Buat database MySQL `teratai_sejahtera_lines` lalu sesuaikan kredensial di .env
-php artisan migrate:fresh --seed
+php artisan migrate --seed
 php artisan serve          # http://127.0.0.1:8000
 npm install
 npm run dev                # terminal kedua (Vite)
@@ -24,51 +24,82 @@ npm run dev                # terminal kedua (Vite)
 
 Build produksi: `npm run build`. Test: `php artisan test` (database test default: `teratai_sejahtera_lines_test` di MySQL lokal, lihat `phpunit.xml`).
 
-## Akun awal (tepat 6 akun)
+## Deployment server
+
+Panduan lengkap step-by-step tersedia di **[DEPLOYMENT.md](DEPLOYMENT.md)**.
+File pendukung:
+- `.env.production.example`
+- `deploy/nginx.conf.example`
+- `deploy/supervisor-queue.conf.example`
+- `deploy/reverb.pm2.json` (opsional realtime)
+
+## Seeder
+
+Seeder yang tersedia **hanya `AccountSeeder`** (dipanggil oleh `DatabaseSeeder`):
+- 7 role: Direktur, Administrator, HR, Inventory, Kepala Operasional, Finance, Developer
+- Katalog izin + hak akses default tiap role
+- 7 akun awal (6 akun perusahaan + 1 akun Developer terpisah)
+
+Tidak ada seeder data demo. Database produksi mulai bersih; master data diisi melalui aplikasi setelah login.
+Sinkronisasi akun/role pada database yang sudah ada: `php artisan tsl:sync-accounts`.
+
+## Role & akun awal (tepat 7 akun)
 
 | Role | Email | Password awal |
 |---|---|---|
-| Direktur | `direktur@tsl.com` | `password` |
-| Administrator | `administrator@tsl.com` | `password` |
-| Operasional | `operasional@tsl.com` | `password` |
-| Finance | `finance@tsl.com` | `password` |
-| HR / Inventory | `hrinventory@tsl.com` | `password` |
-| Developer | `devtsl@alenkosa.com` | `alenkosa123` |
+| Direktur | `direktur@tsl.com` | `terataisejahteraline26` |
+| Administrator | `administrator@tsl.com` | `terataisejahteraline26` |
+| HR | `hr@tsl.com` | `terataisejahteraline26` |
+| Inventory | `inventory@tsl.com` | `terataisejahteraline26` |
+| Kepala Operasional | `operasional@tsl.com` | `terataisejahteraline26` |
+| Finance | `finance@tsl.com` | `terataisejahteraline26` |
+| Developer (terpisah) | `tsldev@tsl.com` | `tsldev123` |
 
-- Di halaman login, panel **Akun awal** hanya menampilkan 5 akun perusahaan (akun Developer tidak ditampilkan). Mengklik salah satu akun akan mengisi email dan kata sandi default `password`.
-- Password disimpan sebagai hash. Tidak ada kewajiban ganti password saat login pertama; pengguna dapat mengganti password sendiri kapan saja melalui menu **Profil**. Setelah login langsung masuk ke dasbor.
-- Akun Developer terpisah: akses panel `/developer`, satu-satunya role dengan batch export/download. Aktif bila `DEV_MODE=true`.
+- Password disimpan sebagai hash (bcrypt). Tidak ada kewajiban ganti kata sandi saat login pertama; pengguna dapat mengganti password sendiri kapan saja melalui menu **Profil Saya**. Login langsung masuk ke dashboard.
+- Halaman login memiliki tombol tampilkan/sembunyikan kata sandi (ikon mata).
+- Panel akun awal di halaman login sudah dihapus. Pendaftaran publik (`/register`) dinonaktifkan.
+- Akun Developer terpisah: akses panel `/developer` (aktif bila `DEV_MODE=true`), satu-satunya role dengan batch export/download.
+- Seeder tidak menulis file kredensial plaintext ke disk (aman untuk server produksi).
+
+## RBAC & tata kelola akun
+
+Role: **Direktur, Administrator, HR, Inventory, Kepala Operasional, Finance, Developer**.
+
+- **Administrator memiliki akses seperti Direktur** (seluruh modul bisnis, persetujuan, dan Pengaturan), tanpa hak batch Developer.
+- **Direktur & Administrator memiliki fitur Pengaturan yang sama**: melihat daftar akun & role serta **mengajukan** penambahan/perubahan/penghapusan akun dan perubahan hak akses role kepada Developer. Keduanya tidak dapat menerapkan langsung.
+- **Developer** satu-satunya yang dapat mengelola akun & role secara langsung di **Pengaturan** sekaligus menyetujui/menolak pengajuan (di Pengaturan atau **Developer Console → Persetujuan**).
+- Matriks izin kanonik: `app/Services/PermissionCatalog.php`; pembatasan diterapkan di backend (`Gate`, middleware `can:menu.*`, policy, `ModuleAccessService`) dan frontend (menu, tombol, dashboard per role).
+- Dashboard berbeda untuk setiap role dengan data, statistik, aktivitas, dan shortcut sesuai kewenangannya. Dashboard **Direktur & Administrator menampilkan sisi keuangan terlebih dahulu** (kas/bank, piutang, hutang, pendapatan, biaya, laba, aging).
+- Universal Search (`/search`) hanya mencari data dari modul yang boleh diakses role pengguna.
+- Footer sidebar menampilkan blok **Notifikasi** (Belum Dibaca, Reminder Dokumen, Workflow & Operasional, Lihat semua notifikasi).
+- Laporan & Analytics dibatasi tab/label/data sesuai izin role.
 
 ## Aturan bisnis utama
 
-- **Armada awal**: tepat 2 kapal — `TB Syukur 01` (Tugboat) dan `BG Syukur 03` (Tongkang). Seluruh data turunan mengikuti kedua kapal ini.
-- **Document Center**: tepat **18 kategori** dokumen. Upload hanya **PDF maks 5 MB** atau **JPG/PNG maks 2 MB** (validasi frontend + backend, termasuk pemeriksaan magic bytes). **Tidak ada pratinjau PDF** di seluruh aplikasi; dokumen diunduh untuk diperiksa. Pratinjau inline hanya untuk gambar JPG/PNG. Approval satu tingkat oleh Direktur.
-- **Batch export/download khusus Developer**:
-  - Endpoint: `GET /dokumen/export/zip`, `GET /laporan/export/batch`, `GET /analytics/export/batch`.
-  - Role perusahaan (termasuk Direktur) ditolak `403` di backend dan tidak melihat tombol/checkbox batch di frontend.
-  - Setiap aktivitas batch dicatat di `batch_export_logs` + jejak audit Developer, dan tampil di menu **Audit & Akun → Riwayat Batch Export**.
-- **Approval satu tingkat oleh Direktur**: dokumen (submit → under_review → verify/revisi/tolak), voyage internal, dan pengajuan perubahan akun.
-- **Perubahan akun administratif** (email, role, status aktif/nonaktif) diajukan Administrator melalui **Pengaturan → Users & Roles** dengan alasan, lalu disetujui/ditolak Direktur (di menu Approvals atau kartu Pengajuan Perubahan Akun). Nama boleh diubah langsung; password diubah sendiri lewat Profil.
-- **Voyage**: 13 status dengan validasi transisi & gate checklist/awak di server.
+- **Document Center**: upload hanya **PDF maks 5 MB** atau **JPG/PNG maks 2 MB** (validasi frontend + backend + magic bytes). Tidak ada pratinjau PDF; pratinjau inline hanya gambar. Approval satu tingkat oleh Direktur/Administrator.
+- **Batch export/download khusus Developer**: `/dokumen/export/zip`, `/laporan/export/batch`, `/analytics/export/batch`; role lain ditolak `403`.
+- **Approval satu tingkat oleh Direktur/Administrator**: dokumen (submit → under_review → verify/revisi/tolak) dan voyage internal.
+- **Voyage**: 13 status dengan validasi transisi & gate checklist/awak di server. Tombol pembaruan status di detail voyage berlabel **Perbarui Status Perjalanan**.
+- **Urutan sidebar** mengikuti alur kerja: Dashboard → Persiapan & Kepatuhan (Fleet, Document Center) → SDM & Payroll → Operasional Pelayaran (Voyage, Operations, Inventory dengan tab BBM di sebelah Katalog, Approvals) → Keuangan & Analitik → Administrasi Sistem.
 
 ## Modul
 
-1. Dashboard & Notifikasi (data aktual dari database, menyesuaikan permission)
-2. Document Center (18 kategori, versi, masa berlaku, endorsement, approval, arsip otomatis)
-3. Fleet Management (7 tab: Overview, Dokumen, Riwayat Perjalanan, Awak, Pemeliharaan, Kondisi & BBM, Riwayat Aktivitas)
-4. Voyage Management (13 status, SPAL, rute, checklist, manifest, berkas, biaya, riwayat, laporan)
-5. Operations (peta posisi + sumber & waktu pembaruan, kondisi, servis, checklist, log, BBM manual per perjalanan)
-6. Approvals (antrean, deep link, keputusan, riwayat, identitas pemberi keputusan)
-7. Keuangan (invoice, piutang, hutang, kas/bank, jurnal, buku besar, laba rugi, neraca, project P&L, pajak, payroll, penyusutan aset, PO, RAB, tutup buku)
-8. Inventory (gudang kantor, stok kapal, batch, mutasi, barang masuk/keluar, riwayat, BBM POS)
-9. POS BBM (otorisasi keluar, meter, jumlah, harga, riwayat, pengurangan stok otomatis satu kali, relasi kapal/voyage)
-10. SDM & Karyawan (ABK & karyawan kantor, PKWTT/PKWT, training, absensi, sertifikat, penempatan, riwayat, payroll, dokumen/surat)
-11. Laporan & Analitik (laporan per periode, operasional, voyage, BBM, inventory, keuangan, SDM, cetak & export individual; batch hanya Developer)
-12. Audit & Akun (jejak audit, riwayat login, persetujuan, batch export, perubahan akun, manajemen pengguna & RBAC)
+1. Dashboard per role & Notifikasi (dropdown topbar maks. 5 terbaru + "Lihat Semua")
+2. Document Center
+3. Fleet Management
+4. SDM & Karyawan, Absensi, Payroll
+5. Voyage Management
+6. Operations
+7. Inventory & BBM POS
+8. Approvals (dokumen & voyage)
+9. Keuangan
+10. Analytics (lintas modul, dibatasi per role)
+11. Laporan & Export (individual untuk role sesuai izin; batch hanya Developer)
+12. Audit & Akun, Pengaturan, Developer Console (termasuk Persetujuan pengajuan akun/role)
 
 ## Keamanan
 
 - RBAC katalog `app/Services/PermissionCatalog.php` + pivot `role_permission`; `Gate::before` menolak izin batch untuk semua role perusahaan.
-- Route middleware `can:menu.*` pada seluruh modul; `EnsureActiveAccount` menolak akun nonaktif.
-- File dokumen privat di `storage/app/private/documents` (di luar public), diunduh melalui route terautentikasi.
+- Route middleware `can:menu.*`; `EnsureActiveAccount` menolak akun nonaktif.
+- File dokumen privat di `storage/app/private/documents`, diunduh melalui route terautentikasi.
 - Audit trail (`audit_logs`); aktivitas Developer terpisah di `dev_activity_logs`.

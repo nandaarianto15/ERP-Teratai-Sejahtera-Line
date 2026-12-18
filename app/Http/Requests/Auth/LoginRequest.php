@@ -57,7 +57,7 @@ class LoginRequest extends FormRequest
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'email' => 'Akun Anda sedang dinonaktifkan. Hubungi Administrator.',
+                'email' => 'Akun Anda sedang dinonaktifkan. Hubungi Developer.',
             ]);
         }
 

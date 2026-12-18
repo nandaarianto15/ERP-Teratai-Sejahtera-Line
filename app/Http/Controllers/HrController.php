@@ -32,7 +32,7 @@ class HrController extends Controller
 {
     public function index(Request $request): Response
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.view');
 
         $tab = $request->string('tab')->toString() ?: 'abk';
 
@@ -168,7 +168,7 @@ class HrController extends Controller
                     ]),
                     'leaveTypes' => ['Tahunan', 'Sakit', 'Izin', 'Melahirkan', 'Cuti Besar', 'Unpaid'],
                     'cutiJatah' => $jatah,
-                    'canManage' => Gate::allows('menu.hr'),
+                    'canManage' => Gate::allows('hr.crew'),
                 ]);
             }
 
@@ -186,7 +186,7 @@ class HrController extends Controller
                         'status' => $t->status,
                         'notes' => $t->notes,
                     ]),
-                    'canManage' => Gate::allows('menu.hr'),
+                    'canManage' => Gate::allows('hr.crew'),
                 ]);
             }
 
@@ -206,7 +206,7 @@ class HrController extends Controller
                     'isi' => $l->isi,
                 ]),
                 'letterTypes' => ['Kontrak Baru', 'Perpanjang Kontrak', 'SP 1', 'SP 2', 'SP 3', 'Pemutusan Hubungan Kerja (PHK)', 'Surat Pengalaman Kerja', 'Surat Keterangan Bekerja', 'Mutasi'],
-                'canManage' => Gate::allows('menu.hr'),
+                'canManage' => Gate::allows('hr.crew'),
             ]);
         }
 
@@ -379,7 +379,7 @@ class HrController extends Controller
 
     public function storeCrew(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         $data = $request->validate([
             'kode_nik' => ['nullable', 'string', 'max:20', 'unique:crews,kode_nik'],
@@ -445,7 +445,7 @@ class HrController extends Controller
 
     public function storeCertificate(Request $request, Crew $crew)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         $data = $request->validate([
             'cert_type' => ['required', 'in:'.implode(',', array_keys(\App\Services\CrewComplianceService::CERT_LABELS))],
@@ -469,7 +469,7 @@ class HrController extends Controller
 
     public function storeEmployee(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -512,7 +512,7 @@ class HrController extends Controller
 
     public function updateCrew(Request $request, Crew $crew)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         $data = $request->validate([
             'kode_nik' => ['nullable', 'string', 'max:20', 'unique:crews,kode_nik,'.$crew->id],
@@ -563,7 +563,7 @@ class HrController extends Controller
 
     public function deleteCrew(Crew $crew)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         // Akhiri penempatan aktif agar data konsisten
         CrewAssignment::where('crew_id', $crew->id)->where('status', 'aktif')
@@ -577,7 +577,7 @@ class HrController extends Controller
 
     public function updateCertificate(Request $request, Crew $crew, CrewCertificate $certificate)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
         abort_unless($certificate->crew_id === $crew->id, 404);
 
         $data = $request->validate([
@@ -605,7 +605,7 @@ class HrController extends Controller
 
     public function deleteCertificate(Crew $crew, CrewCertificate $certificate)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
         abort_unless($certificate->crew_id === $crew->id, 404);
 
         AuditService::log('deleted', 'crew_certificate', $certificate->id, $certificate->toArray(), null, 'Sertifikat ABK dihapus');
@@ -616,7 +616,7 @@ class HrController extends Controller
 
     public function storeAssignment(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         $data = $request->validate([
             'crew_id' => ['required', 'exists:crews,id'],
@@ -640,7 +640,7 @@ class HrController extends Controller
 
     public function updateAssignment(Request $request, CrewAssignment $assignment)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         $data = $request->validate([
             'vessel_id' => ['required', 'exists:vessels,id'],
@@ -660,7 +660,7 @@ class HrController extends Controller
 
     public function deleteAssignment(CrewAssignment $assignment)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         AuditService::log('deleted', 'crew_assignment', $assignment->id, $assignment->toArray(), null, 'Penempatan ABK dihapus');
         $assignment->delete();
@@ -670,7 +670,7 @@ class HrController extends Controller
 
     public function updateEmployee(Request $request, OfficeEmployee $employee)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -712,7 +712,7 @@ class HrController extends Controller
 
     public function deleteEmployee(OfficeEmployee $employee)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         AuditService::log('deleted', 'office_employee', $employee->id, $employee->toArray(), null, "Karyawan dihapus (soft): {$employee->name}");
         $employee->delete();
@@ -725,7 +725,7 @@ class HrController extends Controller
     /** Sign OFF: register gerakan + nomor surat TSL-OFF + aturan perwira (pengganti + rekomendasi). */
     public function signOff(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         $data = $request->validate([
             'crew_id' => ['required', 'exists:crews,id'],
@@ -790,7 +790,7 @@ class HrController extends Controller
     /** Sign ON: buka penempatan baru + warning kelengkapan sertifikat (bukan blokir). */
     public function signOn(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         $data = $request->validate([
             'crew_id' => ['required', 'exists:crews,id'],
@@ -853,7 +853,7 @@ class HrController extends Controller
     /** Mutasi kapal / jabatan: tutup penempatan lama + buka baru + surat TSL-MI. */
     public function mutasiCrew(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         $data = $request->validate([
             'crew_id' => ['required', 'exists:crews,id'],
@@ -920,7 +920,7 @@ class HrController extends Controller
     /** Kadet ON (Prala) / OFF (selesai PK) + nomor surat. */
     public function kadetMovement(Request $request, string $kind)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         abort_unless(in_array($kind, ['on', 'off'], true), 404);
 
@@ -976,7 +976,7 @@ class HrController extends Controller
     /** Surat Permohonan Sijil ON/OFF multi-crew ke Kesyahbandaran Kelas I Samarinda. */
     public function storeSijil(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         $data = $request->validate([
             'vessel_id' => ['required', 'exists:vessels,id'],
@@ -1010,7 +1010,7 @@ class HrController extends Controller
     /** Cetak Crew List per kapal (format materi). */
     public function printCrewList(\App\Models\Vessel $vessel)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
 
         $result = app(DocumentGeneratorService::class)->generateCrewList($vessel);
 
@@ -1165,7 +1165,7 @@ class HrController extends Controller
 
     public function storeLeave(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
         $data = $request->validate([
             'employee_type' => ['required', 'in:abk,karyawan'],
             'employee_id' => ['required', 'integer'],
@@ -1207,7 +1207,7 @@ class HrController extends Controller
 
     public function updateLeave(Request $request, LeaveRequest $leave)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
         if (in_array($leave->status, ['Disetujui', 'Ditolak'], true)) {
             $data = $request->validate([
                 'note' => ['nullable', 'string', 'max:500'],
@@ -1254,7 +1254,7 @@ class HrController extends Controller
 
     public function approveLeave(Request $request, LeaveRequest $leave)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
         $stage = $request->string('stage')->toString();
         if ($leave->status === 'Ditolak' || $leave->status === 'Disetujui') {
             return back()->with('error', 'Pengajuan sudah final (disetujui/ditolak).');
@@ -1331,7 +1331,7 @@ class HrController extends Controller
 
     public function rejectLeave(LeaveRequest $leave)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
         if ($leave->status === 'Disetujui') {
             return back()->with('error', 'Cuti yang sudah disetujui final tidak dapat ditolak.');
         }
@@ -1344,7 +1344,7 @@ class HrController extends Controller
 
     public function deleteLeave(LeaveRequest $leave)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
         AuditService::log('deleted', 'leave_request', $leave->id, $leave->toArray(), null, 'Pengajuan cuti dihapus');
         $leave->delete();
 
@@ -1353,7 +1353,7 @@ class HrController extends Controller
 
     public function storeTraining(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
         $data = $request->validate([
             'title' => ['required', 'string', 'max:160'],
             'date' => ['required', 'date'],
@@ -1375,7 +1375,7 @@ class HrController extends Controller
 
     public function updateTraining(Request $request, Training $training)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
         $data = $request->validate([
             'status' => ['required', 'in:Terjadwal,Selesai,Dibatalkan'],
             'notes' => ['nullable', 'string', 'max:500'],
@@ -1389,7 +1389,7 @@ class HrController extends Controller
 
     public function deleteTraining(Training $training)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
         AuditService::log('deleted', 'training', $training->id, $training->toArray(), null, "Training dihapus: {$training->title}");
         $training->delete();
 
@@ -1398,7 +1398,7 @@ class HrController extends Controller
 
     public function storeLetter(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
         $data = $request->validate([
             'employee_type' => ['required', 'in:abk,karyawan'],
             'employee_id' => ['required', 'integer'],
@@ -1442,7 +1442,7 @@ class HrController extends Controller
 
     public function deleteLetter(EmployeeLetter $letter)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.crew');
         AuditService::log('deleted', 'employee_letter', $letter->id, $letter->toArray(), null, "Surat SDM dihapus: {$letter->jenis}");
         $letter->delete();
 

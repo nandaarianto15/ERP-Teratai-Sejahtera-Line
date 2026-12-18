@@ -40,6 +40,7 @@
                     : null,
                 'user_id' => auth()->id(),
                 'roles' => auth()->user()?->roles()->pluck('slug')->values() ?? [],
+                'must_change_password' => (bool) auth()->user()?->must_change_password,
             ];
         @endphp
         <script>window.__BT_REALTIME__ = @json($btRealtime);</script>

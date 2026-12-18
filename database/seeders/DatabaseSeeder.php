@@ -11,6 +11,6 @@ class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
-        $this->call(TerataiDataSeeder::class);
+        $this->call(AccountSeeder::class);
     }
 }

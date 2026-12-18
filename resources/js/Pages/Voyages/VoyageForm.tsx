@@ -423,7 +423,7 @@ export default function VoyageForm({
             </Card>
 
             <div className="flex items-center gap-3">
-                <PrimaryButton disabled={processing}>
+                <PrimaryButton type="submit" disabled={processing}>
                     {isEdit ? 'Simpan Perubahan' : 'Simpan & Buat Checklist'}
                 </PrimaryButton>
                 <Link href="/perjalanan">

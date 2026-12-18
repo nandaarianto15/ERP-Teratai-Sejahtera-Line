@@ -283,7 +283,7 @@ class ReminderService
 
     private function recipients(): array
     {
-        return Role::whereIn('slug', ['direktur', 'administrator', 'operasional', 'finance', 'hr_inventory'])
+        return Role::whereIn('slug', ['direktur', 'administrator', 'kepala_operasional', 'finance', 'hr', 'inventory'])
             ->with('users')
             ->get()
             ->flatMap->users

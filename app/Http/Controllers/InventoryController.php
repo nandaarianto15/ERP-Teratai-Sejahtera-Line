@@ -251,7 +251,7 @@ class InventoryController extends Controller
                 ],
                 'filters' => $bbmFilters,
             ],
-            'canManage' => auth()->user()?->can('operations.manage') ?? false,
+            'canManage' => auth()->user()?->can('inventory.manage') ?? false,
         ]);
     }
 

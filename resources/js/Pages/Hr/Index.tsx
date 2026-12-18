@@ -461,14 +461,14 @@ export default function HrIndex({
                             });
                             setModal('editEmployee');
                         }}
-                        className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                        className="btn btn-secondary btn-sm"
                     >
                         Edit
                     </button>
                     <button
                         type="button"
                         onClick={() => setConfirmDel({ url: `/sdm/karyawan/${r.id}`, label: `karyawan ${r.name}` })}
-                        className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                        className="btn btn-secondary btn-sm"
                     >
                         Hapus
                     </button>
@@ -504,13 +504,13 @@ export default function HrIndex({
             title: 'Aksi', key: 'aksi',
             render: (_: any, r: Record<string, any>) => (
                 <div className="flex gap-2">
-                    <button type="button" onClick={() => openHorEdit(r)} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]" title="Ubah">
+                    <button type="button" onClick={() => openHorEdit(r)} className="btn btn-secondary btn-sm" title="Ubah">
                         <ShieldCheck size={14} />
                     </button>
                     <button
                         type="button"
                         onClick={() => setConfirmDel({ url: `/sdm/hor/${r.id}`, label: `Jam istirahat ${r.log_date}` })}
-                        className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                        className="btn btn-secondary btn-sm"
                         title="Hapus"
                     >
                         <Trash2 size={14} />
@@ -876,7 +876,7 @@ export default function HrIndex({
                                                 <button
                                                     type="button"
                                                     onClick={() => { setAddAssignmentCrewId(c.id); assignmentForm.setData('crew_id', String(c.id)); assignmentForm.setData('role', c.rank); setModal('addAssignment'); }}
-                                                    className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                                    className="btn btn-secondary btn-sm"
                                                 >
                                                     + Tambah
                                                 </button>
@@ -906,14 +906,14 @@ export default function HrIndex({
                                                                         });
                                                                         setModal('editAssignment');
                                                                     }}
-                                                                    className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                                                    className="btn btn-secondary btn-sm"
                                                                 >
                                                                     Edit
                                                                 </button>
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => setConfirmDel({ url: `/sdm/penempatan/${a.id}`, label: `penempatan ${a.vessel_name} - ${c.name}` })}
-                                                                    className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                                                    className="btn btn-secondary btn-sm"
                                                                 >
                                                                     Lepas
                                                                 </button>
@@ -967,14 +967,14 @@ export default function HrIndex({
                                                                             });
                                                                             setModal('editCert');
                                                                         }}
-                                                                        className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                                                        className="btn btn-secondary btn-sm"
                                                                     >
                                                                         Edit
                                                                     </button>
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => setConfirmDel({ url: `/sdm/abk/${c.id}/sertifikat/${cert.id}`, label: `sertifikat ${cert.cert_type} milik ${c.name}` })}
-                                                                        className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                                                        className="btn btn-secondary btn-sm"
                                                                     >
                                                                         Hapus
                                                                     </button>
@@ -1691,7 +1691,7 @@ export default function HrIndex({
                             <button
                                 type="button"
                                 onClick={() => horForm.setData('rest_entries', [...horForm.data.rest_entries, { start: '', end: '' }])}
-                                className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                className="btn btn-secondary btn-sm"
                             >
                                 + Tambah blok
                             </button>
@@ -1716,7 +1716,7 @@ export default function HrIndex({
                                         <button
                                             type="button"
                                             onClick={() => horForm.setData('rest_entries', horForm.data.rest_entries.filter((_, i) => i !== idx))}
-                                            className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                            className="btn btn-secondary btn-sm"
                                             title="Hapus blok"
                                         >
                                             <Trash2 size={14} />

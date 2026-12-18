@@ -41,14 +41,17 @@ const ACTION_TONES: Record<string, 'success' | 'info' | 'warning' | 'danger' | '
     account_change_approved: 'success',
     account_change_rejected: 'danger',
     account_change_requested: 'info',
+    role_change_approved: 'success',
+    role_change_rejected: 'danger',
+    role_change_requested: 'info',
 };
 
 const TABS: Array<{ key: string; label: string }> = [
     { key: 'trail', label: 'Jejak Audit' },
     { key: 'login', label: 'Riwayat Login' },
+    { key: 'accounts', label: 'Perubahan Akun' },
     { key: 'approvals', label: 'Riwayat Persetujuan' },
     { key: 'batch', label: 'Riwayat Batch Export' },
-    { key: 'accounts', label: 'Perubahan Akun' },
 ];
 
 const STATUS_TONES: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {

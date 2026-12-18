@@ -41,8 +41,10 @@ class HandleInertiaRequests extends Middleware
                     'email' => $user->email,
                     'roles' => $user->roles()->pluck('slug')->values(),
                     'is_developer' => $user->isDeveloper(),
-                    'permissions' => $user->permissionCodes(),
+                    'is_active_developer' => $user->isActiveDeveloper(),
+                    'permissions' => $user->effectivePermissionCodes(),
                     'can_batch' => $user->canBatch(),
+                    'must_change_password' => (bool) $user->must_change_password,
                 ] : null,
             ],
             'impersonating' => $request->session()->has('dev_impersonator_id')
@@ -58,6 +60,7 @@ class HandleInertiaRequests extends Middleware
                     ->where('read_status', false)
                     ->count()
                 : 0,
+            'recentNotifications' => $user ? $this->recentNotifications($user) : [],
             'notifCounts' => $this->notificationCounts($user),
             'flash' => [
                 'success' => session('success'),
@@ -67,8 +70,40 @@ class HandleInertiaRequests extends Middleware
         ];
     }
 
+    /** @return list<array<string, mixed>> Maksimal 5 notifikasi terbaru milik pengguna. */
+    private function recentNotifications(\App\Models\User $user): array
+    {
+        return Notification::where('recipient_id', $user->id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get()
+            ->map(fn (Notification $n) => [
+                'id' => $n->id,
+                'notification_type' => $n->notification_type,
+                'title' => $n->title,
+                'message' => $n->message,
+                'reference_type' => $n->reference_type,
+                'reference_id' => $n->reference_id,
+                'read_status' => (bool) $n->read_status,
+                'created_at' => $n->created_at?->toDateTimeString(),
+                'link' => match ($n->reference_type) {
+                    'document' => '/dokumen/'.$n->reference_id.'#record-doc-'.$n->reference_id,
+                    'crew_certificate' => '/sdm?tab=abk#record-cert-'.$n->reference_id,
+                    'crew' => '/sdm?tab=abk#record-crew-'.$n->reference_id,
+                    'voyage' => '/perjalanan/'.$n->reference_id.'#record-voyage-'.$n->reference_id,
+                    'invoice' => '/keuangan?tab=piutang#record-invoice-'.$n->reference_id,
+                    'bill' => '/keuangan?tab=hutang#record-bill-'.$n->reference_id,
+                    'po', 'purchase_order' => '/keuangan?tab=po#record-po-'.$n->reference_id,
+                    default => null,
+                },
+            ])
+            ->values()
+            ->all();
+    }
+
     /**
-     * Ringkasan notifikasi untuk blok sidebar bawah.
+     * Ringkasan notifikasi (dipertahankan untuk kompatibilitas).
      *
      * @return array{total:int,unread:int,reminder:int,workflow:int}
      */

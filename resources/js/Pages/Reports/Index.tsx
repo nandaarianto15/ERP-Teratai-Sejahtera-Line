@@ -77,6 +77,7 @@ function summaryValue(value: unknown, format: 'number' | 'rupiah' | 'liter'): st
 
 export default function ReportsIndex({
     tab,
+    allowedTabs = ['armada', 'dokumen', 'perjalanan', 'operasional', 'ekspor'],
     filters,
     vessels,
     rows,
@@ -85,6 +86,7 @@ export default function ReportsIndex({
     canBatch = false,
 }: PageProps<{
     tab: string;
+    allowedTabs?: string[];
     filters: Record<string, any>;
     vessels: Array<{ id: number; vessel_name: string }>;
     rows: Array<Record<string, any>>;
@@ -104,7 +106,7 @@ export default function ReportsIndex({
         { key: 'perjalanan', label: 'Laporan Perjalanan', icon: ClipboardList },
         { key: 'operasional', label: 'Laporan Operasional', icon: Fuel },
         { key: 'ekspor', label: 'Export Laporan', icon: Download },
-    ];
+    ].filter((t) => allowedTabs.includes(t.key));
 
     const reportLabels = exportLabels.filter((l) => l.group === 'laporan');
     const registerLabels = exportLabels.filter((l) => l.group === 'register');
@@ -289,7 +291,7 @@ export default function ReportsIndex({
                         />
                     </Col>
                     <Col xs={24} sm={4} lg={3}>
-                        <Button type="primary" onClick={apply} className="mt-5 w-full sm:mt-0" style={{ background: '#111827', borderColor: '#111827' }}>
+                        <Button type="primary" onClick={apply} className="mt-5 w-full sm:mt-0">
                             Terapkan
                         </Button>
                     </Col>
@@ -396,7 +398,7 @@ export default function ReportsIndex({
                                 icon={<Download size={15} />}
                                 disabled={selectedLabels.length === 0}
                                 onClick={() => downloadBatch(selectedLabels)}
-                                style={{ background: '#111827', borderColor: '#111827' }}
+                               
                             >
                                 Unduh ZIP ({selectedLabels.length} label)
                             </Button>

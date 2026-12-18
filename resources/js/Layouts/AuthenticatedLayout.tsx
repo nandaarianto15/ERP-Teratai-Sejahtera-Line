@@ -123,7 +123,7 @@ export default function AuthenticatedLayout({
             <div
                 className={cx(
                     'flex h-full flex-col transition-[padding] duration-300',
-                    sidebarExpanded ? 'lg:pl-[240px]' : 'lg:pl-[84px]',
+                    sidebarExpanded ? 'lg:pl-[272px]' : 'lg:pl-[88px]',
                 )}
                 style={{ transitionTimingFunction: EASE }}
             >

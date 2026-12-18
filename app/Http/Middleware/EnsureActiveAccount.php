@@ -22,7 +22,7 @@ class EnsureActiveAccount
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect()->route('login')->with('error', 'Akun Anda sedang dinonaktifkan. Hubungi Administrator.');
+            return redirect()->route('login')->with('error', 'Akun Anda sedang dinonaktifkan. Hubungi Developer.');
         }
 
         return $next($request);

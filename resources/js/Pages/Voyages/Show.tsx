@@ -156,9 +156,9 @@ export default function VoyagesShow({
         { key: 'checklist', label: 'Checklist', icon: ListChecks, count: checklists.length },
         { key: 'berkas', label: 'Berkas Perjalanan', icon: FileStack },
         { key: 'manifest', label: 'Manifest', icon: Users },
+        { key: 'expenses', label: 'Biaya Operasional', icon: Wallet },
         { key: 'approvals', label: 'Persetujuan', icon: ShieldCheck, count: approvals.length },
         { key: 'timeline', label: 'Linimasa', icon: GitCommitVertical, count: events.length },
-        { key: 'expenses', label: 'Biaya Operasional', icon: Wallet },
         { key: 'reports', label: 'Laporan', icon: Printer },
     ];
 
@@ -329,9 +329,9 @@ export default function VoyagesShow({
                             <Button
                                 type="primary"
                                 onClick={() => openStatusModal()}
-                                style={{ background: '#111827', borderColor: '#111827' }}
+                               
                             >
-                                Ubah Status
+                                Perbarui Status Perjalanan
                             </Button>
                         )}
                         {canTransition && !['cancelled', 'completed'].includes(voyage.voyage_status) && (
@@ -854,7 +854,7 @@ export default function VoyagesShow({
                                             <Text type="secondary" className="text-xs font-medium">Tanggal DSR</Text>
                                             <input name="dsr_date" type="date" defaultValue={voyage.dsr_date ?? ''} className="mt-1 block rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20" />
                                         </div>
-                                        <Button type="primary" htmlType="submit" style={{ background: '#111827', borderColor: '#111827' }}>
+                                        <Button type="primary" htmlType="submit">
                                             Simpan Tahap
                                         </Button>
                                     </form>
@@ -1123,7 +1123,7 @@ export default function VoyagesShow({
                                                 <Text type="secondary" className="text-xs font-medium">Jumlah</Text>
                                                 <NumericInput name="count" min={0} className="mt-1 block w-28 rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20" />
                                             </div>
-                                            <Button type="primary" htmlType="submit" style={{ background: '#111827', borderColor: '#111827' }}>
+                                            <Button type="primary" htmlType="submit">
                                                 Catat Log
                                             </Button>
                                         </form>
@@ -1438,7 +1438,7 @@ export default function VoyagesShow({
 
             <Modal show={modal === 'status'} onClose={() => setModal(null)} maxWidth="md">
                 <form onSubmit={submitStatus} className="p-6">
-                    <h2 className="text-lg font-semibold text-[#111827]">Ubah Status Perjalanan</h2>
+                    <h2 className="text-lg font-semibold text-[#111827]">Perbarui Status Perjalanan</h2>
                     <p className="mt-1 text-sm text-[#5B6474]">
                         Status saat ini: <strong>{VOYAGE_STATUS_LABELS[voyage.voyage_status] ?? voyage.voyage_status}</strong>.
                     </p>

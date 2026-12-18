@@ -12,6 +12,7 @@ use App\Models\Invoice;
 use App\Models\PurchaseOrder;
 use App\Models\Voyage;
 use App\Services\Generators\DocumentGeneratorService;
+use App\Services\ModuleAccessService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -30,6 +31,7 @@ class IssueController extends Controller
 
     public function spal(Voyage $voyage)
     {
+        abort_unless(Gate::allows('menu.voyages') || Gate::allows('menu.documents'), 403);
         abort_unless($voyage->spal_number, 422, 'Nomor SPAL belum ditentukan - edit perjalanan terlebih dahulu.');
 
         $result = $this->generator->generateSpal($voyage);
@@ -39,6 +41,8 @@ class IssueController extends Controller
 
     public function agency(AgencyAppointment $agency)
     {
+        abort_unless(Gate::allows('menu.voyages') || Gate::allows('menu.documents'), 403);
+
         $result = $this->generator->generateAgency($agency);
 
         return Storage::disk('local')->download($result['path'], preg_replace('/[^A-Za-z0-9._-]+/', '_', 'Keagenan '.($agency->letter_no ?? '')).'.pdf');
@@ -46,6 +50,8 @@ class IssueController extends Controller
 
     public function po(PurchaseOrder $po)
     {
+        Gate::authorize('menu.finance');
+
         $result = $this->generator->generatePo($po);
 
         return Storage::disk('local')->download($result['path'], preg_replace('/[^A-Za-z0-9._-]+/', '_', 'PO '.$po->po_number).'.pdf');
@@ -101,11 +107,17 @@ class IssueController extends Controller
 
     public function exportMasterTracker()
     {
+        $this->authorize('reports.view');
+        abort_unless(in_array('master-tracker', ModuleAccessService::reportLabels(auth()->user()), true), 403, 'Laporan ini tidak tersedia untuk role Anda.');
+
         return Excel::download(new MasterTrackerExport, 'TB BG Master Tracker '.now()->format('Y-m').'.xlsx');
     }
 
     public function exportMonthly(Request $request)
     {
+        $this->authorize('reports.view');
+        abort_unless(in_array('monthly', ModuleAccessService::reportLabels(auth()->user()), true), 403, 'Laporan ini tidak tersedia untuk role Anda.');
+
         $period = $request->string('period')->toString() ?: now()->format('Y-m');
 
         return Excel::download(new MonthlyReportExport($period), 'Monthly Document Report '.$period.'.xlsx');
@@ -113,6 +125,9 @@ class IssueController extends Controller
 
     public function exportRekapNota(Request $request)
     {
+        $this->authorize('reports.view');
+        abort_unless(in_array('rekap-nota', ModuleAccessService::reportLabels(auth()->user()), true), 403, 'Laporan ini tidak tersedia untuk role Anda.');
+
         $from = $request->string('from')->toString() ?: now()->startOfYear()->toDateString();
         $to = $request->string('to')->toString() ?: now()->toDateString();
 
@@ -121,6 +136,9 @@ class IssueController extends Controller
 
     public function exportOutstanding()
     {
+        $this->authorize('reports.view');
+        abort_unless(in_array('outstanding', ModuleAccessService::reportLabels(auth()->user()), true), 403, 'Laporan ini tidak tersedia untuk role Anda.');
+
         return Excel::download(new OutstandingExport, 'OUTSTANDING '.now()->format('Y-m-d').'.xlsx');
     }
 

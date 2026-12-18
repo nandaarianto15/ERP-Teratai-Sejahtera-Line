@@ -41,6 +41,8 @@ type PageAnalyticsProps = PageProps<{
     filters: { vessel_id: number; from: string; to: string };
     vessels: Array<{ id: number; vessel_name: string; vessel_type?: string | null }>;
     exportLabels: ExportLabel[];
+    allowedTabs?: string[];
+    canFullExport?: boolean;
     canBatch?: boolean;
     exportUrls: { pdf: string; xlsx: string; batch: string; labels: Record<string, string> };
 }>;
@@ -61,14 +63,29 @@ function presetRange(key: 'month' | '3m' | '6m' | 'ytd'): { from: string; to: st
     return { from: localDate(start), to };
 }
 
-export default function AnalyticsIndex({ analytics, filters, vessels, exportLabels = [], canBatch = false, exportUrls }: PageAnalyticsProps) {
-    const [tab, setTab] = useState('ringkasan');
+export default function AnalyticsIndex({
+    analytics,
+    filters,
+    vessels,
+    exportLabels = [],
+    allowedTabs = ['ringkasan', 'keuangan', 'operasional', 'sdm', 'inventory', 'dokumen'],
+    canFullExport = true,
+    canBatch = false,
+    exportUrls,
+}: PageAnalyticsProps) {
+    const [tab, setTab] = useState(allowedTabs[0] ?? 'ringkasan');
     const [vesselId, setVesselId] = useState<string>(filters.vessel_id ? String(filters.vessel_id) : 'all');
     const [from, setFrom] = useState(filters.from);
     const [to, setTo] = useState(filters.to);
     const [loading, setLoading] = useState(false);
     const [pdfOpen, setPdfOpen] = useState(false);
     const [selectedLabels, setSelectedLabels] = useState<string[]>(exportLabels.map((l) => l.key));
+
+    useEffect(() => {
+        if (!allowedTabs.includes(tab)) {
+            setTab(allowedTabs[0] ?? 'ringkasan');
+        }
+    }, [allowedTabs.join(',')]);
 
     useEffect(() => {
         setVesselId(filters.vessel_id ? String(filters.vessel_id) : 'all');
@@ -112,6 +129,7 @@ export default function AnalyticsIndex({ analytics, filters, vessels, exportLabe
         apply(range.from, range.to, vesselId);
     };
 
+    const hasOverview = Boolean(overview && Object.keys(overview).length > 0);
     const tabs = useMemo(
         () => [
             { key: 'ringkasan', label: 'Ringkasan', icon: Activity },
@@ -120,8 +138,8 @@ export default function AnalyticsIndex({ analytics, filters, vessels, exportLabe
             { key: 'sdm', label: 'SDM & Payroll', icon: Users },
             { key: 'inventory', label: 'Inventory & BBM', icon: Boxes },
             { key: 'dokumen', label: 'Dokumen', icon: FileText },
-        ],
-        [],
+        ].filter((t) => allowedTabs.includes(t.key)),
+        [allowedTabs.join(',')],
     );
 
     const triggerDownload = (url: string) => {
@@ -268,14 +286,16 @@ export default function AnalyticsIndex({ analytics, filters, vessels, exportLabe
                         <Button icon={<FileText size={14} />} onClick={() => setPdfOpen(true)}>
                             Export PDF
                         </Button>
-                        <Button
-                            type="primary"
-                            icon={<FileSpreadsheet size={14} />}
-                            onClick={exportXlsx}
-                            style={{ background: '#BA0C2F', borderColor: '#BA0C2F' }}
-                        >
-                            Export Excel
-                        </Button>
+                        {canFullExport && (
+                            <Button
+                                type="primary"
+                                icon={<FileSpreadsheet size={14} />}
+                                onClick={exportXlsx}
+                                style={{ background: '#BA0C2F', borderColor: '#BA0C2F' }}
+                            >
+                                Export Excel
+                            </Button>
+                        )}
                     </>
                 }
             />
@@ -318,7 +338,7 @@ export default function AnalyticsIndex({ analytics, filters, vessels, exportLabe
                             type="primary"
                             onClick={() => apply()}
                             className="mt-1 h-8"
-                            style={{ background: '#111827', borderColor: '#111827' }}
+                           
                         >
                             Terapkan Filter
                         </Button>
@@ -355,35 +375,39 @@ export default function AnalyticsIndex({ analytics, filters, vessels, exportLabe
                 </div>
             </Panel>
 
-            <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {kpis.map((kpi) => (
-                    <KpiCard
-                        key={kpi.label}
-                        label={kpi.label}
-                        value={kpi.value}
-                        sub={kpi.sub}
-                        icon={kpi.icon}
-                        tone={kpi.tone}
-                        delta={kpi.delta}
-                        deltaInvert={kpi.deltaInvert}
-                    />
-                ))}
-            </div>
-
-            <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {secondary.map((item) => (
-                    <div key={item.label} className="flex items-center gap-3 rounded-2xl border border-[#E3E8F0] bg-[#F8FAFC] px-4 py-3">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#00205B] shadow-[0_1px_2px_rgba(17,24,39,0.06)]">
-                            <item.icon size={16} />
-                        </span>
-                        <div className="min-w-0">
-                            <p className="truncate font-mono text-[9.5px] font-medium uppercase tracking-[0.13em] text-[#5B6474]">{item.label}</p>
-                            <p className="truncate text-sm font-semibold tabular-nums text-[#111827]">{item.value}</p>
-                            <p className="truncate text-[10.5px] text-[#5B6474]">{item.sub}</p>
-                        </div>
+            {hasOverview && (
+                <>
+                    <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        {kpis.map((kpi) => (
+                            <KpiCard
+                                key={kpi.label}
+                                label={kpi.label}
+                                value={kpi.value}
+                                sub={kpi.sub}
+                                icon={kpi.icon}
+                                tone={kpi.tone}
+                                delta={kpi.delta}
+                                deltaInvert={kpi.deltaInvert}
+                            />
+                        ))}
                     </div>
-                ))}
-            </div>
+
+                    <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        {secondary.map((item) => (
+                            <div key={item.label} className="flex items-center gap-3 rounded-2xl border border-[#E3E8F0] bg-[#F8FAFC] px-4 py-3">
+                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#00205B] shadow-[0_1px_2px_rgba(17,24,39,0.06)]">
+                                    <item.icon size={16} />
+                                </span>
+                                <div className="min-w-0">
+                                    <p className="truncate font-mono text-[9.5px] font-medium uppercase tracking-[0.13em] text-[#5B6474]">{item.label}</p>
+                                    <p className="truncate text-sm font-semibold tabular-nums text-[#111827]">{item.value}</p>
+                                    <p className="truncate text-[10.5px] text-[#5B6474]">{item.sub}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </>
+            )}
 
             <div className="mb-3">
                 <TabNav tabs={tabs} active={tab} onChange={setTab} />
@@ -412,6 +436,7 @@ export default function AnalyticsIndex({ analytics, filters, vessels, exportLabe
                 destroyOnHidden
             >
                 <div className="space-y-5 pt-1">
+                    {canFullExport && (
                     <div className="rounded-2xl border border-[#E3E8F0] bg-[#F8FAFC] p-4">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div className="min-w-0">
@@ -430,6 +455,7 @@ export default function AnalyticsIndex({ analytics, filters, vessels, exportLabe
                             </Button>
                         </div>
                     </div>
+                    )}
 
                     <div>
                         <h3 className="text-sm font-semibold text-[#111827]">Export Per Label</h3>
@@ -485,7 +511,7 @@ export default function AnalyticsIndex({ analytics, filters, vessels, exportLabe
                                 disabled={selectedLabels.length === 0}
                                 icon={<FileText size={14} />}
                                 onClick={() => triggerDownload(batchDownloadUrl())}
-                                style={{ background: '#111827', borderColor: '#111827' }}
+                               
                             >
                                 Unduh Batch ZIP ({selectedLabels.length} label)
                             </Button>

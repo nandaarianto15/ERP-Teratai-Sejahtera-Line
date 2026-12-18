@@ -13,6 +13,76 @@
     border-bottom-color: #E3E8F0 !important;
 }
 
+/* ==================================================================
+   Standar tombol global (seragam di seluruh modul)
+   ================================================================== */
+@layer components {
+    .btn {
+        @apply inline-flex h-[38px] items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border px-3.5 text-[12.5px] font-semibold leading-none transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA0C2F]/35 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+    .btn-sm {
+        @apply h-8 rounded-lg px-3 text-[12px];
+    }
+    .btn-lg {
+        @apply h-11 rounded-xl px-5 text-sm;
+    }
+    .btn-icon {
+        @apply h-[38px] w-[38px] px-0;
+    }
+    .btn-primary {
+        @apply border-[#BA0C2F] bg-[#BA0C2F] text-white hover:border-[#8E0924] hover:bg-[#8E0924];
+    }
+    .btn-secondary {
+        @apply border-[#E3E8F0] bg-white text-[#111827] hover:border-[#BA0C2F]/45 hover:bg-[#FDF9FA] hover:text-[#BA0C2F];
+    }
+    .btn-danger {
+        @apply border-[#BA0C2F] bg-[#BA0C2F] text-white hover:border-[#8E0924] hover:bg-[#8E0924];
+    }
+    .btn-ghost {
+        @apply border-transparent bg-transparent text-[#5B6474] hover:bg-[#F5F7FA] hover:text-[#111827];
+    }
+}
+
+.ant-btn {
+    border-radius: 10px !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease !important;
+}
+.ant-btn-primary {
+    background: #BA0C2F !important;
+    border-color: #BA0C2F !important;
+    color: #FFFFFF !important;
+}
+.ant-btn-primary:not(:disabled):hover {
+    background: #8E0924 !important;
+    border-color: #8E0924 !important;
+}
+.ant-btn-primary:disabled {
+    background: #E7A3B1 !important;
+    border-color: #E7A3B1 !important;
+}
+.ant-btn-default:not(:disabled):hover {
+    border-color: #BA0C2F !important;
+    color: #BA0C2F !important;
+}
+.ant-btn-dangerous:not(.ant-btn-primary) {
+    border-color: #F3D2D9 !important;
+    color: #BA0C2F !important;
+    background: #FFFFFF !important;
+}
+.ant-btn-dangerous:not(.ant-btn-primary):not(:disabled):hover {
+    background: #FBEAEE !important;
+    border-color: #BA0C2F !important;
+    color: #8E0924 !important;
+}
+.ant-btn-sm {
+    height: 32px !important;
+    padding-inline: 12px !important;
+    font-size: 12px !important;
+    border-radius: 8px !important;
+}
+
 /* Tabel data yang konsisten di seluruh modul operasional. */
 .ant-table-wrapper .ant-table {
     border: 1px solid #E3E8F0;

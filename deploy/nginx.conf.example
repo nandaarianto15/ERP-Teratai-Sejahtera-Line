@@ -1,0 +1,60 @@
+# Contoh konfigurasi Nginx untuk Teratai Sejahtera Line ERP
+# Salin ke /etc/nginx/sites-available/tsl-erp lalu sesuaikan server_name, root, dan socket PHP-FPM.
+# Aktifkan: ln -s /etc/nginx/sites-available/tsl-erp /etc/nginx/sites-enabled/tsl-erp
+# Uji: nginx -t && systemctl reload nginx
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name erp.example.com;
+
+    root /srv/www/production/TerataiSejahteraLines/public;
+    index index.php;
+    charset utf-8;
+
+    client_max_body_size 10m;
+
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location = /favicon.ico { access_log off; log_not_found off; }
+    location = /robots.txt  { access_log off; log_not_found off; }
+
+    # Asset Vite ber-hash: aman di-cache lama.
+    location ^~ /build/ {
+        try_files $uri =404;
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock; # sesuaikan versi PHP-FPM di server
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        fastcgi_read_timeout 120;
+        fastcgi_buffers 16 16k;
+        fastcgi_buffer_size 32k;
+        fastcgi_hide_header X-Powered-By;
+    }
+
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+
+    # Opsional: reverse proxy Laravel Reverb (jika realtime diaktifkan).
+    # location /app {
+    #     proxy_http_version 1.1;
+    #     proxy_set_header Host $host;
+    #     proxy_set_header Upgrade $http_upgrade;
+    #     proxy_set_header Connection "Upgrade";
+    #     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    #     proxy_set_header X-Forwarded-Proto $scheme;
+    #     proxy_pass http://127.0.0.1:8080;
+    # }
+}

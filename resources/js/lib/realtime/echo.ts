@@ -22,6 +22,7 @@ export interface RealtimeGlobals {
     broadcast: BroadcastConfig | null;
     user_id: number | null;
     roles: string[];
+    must_change_password?: boolean;
 }
 
 declare global {

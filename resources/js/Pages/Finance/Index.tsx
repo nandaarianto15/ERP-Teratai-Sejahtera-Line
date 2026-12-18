@@ -362,7 +362,7 @@ export default function FinanceIndex({
                                         </div>
                                         <div className="text-right">
                                             <p className="font-semibold tabular-nums text-[#111827]">{formatRupiah(i.sisa)}</p>
-                                            {canManage && <button type="button" onClick={() => { setPayTarget({ kind: 'invoice', id: i.id, sisa: i.sisa, label: i.number }); setModal('payInvoice'); }} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Bayar</button>}
+                                            {canManage && <button type="button" onClick={() => { setPayTarget({ kind: 'invoice', id: i.id, sisa: i.sisa, label: i.number }); setModal('payInvoice'); }} className="btn btn-secondary btn-sm">Bayar</button>}
                                         </div>
                                     </li>
                                 ))}
@@ -409,7 +409,7 @@ export default function FinanceIndex({
                                             <p className="font-semibold tabular-nums text-[#111827]">{formatRupiah(b.sisa)}</p>
                                             {canManage && (
                                                 <div className="flex justify-end gap-2 text-xs font-medium">
-                                                    <button type="button" onClick={() => { setPayTarget({ kind: 'bill', id: b.id, sisa: b.sisa, label: b.number }); setModal('payBill'); }} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Bayar</button>
+                                                    <button type="button" onClick={() => { setPayTarget({ kind: 'bill', id: b.id, sisa: b.sisa, label: b.number }); setModal('payBill'); }} className="btn btn-secondary btn-sm">Bayar</button>
                                                     <button type="button" onClick={() => {
                                                         setEditTarget(b);
                                                         editBillForm.setData({
@@ -421,8 +421,8 @@ export default function FinanceIndex({
                                                             items: [{ description: b.category ?? '', amount: String(b.total) }],
                                                         });
                                                         setModal('editBill');
-                                                    }} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Edit</button>
-                                                    <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/bill/${b.id}`, label: `bill ${b.number}`, note: 'Jurnal & jadwal bayar akan dibatalkan.' })} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Hapus</button>
+                                                    }} className="btn btn-secondary btn-sm">Edit</button>
+                                                    <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/bill/${b.id}`, label: `bill ${b.number}`, note: 'Jurnal & jadwal bayar akan dibatalkan.' })} className="btn btn-secondary btn-sm">Hapus</button>
                                                     {b.last_payment_id && <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/bill-payment/${b.last_payment_id}`, label: `pembayaran terakhir bill ${b.number}`, note: 'Kas & jurnal pembayaran akan dibalikkan.' })} className="inline-flex items-center rounded-md border border-[#B45309]/40 bg-white px-2.5 py-1 text-xs font-semibold text-[#B45309] transition-colors hover:bg-[#FEF3E2]">Hapus Bayar</button>}
                                                 </div>
                                             )}
@@ -450,8 +450,8 @@ export default function FinanceIndex({
                                     <Badge tone={STATUS_TONES[s.status] ?? 'neutral'}>{s.status}</Badge>
                                     {canManage && (
                                         <div className="flex gap-2 text-xs font-medium">
-                                            <button type="button" onClick={() => { setEditTarget(s); editScheduleForm.setData({ due_date: String(s.due_date).slice(0, 10), amount: String(s.amount), description: s.description, status: s.status }); setModal('editSchedule'); }} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Edit</button>
-                                            <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/jadwal/${s.id}`, label: `jadwal "${s.description}"` })} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Hapus</button>
+                                            <button type="button" onClick={() => { setEditTarget(s); editScheduleForm.setData({ due_date: String(s.due_date).slice(0, 10), amount: String(s.amount), description: s.description, status: s.status }); setModal('editSchedule'); }} className="btn btn-secondary btn-sm">Edit</button>
+                                            <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/jadwal/${s.id}`, label: `jadwal "${s.description}"` })} className="btn btn-secondary btn-sm">Hapus</button>
                                         </div>
                                     )}
                                 </div>
@@ -477,10 +477,10 @@ export default function FinanceIndex({
                                         <span className="font-semibold tabular-nums text-[#111827]">{formatRupiah(po.subtotal)}</span>
                                         {canManage && (
                                             <div className="flex gap-2 text-xs font-medium">
-                                                <a href={`/cetak/po/${po.id}`} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Cetak</a>
-                                                {po.status === 'diterima' && <button type="button" onClick={() => router.post(`/keuangan/po/${po.id}/receive`, {}, { preserveScroll: true })} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Barang Diterima</button>}
-                                                {po.status !== 'di_bill' && po.status !== 'lunas' && <button type="button" onClick={() => router.post(`/keuangan/po/${po.id}/make-bill`, {}, { preserveScroll: true })} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Buat Bill dari PO</button>}
-                                                <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/po/${po.id}`, label: `PO ${po.po_number}`, note: 'Diblokir bila PO sudah memiliki bill.' })} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Hapus</button>
+                                                <a href={`/cetak/po/${po.id}`} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">Cetak</a>
+                                                {po.status === 'diterima' && <button type="button" onClick={() => router.post(`/keuangan/po/${po.id}/receive`, {}, { preserveScroll: true })} className="btn btn-secondary btn-sm">Barang Diterima</button>}
+                                                {po.status !== 'di_bill' && po.status !== 'lunas' && <button type="button" onClick={() => router.post(`/keuangan/po/${po.id}/make-bill`, {}, { preserveScroll: true })} className="btn btn-secondary btn-sm">Buat Bill dari PO</button>}
+                                                <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/po/${po.id}`, label: `PO ${po.po_number}`, note: 'Diblokir bila PO sudah memiliki bill.' })} className="btn btn-secondary btn-sm">Hapus</button>
                                             </div>
                                         )}
                                     </div>
@@ -533,8 +533,8 @@ export default function FinanceIndex({
                                 { title: 'Catatan', dataIndex: 'notes', key: 'notes', render: (t: string) => <span className="text-xs text-[#5B6474]">{t}</span> },
                                 { title: 'Kelola', key: 'actions', align: 'right' as const, render: (_: any, r: any) => canManage && (
                                     <div className="flex gap-2 text-xs font-medium">
-                                        <button type="button" onClick={() => { setEditTarget(r); editCashForm.setData({ cash_account_id: String(r.cash_account_id), direction: r.direction, amount: String(r.amount), date: String(r.date).slice(0, 10), category: r.category ?? 'lainnya', notes: r.notes ?? '' }); setModal('editCash'); }} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Edit</button>
-                                        <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/cash/${r.id}`, label: `transaksi kas ${r.reference ?? r.category}`, note: 'Saldo kas & jurnal akan dibatalkan (hanya transaksi manual).' })} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Hapus</button>
+                                        <button type="button" onClick={() => { setEditTarget(r); editCashForm.setData({ cash_account_id: String(r.cash_account_id), direction: r.direction, amount: String(r.amount), date: String(r.date).slice(0, 10), category: r.category ?? 'lainnya', notes: r.notes ?? '' }); setModal('editCash'); }} className="btn btn-secondary btn-sm">Edit</button>
+                                        <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/cash/${r.id}`, label: `transaksi kas ${r.reference ?? r.category}`, note: 'Saldo kas & jurnal akan dibatalkan (hanya transaksi manual).' })} className="btn btn-secondary btn-sm">Hapus</button>
                                     </div>
                                 ) },
                             ]}
@@ -550,8 +550,8 @@ export default function FinanceIndex({
                         <Card key={e.id} title={e.memo} description={`${formatDate(e.entry_date)} {'\u00b7'} ${e.source_type} {'\u00b7'} ${e.posted_by ?? '-'}`}
                             actions={canManage && e.source_type === 'manual' ? (
                                 <div className="flex gap-2 text-xs font-medium">
-                                    <button type="button" onClick={() => { setEditTarget(e); editJournalForm.setData({ entry_date: String(e.entry_date).slice(0, 10), memo: e.memo ?? '', lines: e.lines.map((l: any) => ({ account: l.account_code, debit: l.debit > 0 ? String(l.debit) : '', credit: l.credit > 0 ? String(l.credit) : '' })) }); setModal('editJournal'); }} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Edit</button>
-                                    <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/jurnal/${e.id}`, label: `jurnal "${e.memo}"`, note: 'Hanya jurnal manual yang dapat dihapus.' })} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Hapus</button>
+                                    <button type="button" onClick={() => { setEditTarget(e); editJournalForm.setData({ entry_date: String(e.entry_date).slice(0, 10), memo: e.memo ?? '', lines: e.lines.map((l: any) => ({ account: l.account_code, debit: l.debit > 0 ? String(l.debit) : '', credit: l.credit > 0 ? String(l.credit) : '' })) }); setModal('editJournal'); }} className="btn btn-secondary btn-sm">Edit</button>
+                                    <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/jurnal/${e.id}`, label: `jurnal "${e.memo}"`, note: 'Hanya jurnal manual yang dapat dihapus.' })} className="btn btn-secondary btn-sm">Hapus</button>
                                 </div>
                             ) : null}
                         >
@@ -690,7 +690,7 @@ export default function FinanceIndex({
                                     { title: 'Pajak', dataIndex: 'tax_amount', key: 'tax_amount', align: 'right' as const, render: (v: number) => <span className="font-semibold tabular-nums text-[#BA0C2F]">{formatRupiah(v)}</span> },
                                     { title: 'Lawan Transaksi', dataIndex: 'counterparty', key: 'counterparty', render: (t: string) => <span className="text-[#5B6474]">{t}</span> },
                                     { title: 'Status', dataIndex: 'status', key: 'status', render: (s: string) => <Badge tone={STATUS_TONES[s] ?? 'neutral'}>{s}</Badge> },
-                                    { title: '', key: 'actions', align: 'right' as const, render: (_: any, r: any) => canManage && r.status === 'tercatat' && <button type="button" onClick={() => router.post(`/keuangan/pajak/${r.id}/setor`, {}, { preserveScroll: true })} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Setor {'\u2192'}</button> },
+                                    { title: '', key: 'actions', align: 'right' as const, render: (_: any, r: any) => canManage && r.status === 'tercatat' && <button type="button" onClick={() => router.post(`/keuangan/pajak/${r.id}/setor`, {}, { preserveScroll: true })} className="btn btn-secondary btn-sm">Setor {'\u2192'}</button> },
                                 ]}
                             />
                         </Card>
@@ -998,8 +998,8 @@ export default function FinanceIndex({
                                     { title: 'Nilai Buku', key: 'book_value', align: 'right' as const, render: (_: any, r: any) => <span className="font-semibold tabular-nums">{formatRupiah(r.acquisition_cost - r.accumulated_depreciation)}</span> },
                                     { title: 'Kelola', key: 'actions', render: (_: any, r: any) => canManage && (
                                         <div className="flex gap-2 text-xs font-medium">
-                                            <button type="button" onClick={() => { setEditTarget(r); editAssetForm.setData({ name: r.name, category: r.category, acquisition_cost: String(r.acquisition_cost), acquisition_date: String(r.acquisition_date ?? '').slice(0, 10), useful_life_months: String(r.useful_life_months), salvage_value: String(r.salvage_value ?? 0), status: r.status ?? 'aktif' }); setModal('editAsset'); }} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Edit</button>
-                                            <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/aset/${r.id}`, label: `aset ${r.name}` })} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Hapus</button>
+                                            <button type="button" onClick={() => { setEditTarget(r); editAssetForm.setData({ name: r.name, category: r.category, acquisition_cost: String(r.acquisition_cost), acquisition_date: String(r.acquisition_date ?? '').slice(0, 10), useful_life_months: String(r.useful_life_months), salvage_value: String(r.salvage_value ?? 0), status: r.status ?? 'aktif' }); setModal('editAsset'); }} className="btn btn-secondary btn-sm">Edit</button>
+                                            <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/aset/${r.id}`, label: `aset ${r.name}` })} className="btn btn-secondary btn-sm">Hapus</button>
                                         </div>
                                     ) },
                                 ]}
@@ -1025,8 +1025,8 @@ export default function FinanceIndex({
                             { title: 'Normal', dataIndex: 'normal_balance', key: 'normal_balance', render: (t: string) => <span className="capitalize text-[#5B6474]">{t}</span> },
                             { title: 'Kelola', key: 'actions', render: (_: any, r: any) => canManage && (
                                 <div className="flex gap-2 text-xs font-medium">
-                                    <button type="button" onClick={() => { setEditTarget(r); editAccountForm.setData({ code: r.code, name: r.name, type: r.type }); setModal('editAccount'); }} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Edit</button>
-                                    <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/akun/${r.id}`, label: `akun ${r.code} - ${r.name}` })} className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]">Hapus</button>
+                                    <button type="button" onClick={() => { setEditTarget(r); editAccountForm.setData({ code: r.code, name: r.name, type: r.type }); setModal('editAccount'); }} className="btn btn-secondary btn-sm">Edit</button>
+                                    <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/akun/${r.id}`, label: `akun ${r.code} - ${r.name}` })} className="btn btn-secondary btn-sm">Hapus</button>
                                 </div>
                             ) },
                         ]}

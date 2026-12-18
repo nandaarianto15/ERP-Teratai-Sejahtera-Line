@@ -10,7 +10,10 @@
 return [
     'enabled' => env('DEV_MODE', false),
 
-    'email' => env('DEV_EMAIL', 'devtsl@alenkosa.com'),
+    'email' => env('DEV_EMAIL', 'tsldev@tsl.com'),
+
+    /** Password awal akun Developer saat seeder akun dijalankan (fallback: tsldev123). */
+    'seed_password' => env('TSL_DEV_PASSWORD'),
 
     'name' => env('DEV_NAME', 'Developer'),
 

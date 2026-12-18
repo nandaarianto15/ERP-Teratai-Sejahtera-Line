@@ -54,57 +54,48 @@ export default function UpdatePasswordForm({
 
     return (
         <section className={className}>
-            <header>
-                <h2 className="text-lg font-medium text-[#111827]">
-                    Update Password
-                </h2>
+            <p className="text-sm leading-relaxed text-[#5B6474]">
+                Gunakan kata sandi yang panjang dan unik untuk menjaga keamanan akun Anda.
+            </p>
 
-                <p className="mt-1 text-sm text-[#5B6474]">
-                    Ensure your account is using a long, random password to stay
-                    secure.
-                </p>
-            </header>
-
-            <form onSubmit={updatePassword} className="mt-6 space-y-6">
+            <form onSubmit={updatePassword} className="mt-5 space-y-4">
                 <div>
-                    <FormLabel>Current Password</FormLabel>
+                    <FormLabel>Kata Sandi Saat Ini</FormLabel>
                     <Input.Password
+                        ref={currentPasswordInput as any}
                         value={data.current_password}
-                        onChange={(e) =>
-                            setData('current_password', e.target.value)
-                        }
+                        onChange={(e) => setData('current_password', e.target.value)}
                         autoComplete="current-password"
                     />
                     <FormError message={errors.current_password} />
                 </div>
 
                 <div>
-                    <FormLabel>New Password</FormLabel>
+                    <FormLabel>Kata Sandi Baru</FormLabel>
                     <Input.Password
+                        ref={passwordInput as any}
                         value={data.password}
                         onChange={(e) => setData('password', e.target.value)}
                         autoComplete="new-password"
+                        placeholder="Minimal 8 karakter"
                     />
                     <FormError message={errors.password} />
                 </div>
 
                 <div>
-                    <FormLabel>Confirm Password</FormLabel>
+                    <FormLabel>Konfirmasi Kata Sandi Baru</FormLabel>
                     <Input.Password
                         value={data.password_confirmation}
-                        onChange={(e) =>
-                            setData('password_confirmation', e.target.value)
-                        }
+                        onChange={(e) => setData('password_confirmation', e.target.value)}
                         autoComplete="new-password"
                     />
                     <FormError message={errors.password_confirmation} />
                 </div>
 
-                <div className="flex items-center gap-4">
-                    <PrimaryButton disabled={processing}>Save</PrimaryButton>
-
+                <div className="flex items-center gap-4 pt-1">
+                    <PrimaryButton type="submit" disabled={processing} loading={processing}>Simpan Kata Sandi</PrimaryButton>
                     {recentlySuccessful && (
-                        <p className="text-sm text-[#5B6474]">Saved.</p>
+                        <p className="text-sm font-medium text-[#15803D]">Kata sandi tersimpan.</p>
                     )}
                 </div>
             </form>

@@ -20,9 +20,10 @@ import { Table, Button, Input, Select, Switch, Alert, Divider } from 'antd';
 const ROLE_LABELS: Record<string, string> = {
     direktur: 'Direktur',
     administrator: 'Administrator',
-    operasional: 'Operasional',
+    hr: 'HR',
+    inventory: 'Inventory',
+    kepala_operasional: 'Kepala Operasional',
     finance: 'Finance',
-    hr_inventory: 'HR / Inventory',
     developer: 'Developer',
 };
 
@@ -39,6 +40,10 @@ export default function SettingsIndex({
     tab,
     canManageUsers,
     canRbac,
+    canSubmitAccountRequests = false,
+    canSubmitRoleRequests = false,
+    canTemplates = false,
+    isDeveloper = false,
     usersList,
     roles,
     company,
@@ -54,9 +59,15 @@ export default function SettingsIndex({
     rbacPermissions,
     rbacGrants,
     accountRequests = [],
+    roleRequests = [],
     isDirektur = false,
     summary,
 }: PageProps<Record<string, any>>) {
+    // Developer mengelola akun/role langsung; Direktur & Administrator hanya mengajukan ke Developer.
+    const isDirectManager = isDeveloper;
+    const canSubmitUsers = Boolean(canSubmitAccountRequests ?? canManageUsers) && !isDeveloper;
+    const canSubmitRoles = Boolean(canSubmitRoleRequests ?? canRbac) && !isDeveloper;
+    const canEditRbac = isDeveloper || canSubmitRoles;
     const tabs = [
         { key: 'users', label: 'Users & Roles', icon: Users },
         { key: 'profil', label: 'Profil Perusahaan', icon: Building2 },
@@ -96,6 +107,10 @@ export default function SettingsIndex({
         return init;
     });
     const [savingRole, setSavingRole] = useState<number | null>(null);
+    const [rbacReason, setRbacReason] = useState('');
+    const [reviewRequest, setReviewRequest] = useState<null | { kind: 'account' | 'role'; id: number; decision: 'approve' | 'reject'; label: string }>(null);
+    const [reviewNotes, setReviewNotes] = useState('');
+    const [reviewBusy, setReviewBusy] = useState(false);
 
     const MODULE_LABELS: Record<string, string> = {
         menu: 'Menu Sidebar',
@@ -138,13 +153,33 @@ export default function SettingsIndex({
         setSavingRole(roleId);
         router.put(
             `/pengaturan/rbac/${roleId}`,
-            { permissions: rbacGrantsState[roleId] ?? [] },
-            { preserveScroll: true, onFinish: () => setSavingRole(null) },
+            { permissions: rbacGrantsState[roleId] ?? [], reason: rbacReason },
+            {
+                preserveScroll: true,
+                onSuccess: () => setRbacReason(''),
+                onFinish: () => setSavingRole(null),
+            },
         );
     };
 
-    const userForm = useForm({ name: '', email: '', password: '', role: 'operasional' });
-    const editUserForm = useForm({ name: '', email: '', role: 'operasional', status: 'aktif', reason: '' });
+    const submitReview = () => {
+        if (!reviewRequest) return;
+        setReviewBusy(true);
+        const url = reviewRequest.kind === 'account'
+            ? `/developer/pengajuan/akun/${reviewRequest.id}/${reviewRequest.decision}`
+            : `/developer/pengajuan/role/${reviewRequest.id}/${reviewRequest.decision}`;
+        router.post(url, { review_notes: reviewNotes }, {
+            preserveScroll: true,
+            onFinish: () => {
+                setReviewBusy(false);
+                setReviewRequest(null);
+                setReviewNotes('');
+            },
+        });
+    };
+
+    const userForm = useForm({ name: '', email: '', role: 'hr', reason: '' });
+    const editUserForm = useForm({ name: '', email: '', role: 'hr', status: 'aktif', reason: '' });
     const editCustomerForm = useForm({ name: '', npwp: '', address: '', phone: '', notes: '' });
     const editSupplierForm = useForm({
         name: '', category: '', category_is_custom: false, address: '', phone: '', notes: '',
@@ -249,29 +284,31 @@ export default function SettingsIndex({
             ),
         },
         { title: 'Dibuat', dataIndex: 'created_at', key: 'created_at', render: (v: string) => <span className="text-xs text-[#5B6474]">{formatDate(v)}</span> },
-        ...(canManageUsers ? [{
+        ...(isDirectManager || canSubmitUsers ? [{
             title: 'Aksi', key: 'aksi', render: (_: any, u: any) => (
-                <div className="flex gap-2 text-xs font-medium">
+                <div className="flex flex-wrap gap-2 text-xs font-medium">
                     <button
                         type="button"
                         onClick={() => {
                             setEditUser(u);
-                            editUserForm.setData({ name: u.name, email: u.email, role: u.roles[0] ?? 'operasional', status: u.is_active === false ? 'nonaktif' : 'aktif', reason: '' });
+                            editUserForm.setData({ name: u.name, email: u.email, role: u.roles[0] ?? 'hr', status: u.is_active === false ? 'nonaktif' : 'aktif', reason: '' });
                             setModal('editUser');
                         }}
-                        className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                        className="btn btn-secondary btn-sm"
                     >
-                        Edit
+                        {isDirectManager ? 'Edit' : 'Ajukan Perubahan'}
                     </button>
-                    {isDirektur && (
                     <button
                         type="button"
-                        onClick={() => setConfirmDel({ url: `/pengaturan/users/${u.id}`, label: `pengguna ${u.email}` })}
-                        className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                        onClick={() => setConfirmDel({
+                            url: `/pengaturan/users/${u.id}`,
+                            label: `pengguna ${u.email}`,
+                            note: isDirectManager ? 'Akun akan dihapus langsung.' : 'Penghapusan akun akan diajukan kepada Developer untuk ditinjau.',
+                        })}
+                        className="btn btn-secondary btn-sm !text-[#BA0C2F]"
                     >
-                        Hapus
+                        {isDirectManager ? 'Hapus' : 'Ajukan Hapus'}
                     </button>
-                    )}
                 </div>
             ),
         }] : []),
@@ -281,7 +318,7 @@ export default function SettingsIndex({
         { title: 'Kode', dataIndex: 'code', key: 'code', render: (v: string) => <span className="font-mono text-xs text-[#111827]">{v}</span> },
         { title: 'Nama', dataIndex: 'name', key: 'name', render: (v: string) => <span className="text-[#111827]">{v}</span> },
         { title: 'Kelompok', dataIndex: 'group_code', key: 'group_code', render: (v: string) => <Badge tone="info">{v}</Badge> },
-        ...(canManageUsers ? [{
+        ...(canTemplates ? [{
             title: 'Aksi', key: 'aksi', render: (_: any, c: any) => (
                 <div className="flex gap-2 text-xs font-medium">
                     <button
@@ -291,14 +328,14 @@ export default function SettingsIndex({
                             editCategoryForm.setData({ name: c.name, group_code: c.group_code, sort: String(c.sort ?? 0) });
                             setModal('editCategory');
                         }}
-                        className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                        className="btn btn-secondary btn-sm"
                     >
                         Edit
                     </button>
                     <button
                         type="button"
                         onClick={() => setConfirmDel({ url: `/pengaturan/kategori/${c.id}`, label: `kategori ${c.code} - ${c.name}` })}
-                        className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                        className="btn btn-secondary btn-sm"
                     >
                         Hapus
                     </button>
@@ -354,11 +391,15 @@ export default function SettingsIndex({
 
             {tab === 'rbac' && canRbac && (
                 <div className="space-y-4">
-                    <Card title="Matriks Hak Akses (RBAC)">
-                        <p className="text-sm text-[#5B6474]">
-                            Atur role mana yang boleh <strong>melihat</strong> / <strong>CRUD</strong> tiap modul & fungsi.
-                            Role perusahaan mengikuti matriks izin di bawah. Izin khusus Developer (batch export/download) tidak dapat diberikan ke role perusahaan. Perubahan langsung berlaku dan tercatat di Jejak Audit.
-                        </p>
+                    <Card
+                        title="Matriks Hak Akses (RBAC)"
+                        description="Role perusahaan mengikuti matriks izin di bawah. Izin khusus Developer (batch export/download) tidak dapat diberikan ke role perusahaan."
+                    >
+                        <div className="rounded-xl border border-[#F3D2D9] bg-[#FDF1F3] px-3.5 py-3 text-xs leading-relaxed text-[#8E0924]">
+                            {isDeveloper
+                                ? 'Anda membuka halaman ini sebagai Developer. Perubahan hak akses role yang Anda simpan langsung berlaku dan tercatat di aktivitas Developer.'
+                                : 'Perubahan hak akses role tidak langsung berlaku. Centang izin yang diusulkan, isi alasan, lalu kirim pengajuan kepada Developer untuk ditinjau dan disetujui.'}
+                        </div>
 
                         <div className="mt-4 flex flex-wrap items-center gap-2">
                             {(rbacRoles ?? []).map((r: any) => (
@@ -383,12 +424,10 @@ export default function SettingsIndex({
                                     <div className="text-sm">
                                         <span className="font-semibold text-[#111827]">{ROLE_LABELS[selectedRole.slug] ?? selectedRole.name}</span>
                                         <span className="ml-2 text-[#5B6474]">
-                                            {isSuperRole
-                                                ? 'Selalu semua izin (bypass)'
-                                                : `${selectedGrants.length} izin aktif dari ${Object.values(rbacPermissions ?? {}).flat().filter((p: any) => !(p.label ?? '').toLowerCase().includes('khusus developer')).length} izin perusahaan (hak batch hanya Developer)`}
+                                            {`${selectedGrants.length} izin aktif dari ${Object.values(rbacPermissions ?? {}).flat().filter((p: any) => !(p.label ?? '').toLowerCase().includes('khusus developer')).length} izin perusahaan (hak batch hanya Developer)`}
                                         </span>
                                     </div>
-                                    {!isSuperRole && (
+                                    {canEditRbac && (
                                         <div className="flex gap-2">
                                             <button
                                                 type="button"
@@ -417,16 +456,17 @@ export default function SettingsIndex({
                                             <ul className="mt-2 space-y-1.5">
                                                 {(perms as any[]).map((perm) => {
                                                     const devOnly = (perm.label ?? '').toLowerCase().includes('khusus developer');
+                                                    const locked = devOnly || !canEditRbac;
                                                     return (
                                                     <li key={perm.id}>
                                                         <label className={classNames(
                                                             'flex items-start gap-2 text-sm',
-                                                            devOnly ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
+                                                            locked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer',
                                                         )}>
                                                             <input
                                                                 type="checkbox"
                                                                 checked={devOnly ? false : selectedGrants.includes(perm.id)}
-                                                                disabled={devOnly}
+                                                                disabled={locked}
                                                                 onChange={() => toggleRbacPermission(selectedRole.id, perm.id)}
                                                                 className="mt-0.5 rounded border-[#E3E8F0] text-[#BA0C2F] focus:ring-[#BA0C2F]"
                                                             />
@@ -445,26 +485,111 @@ export default function SettingsIndex({
                                     ))}
                                 </div>
 
-                                {!isSuperRole && (
-                                    <div className="mt-5 flex justify-end">
-                                        <PrimaryButton
-                                            onClick={() => submitRbac(selectedRole.id)}
-                                            disabled={savingRole === selectedRole.id}
-                                        >
-                                            {savingRole === selectedRole.id ? 'Menyimpan…' : `Simpan Hak Akses ${ROLE_LABELS[selectedRole.slug] ?? selectedRole.name}`}
-                                        </PrimaryButton>
+                                {canEditRbac && (
+                                    <div className="mt-5 space-y-3 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-4">
+                                        {!isDeveloper && (
+                                            <div>
+                                                <FormLabel>Alasan Pengajuan Perubahan Role *</FormLabel>
+                                                <Input.TextArea
+                                                    rows={2}
+                                                    value={rbacReason}
+                                                    onChange={(e) => setRbacReason(e.target.value)}
+                                                    placeholder="Jelaskan kebutuhan perubahan hak akses role ini untuk ditinjau Developer"
+                                                />
+                                            </div>
+                                        )}
+                                        <div className="flex justify-end">
+                                            <PrimaryButton
+                                                onClick={() => submitRbac(selectedRole.id)}
+                                                disabled={savingRole === selectedRole.id || (!isDeveloper && rbacReason.trim() === '')}
+                                                loading={savingRole === selectedRole.id}
+                                            >
+                                                {isDeveloper
+                                                    ? `Simpan Hak Akses ${ROLE_LABELS[selectedRole.slug] ?? selectedRole.name}`
+                                                    : `Ajukan Perubahan Hak Akses ${ROLE_LABELS[selectedRole.slug] ?? selectedRole.name}`}
+                                            </PrimaryButton>
+                                        </div>
                                     </div>
                                 )}
                             </div>
                         )}
                     </Card>
+
+                    <Card
+                        title="Riwayat Pengajuan Perubahan Role"
+                        description="Pengajuan perubahan hak akses role ditinjau dan diputuskan oleh Developer."
+                    >
+                        <Table
+                            rowKey="id"
+                            size="small"
+                            pagination={false}
+                            dataSource={roleRequests ?? []}
+                            locale={{ emptyText: 'Belum ada pengajuan perubahan role.' }}
+                            scroll={{ x: 760 }}
+                            columns={[
+                                {
+                                    title: 'Role', key: 'role',
+                                    render: (_: any, r: any) => (
+                                        <div>
+                                            <p className="font-medium text-[#111827]">{ROLE_LABELS[r.role_slug] ?? r.role_name ?? '-'}</p>
+                                            <p className="text-xs text-[#5B6474]">{r.permission_labels?.length ?? 0} izin diusulkan</p>
+                                        </div>
+                                    ),
+                                },
+                                {
+                                    title: 'Alasan', dataIndex: 'reason', key: 'reason',
+                                    render: (v: string) => <span className="block max-w-56 text-xs text-[#5B6474]">{v}</span>,
+                                },
+                                {
+                                    title: 'Diajukan', key: 'requester',
+                                    render: (_: any, r: any) => <span className="text-xs text-[#5B6474]">{r.requested_by ?? '-'}<br />{r.created_at ? formatDate(r.created_at) : ''}</span>,
+                                },
+                                {
+                                    title: 'Status', dataIndex: 'status', key: 'status',
+                                    render: (v: string) => (
+                                        <Badge tone={v === 'approved' ? 'success' : v === 'rejected' ? 'danger' : 'warning'}>
+                                            {v === 'pending' ? 'Menunggu Developer' : v === 'approved' ? 'Disetujui' : 'Ditolak'}
+                                        </Badge>
+                                    ),
+                                },
+                                {
+                                    title: 'Ditinjau', key: 'reviewed',
+                                    render: (_: any, r: any) => (
+                                        <span className="text-xs text-[#5B6474]">
+                                            {r.reviewed_by ?? '-'}
+                                            {r.reviewed_at ? ` · ${formatDate(r.reviewed_at)}` : ''}
+                                        </span>
+                                    ),
+                                },
+                                {
+                                    title: 'Aksi', key: 'action',
+                                    render: (_: any, r: any) => {
+                                        if (r.status !== 'pending') return <span className="text-xs text-[#5B6474]">-</span>;
+                                        if (!isDeveloper) return <span className="text-xs text-[#5B6474]">Menunggu Developer</span>;
+                                        return (
+                                            <div className="flex gap-1.5">
+                                                <button type="button" onClick={() => setReviewRequest({ kind: 'role', id: r.id, decision: 'approve', label: `Setujui perubahan hak akses role ${ROLE_LABELS[r.role_slug] ?? r.role_name ?? ''}` })} className="btn btn-primary btn-sm">Setujui</button>
+                                                <button type="button" onClick={() => setReviewRequest({ kind: 'role', id: r.id, decision: 'reject', label: `Tolak perubahan hak akses role ${ROLE_LABELS[r.role_slug] ?? r.role_name ?? ''}` })} className="btn btn-secondary btn-sm">Tolak</button>
+                                            </div>
+                                        );
+                                    },
+                                },
+                            ]}
+                        />
+                    </Card>
                 </div>
             )}
-
             {tab === 'users' && (
                 <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
                     <div className="space-y-5 xl:col-span-2">
-                        <Card title="Daftar Pengguna & Hak Akses">
+                        <Card
+                            title="Daftar Pengguna"
+                            description={
+                                isDirectManager
+                                    ? 'Developer dapat menambah, mengubah, dan menghapus akun secara langsung. Akun Developer dikelola terpisah.'
+                                    : 'Direktur & Administrator dapat melihat daftar akun dan mengajukan perubahan/penghapusan akun kepada Developer. Semua perubahan baru berlaku setelah disetujui Developer.'
+                            }
+                        >
                             <Table
                                 columns={userColumns}
                                 dataSource={usersList ?? []}
@@ -475,9 +600,34 @@ export default function SettingsIndex({
                             />
                         </Card>
 
+                        <Card title="Daftar Role" description="Tujuh role sistem: enam role perusahaan dan satu akun Developer terpisah.">
+                            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                {(roles ?? []).map((r: any) => {
+                                    const count = (usersList ?? []).filter((u: any) => (u.roles ?? []).includes(r.slug)).length;
+                                    const desc: Record<string, string> = {
+                                        direktur: 'Pengawasan, persetujuan dokumen & voyage, laporan eksekutif.',
+                                        administrator: 'Akses modul seperti Direktur; pengajuan akun & role ke Developer.',
+                                        hr: 'SDM, absensi, payroll, sertifikat & dokumen kepegawaian.',
+                                        inventory: 'Stok gudang/kapal, BBM POS, mutasi & laporan inventory.',
+                                        kepala_operasional: 'Armada, voyage, operasional pelayaran, monitoring inventory.',
+                                        finance: 'Keuangan, invoice, piutang, hutang, kas/bank, jurnal, analitik keuangan.',
+                                    };
+                                    return (
+                                        <div key={r.id} className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="text-sm font-semibold text-[#111827]">{ROLE_LABELS[r.slug] ?? r.name}</span>
+                                                <Badge tone={r.slug === 'direktur' ? 'primary' : 'info'}>{count} akun</Badge>
+                                            </div>
+                                            <p className="mt-1 text-xs leading-relaxed text-[#5B6474]">{desc[r.slug] ?? 'Grup hak akses perusahaan.'}</p>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </Card>
+
                         <Card
                             title="Pengajuan Perubahan Akun"
-                            description="Perubahan email, role, dan status akun diajukan secara resmi dan ditinjau/disetujui oleh Direktur. Kata sandi diubah sendiri melalui menu Profil."
+                            description="Perubahan akun (penambahan, nama, email, role, status, penghapusan) diajukan kepada Developer. Developer dapat menyetujui/menolak langsung dari tabel ini atau panel Developer."
                         >
                             <Table
                                 rowKey="id"
@@ -485,7 +635,7 @@ export default function SettingsIndex({
                                 pagination={false}
                                 dataSource={accountRequests ?? []}
                                 locale={{ emptyText: 'Belum ada pengajuan perubahan akun.' }}
-                                scroll={{ x: 760 }}
+                                scroll={{ x: 920 }}
                                 columns={[
                                     {
                                         title: 'Akun', key: 'user',
@@ -499,10 +649,18 @@ export default function SettingsIndex({
                                     {
                                         title: 'Perubahan', key: 'change',
                                         render: (_: any, r: any) => (
-                                            <span className="text-xs text-[#111827]">
-                                                <Badge tone="info">{r.type_label}</Badge>{' '}
-                                                {r.old_value ?? '-'} → <strong>{r.new_value ?? '-'}</strong>
-                                            </span>
+                                            <div className="text-xs text-[#111827]">
+                                                <Badge tone="info">{r.type_label}</Badge>
+                                                <span className="mt-1 block max-w-64 break-words text-[#5B6474]">
+                                                    {r.type === 'update' || r.type === 'email' || r.type === 'role' || r.type === 'status' ? (
+                                                        <>{r.old_value ?? '-'} → <strong className="text-[#111827]">{r.new_value ?? '-'}</strong></>
+                                                    ) : r.type === 'create' ? (
+                                                        <strong className="text-[#111827]">{r.new_value ?? '-'}</strong>
+                                                    ) : (
+                                                        <span>{r.old_value ?? '-'}</span>
+                                                    )}
+                                                </span>
+                                            </div>
                                         ),
                                     },
                                     { title: 'Alasan', dataIndex: 'reason', key: 'reason', render: (v: string) => <span className="block max-w-56 text-xs text-[#5B6474]">{v}</span> },
@@ -510,8 +668,17 @@ export default function SettingsIndex({
                                         title: 'Status', dataIndex: 'status', key: 'status',
                                         render: (v: string) => (
                                             <Badge tone={v === 'approved' ? 'success' : v === 'rejected' ? 'danger' : 'warning'}>
-                                                {v === 'pending' ? 'Menunggu' : v === 'approved' ? 'Disetujui' : 'Ditolak'}
+                                                {v === 'pending' ? 'Menunggu Developer' : v === 'approved' ? 'Disetujui' : 'Ditolak'}
                                             </Badge>
+                                        ),
+                                    },
+                                    {
+                                        title: 'Diajukan', key: 'requester',
+                                        render: (_: any, r: any) => (
+                                            <span className="text-xs text-[#5B6474]">
+                                                {r.requested_by ?? '-'}
+                                                {r.created_at ? ` · ${formatDate(r.created_at)}` : ''}
+                                            </span>
                                         ),
                                     },
                                     {
@@ -527,20 +694,11 @@ export default function SettingsIndex({
                                         title: 'Aksi', key: 'action',
                                         render: (_: any, r: any) => {
                                             if (r.status !== 'pending') return <span className="text-xs text-[#5B6474]">-</span>;
-                                            if (!isDirektur) return <span className="text-xs text-[#5B6474]">Menunggu Direktur</span>;
-                                            const decide = (decision: 'approve' | 'reject') => {
-                                                const notes = window.prompt(decision === 'approve' ? 'Catatan persetujuan (opsional):' : 'Alasan penolakan (opsional):', '');
-                                                if (notes === null) return;
-                                                router.post(`/persetujuan/perubahan-akun/${r.id}/${decision}`, { review_notes: notes }, { preserveScroll: true });
-                                            };
+                                            if (!isDeveloper) return <span className="text-xs text-[#5B6474]">Menunggu Developer</span>;
                                             return (
                                                 <div className="flex gap-1.5">
-                                                    <button type="button" onClick={() => decide('approve')} className="rounded-md border border-[#15803D]/40 bg-[#15803D]/10 px-2 py-1 text-xs font-semibold text-[#15803D] hover:bg-[#15803D]/20">
-                                                        Setujui
-                                                    </button>
-                                                    <button type="button" onClick={() => decide('reject')} className="rounded-md border border-[#BA0C2F]/40 bg-[#BA0C2F]/5 px-2 py-1 text-xs font-semibold text-[#BA0C2F] hover:bg-[#BA0C2F]/10">
-                                                        Tolak
-                                                    </button>
+                                                    <button type="button" onClick={() => setReviewRequest({ kind: 'account', id: r.id, decision: 'approve', label: `Setujui ${r.type_label}: ${r.user_name}` })} className="btn btn-primary btn-sm">Setujui</button>
+                                                    <button type="button" onClick={() => setReviewRequest({ kind: 'account', id: r.id, decision: 'reject', label: `Tolak ${r.type_label}: ${r.user_name}` })} className="btn btn-secondary btn-sm">Tolak</button>
                                                 </div>
                                             );
                                         },
@@ -548,10 +706,16 @@ export default function SettingsIndex({
                                 ]}
                             />
                         </Card>
-                    </div>
-                    <div className="space-y-5">
-                        <Card title="Tambah Pengguna" description="Administrator / Direktur. Pengguna baru langsung dapat login dengan kata sandi awal yang dibuat.">
-                            {canManageUsers ? (
+                    </div>                    <div className="space-y-5">
+                        <Card
+                            title={isDirectManager ? 'Kelola Pengguna' : 'Ajukan Penambahan Akun'}
+                            description={
+                                isDirectManager
+                                    ? 'Developer dapat membuat akun langsung. Akun baru memakai password default terataisejahteraline26.'
+                                    : 'Akun baru dibuat oleh Developer setelah pengajuan disetujui, dengan password default terataisejahteraline26.'
+                            }
+                        >
+                            {isDirectManager || canSubmitUsers ? (
                                 <form onSubmit={submitUser} className="space-y-3">
                                     <div>
                                         <FormLabel>Nama *</FormLabel>
@@ -564,11 +728,6 @@ export default function SettingsIndex({
                                         <FormError message={userForm.errors.email} />
                                     </div>
                                     <div>
-                                        <FormLabel>Password Awal * (min 8)</FormLabel>
-                                        <Input type="password" value={userForm.data.password} onChange={(e) => userForm.setData('password', e.target.value)} />
-                                        <FormError message={userForm.errors.password} />
-                                    </div>
-                                    <div>
                                         <FormLabel>Role *</FormLabel>
                                         <SearchableSelect
                                             value={userForm.data.role}
@@ -578,25 +737,35 @@ export default function SettingsIndex({
                                         />
                                         <FormError message={userForm.errors.role} />
                                     </div>
-                                    <PrimaryButton disabled={userForm.processing}>Buat Pengguna</PrimaryButton>
+                                    {!isDirectManager && (
+                                        <div>
+                                            <FormLabel>Alasan Pengajuan *</FormLabel>
+                                            <Input.TextArea rows={2} value={userForm.data.reason} onChange={(e) => userForm.setData('reason', e.target.value)} placeholder="mis. Penambahan staf gudang untuk cabang baru" />
+                                            <FormError message={userForm.errors.reason} />
+                                        </div>
+                                    )}
+                                    <PrimaryButton type="submit" disabled={userForm.processing} loading={userForm.processing}>
+                                        {isDirectManager ? 'Buat Pengguna' : 'Kirim Pengajuan ke Developer'}
+                                    </PrimaryButton>
                                 </form>
                             ) : (
-                                <p className="text-sm text-[#5B6474]">Hanya Administrator atau Direktur yang dapat menambah pengguna.</p>
+                                <p className="text-sm leading-relaxed text-[#5B6474]">
+                                    Hanya Developer yang dapat mengelola akun secara langsung. Direktur & Administrator dapat mengajukan perubahan melalui halaman ini.
+                                </p>
                             )}
                         </Card>
-                        <Card title="Kebijakan Perubahan Akun">
+                        <Card title="Kebijakan Perubahan Akun & Role">
                             <ul className="list-disc space-y-2 ps-4 text-xs leading-relaxed text-[#5B6474]">
-                                <li>Nama pengguna dapat diperbarui langsung oleh Administrator.</li>
-                                <li>Perubahan <strong>email</strong>, <strong>role</strong>, dan <strong>status aktif/nonaktif</strong> wajib disertai alasan dan menunggu persetujuan Direktur.</li>
-                                <li>Kata sandi setiap pengguna diubah sendiri melalui menu <strong>Profil</strong> menggunakan kata sandi saat ini.</li>
-                                <li>Akun Developer dikelola terpisah dan tidak dapat diubah dari halaman ini.</li>
+                                <li><strong>Developer</strong> satu-satunya yang dapat mengelola akun & role secara langsung di Pengaturan.</li>
+                                <li><strong>Direktur & Administrator</strong> memiliki fitur Pengaturan yang sama: melihat daftar akun/role serta mengajukan penambahan, perubahan, penghapusan akun, dan perubahan hak akses role kepada Developer.</li>
+                                <li>Semua pengajuan baru berlaku setelah disetujui Developer.</li>
+                                <li>Password disimpan sebagai hash. Semua akun perusahaan menggunakan password default <strong>terataisejahteraline26</strong> dan dapat diganti sendiri melalui menu <strong>Profil Saya</strong>.</li>
+                                <li>Akun Developer dikelola terpisah dan tidak dapat diubah dari daftar akun perusahaan.</li>
                             </ul>
                         </Card>
                     </div>
                 </div>
-            )}
-
-            {tab === 'profil' && (
+            )}            {tab === 'profil' && (
                 <Card title="Profil Perusahaan" className="max-w-3xl">
                     <form onSubmit={submitCompany} className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div><FormLabel>Nama Perusahaan *</FormLabel>
@@ -614,7 +783,7 @@ export default function SettingsIndex({
                         <div><FormLabel>Email</FormLabel>
                             <Input value={companyForm.data.email} onChange={(e) => companyForm.setData('email', e.target.value)} /></div>
                         <div className="md:col-span-2">
-                            <PrimaryButton disabled={companyForm.processing}>Simpan Profil</PrimaryButton>
+                            <PrimaryButton type="submit" disabled={companyForm.processing}>Simpan Profil</PrimaryButton>
                         </div>
                     </form>
                 </Card>
@@ -645,7 +814,7 @@ export default function SettingsIndex({
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <Badge tone={t.enabled ? 'success' : 'neutral'}>{t.enabled ? 'Aktif' : 'Nonaktif'}</Badge>
-                                    {canManageUsers && (
+                                    {canTemplates && (
                                         <div className="flex gap-2 text-xs font-medium">
                                             <button
                                                 type="button"
@@ -659,7 +828,7 @@ export default function SettingsIndex({
                                                     });
                                                     setModal('editTemplate');
                                                 }}
-                                                className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                                className="btn btn-secondary btn-sm"
                                             >
                                                 Edit
                                             </button>
@@ -706,7 +875,7 @@ export default function SettingsIndex({
                             <Input value={reminderForm.data.reminder_days} onChange={(e) => reminderForm.setData('reminder_days', e.target.value)} placeholder="30,14,7,0" />
                             <FormError message={reminderForm.errors.reminder_days} />
                         </div>
-                        <PrimaryButton disabled={reminderForm.processing}>Simpan</PrimaryButton>
+                        <PrimaryButton type="submit" disabled={reminderForm.processing}>Simpan</PrimaryButton>
                     </form>
                     <Alert
                         type="info"
@@ -739,7 +908,7 @@ export default function SettingsIndex({
             )}
 
             {tab === 'kategori' && (
-                <Card title="Kategori Dokumen (A–G)" actions={canManageUsers && (
+                <Card title="Kategori Dokumen (A–G)" actions={canTemplates && (
                     <Button type="link" onClick={() => setModal('addCategory')} icon={<Plus size={13} />} size="small">
                         Tambah
                     </Button>
@@ -766,7 +935,7 @@ export default function SettingsIndex({
                                 placeholder="Nama customer baru"
                                 style={{ flex: 1 }}
                             />
-                            <PrimaryButton disabled={customerForm.processing || !customerForm.data.name} icon={<Plus size={14} />} />
+                            <PrimaryButton type="submit" disabled={customerForm.processing || !customerForm.data.name} icon={<Plus size={14} />} />
                         </form>
                         <ul className="max-h-72 space-y-1 overflow-y-auto text-sm">
                             {(customers ?? []).map((c: any) => (
@@ -781,14 +950,14 @@ export default function SettingsIndex({
                                                 editCustomerForm.setData({ name: c.name, npwp: c.npwp ?? '', address: c.address ?? '', phone: c.phone ?? '', notes: c.notes ?? '' });
                                                 setModal('editCustomer');
                                             }}
-                                            className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                            className="btn btn-secondary btn-sm"
                                         >
                                             Edit
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => setConfirmDel({ url: `/pengaturan/customers/${c.id}`, label: `customer ${c.name}` })}
-                                            className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                            className="btn btn-secondary btn-sm"
                                         >
                                             Hapus
                                         </button>
@@ -831,7 +1000,7 @@ export default function SettingsIndex({
                                 )}
                                 <FormError message={supplierForm.errors.category} />
                             </div>
-                            <PrimaryButton disabled={supplierForm.processing || !supplierForm.data.name} icon={<Plus size={14} />} />
+                            <PrimaryButton type="submit" disabled={supplierForm.processing || !supplierForm.data.name} icon={<Plus size={14} />} />
                         </form>
                         <ul className="max-h-72 space-y-1 overflow-y-auto text-sm">
                             {(suppliers ?? []).map((s: any) => (
@@ -854,14 +1023,14 @@ export default function SettingsIndex({
                                                 });
                                                 setModal('editSupplier');
                                             }}
-                                            className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                            className="btn btn-secondary btn-sm"
                                         >
                                             Edit
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => setConfirmDel({ url: `/pengaturan/suppliers/${s.id}`, label: `supplier ${s.name}` })}
-                                            className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                            className="btn btn-secondary btn-sm"
                                         >
                                             Hapus
                                         </button>
@@ -889,7 +1058,7 @@ export default function SettingsIndex({
                                         className="flex-1"
                                     />
                                     <PriceInput value={catalogForm.data.default_price} onChange={(e) => catalogForm.setData('default_price', e.target.value)} placeholder="Harga" className="h-9 w-32" />
-                                    <PrimaryButton disabled={catalogForm.processing || !catalogForm.data.name} icon={<Plus size={14} />} />
+                                    <PrimaryButton type="submit" disabled={catalogForm.processing || !catalogForm.data.name} icon={<Plus size={14} />} />
                                 </div>
                             </form>
                             <ul className="max-h-52 space-y-1 overflow-y-auto text-sm">
@@ -905,14 +1074,14 @@ export default function SettingsIndex({
                                                     editCatalogForm.setData({ name: s.name, kind: s.kind, default_price: String(s.default_price) });
                                                     setModal('editCatalog');
                                                 }}
-                                                className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                                className="btn btn-secondary btn-sm"
                                             >
                                                 Edit
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => setConfirmDel({ url: `/pengaturan/katalog/${s.id}`, label: `katalog ${s.name}` })}
-                                                className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                                className="btn btn-secondary btn-sm"
                                             >
                                                 Hapus
                                             </button>
@@ -937,10 +1106,12 @@ export default function SettingsIndex({
 
             <Modal show={modal === 'editUser'} onClose={() => setModal(null)} maxWidth="md">
                 <form onSubmit={submitEditUser} className="p-6">
-                    <h2 className="text-lg font-semibold text-[#111827]">Edit Pengguna - {editUser?.email}</h2>
+                    <h2 className="text-lg font-semibold text-[#111827]">{isDirectManager ? 'Edit Pengguna' : 'Ajukan Perubahan Pengguna'} - {editUser?.email}</h2>
                     <p className="mt-1 text-xs leading-relaxed text-[#5B6474]">
-                        Perubahan email, role, atau status akan dikirim sebagai pengajuan resmi dan baru berlaku setelah disetujui Direktur.
-                        Perubahan kata sandi dilakukan pengguna sendiri lewat menu Profil.
+                        {isDirectManager
+                            ? 'Sebagai Developer, perubahan akun langsung diterapkan dan tercatat di aktivitas Developer.'
+                            : 'Perubahan akun akan dikirim sebagai pengajuan resmi kepada Developer dan baru berlaku setelah disetujui.'}
+                        {' '}Perubahan kata sandi dilakukan pengguna sendiri lewat menu Profil.
                     </p>
                     <div className="mt-4 space-y-3">
                         <div><label className="text-xs font-medium text-[#5B6474]">Nama *</label>
@@ -965,15 +1136,36 @@ export default function SettingsIndex({
                                 options={[{ value: 'aktif', label: 'Aktif' }, { value: 'nonaktif', label: 'Nonaktif' }]}
                             />
                             <FormError message={editUserForm.errors.status} /></div>
-                        <div><label className="text-xs font-medium text-[#5B6474]">Alasan Pengajuan (wajib bila email/role/status berubah)</label>
+                        {!isDirectManager && (
+                        <div><label className="text-xs font-medium text-[#5B6474]">Alasan Pengajuan *</label>
                             <Input.TextArea rows={3} value={editUserForm.data.reason} onChange={(e) => editUserForm.setData('reason', e.target.value)} style={{ marginTop: 4 }} placeholder="mis. Penyesuaian penempatan jabatan / koreksi alamat email" />
                             <FormError message={editUserForm.errors.reason} /></div>
+                        )}
                     </div>
                     <div className="mt-5 flex justify-end gap-3">
                         <SecondaryButton onClick={() => setModal(null)}>Batal</SecondaryButton>
-                        <PrimaryButton disabled={editUserForm.processing}>Simpan / Ajukan</PrimaryButton>
+                        <PrimaryButton type="submit" disabled={editUserForm.processing} loading={editUserForm.processing}>
+                            {isDirectManager ? 'Simpan Perubahan' : 'Kirim Pengajuan ke Developer'}
+                        </PrimaryButton>
                     </div>
                 </form>
+            </Modal>
+
+            <Modal show={!!reviewRequest} onClose={() => !reviewBusy && setReviewRequest(null)} maxWidth="md">
+                <div className="p-6">
+                    <h2 className="text-lg font-semibold text-[#111827]">
+                        {reviewRequest?.decision === 'approve' ? 'Konfirmasi Persetujuan' : 'Konfirmasi Penolakan'}
+                    </h2>
+                    <p className="mt-1 text-sm text-[#5B6474]">{reviewRequest?.label}</p>
+                    <label className="mt-4 block text-xs font-medium text-[#111827]">Catatan review (opsional)</label>
+                    <Input.TextArea rows={3} value={reviewNotes} onChange={(e) => setReviewNotes(e.target.value)} className="mt-1" placeholder={reviewRequest?.decision === 'approve' ? 'mis. Disetujui untuk kebutuhan operasional' : 'mis. Belum sesuai kebutuhan'} />
+                    <div className="mt-5 flex justify-end gap-3">
+                        <SecondaryButton onClick={() => { setReviewRequest(null); setReviewNotes(''); }}>Batal</SecondaryButton>
+                        <PrimaryButton onClick={submitReview} loading={reviewBusy} disabled={reviewBusy}>
+                            {reviewRequest?.decision === 'approve' ? 'Ya, Setujui' : 'Ya, Tolak'}
+                        </PrimaryButton>
+                    </div>
+                </div>
             </Modal>
 
             <Modal show={modal === 'editCustomer'} onClose={() => setModal(null)} maxWidth="md">
@@ -991,7 +1183,7 @@ export default function SettingsIndex({
                     </div>
                     <div className="mt-5 flex justify-end gap-3">
                         <SecondaryButton onClick={() => setModal(null)}>Batal</SecondaryButton>
-                        <PrimaryButton disabled={editCustomerForm.processing}>Simpan</PrimaryButton>
+                        <PrimaryButton type="submit" disabled={editCustomerForm.processing}>Simpan</PrimaryButton>
                     </div>
                 </form>
             </Modal>
@@ -1040,7 +1232,7 @@ export default function SettingsIndex({
                     </div>
                     <div className="mt-5 flex justify-end gap-3">
                         <SecondaryButton onClick={() => setModal(null)}>Batal</SecondaryButton>
-                        <PrimaryButton disabled={editSupplierForm.processing}>Simpan</PrimaryButton>
+                        <PrimaryButton type="submit" disabled={editSupplierForm.processing}>Simpan</PrimaryButton>
                     </div>
                 </form>
             </Modal>
@@ -1067,7 +1259,7 @@ export default function SettingsIndex({
                     </div>
                     <div className="mt-5 flex justify-end gap-3">
                         <SecondaryButton onClick={() => setModal(null)}>Batal</SecondaryButton>
-                        <PrimaryButton disabled={editCatalogForm.processing}>Simpan</PrimaryButton>
+                        <PrimaryButton type="submit" disabled={editCatalogForm.processing}>Simpan</PrimaryButton>
                     </div>
                 </form>
             </Modal>
@@ -1094,7 +1286,7 @@ export default function SettingsIndex({
                     </div>
                     <div className="mt-5 flex justify-end gap-3">
                         <SecondaryButton onClick={() => setModal(null)}>Batal</SecondaryButton>
-                        <PrimaryButton disabled={editCategoryForm.processing}>Simpan</PrimaryButton>
+                        <PrimaryButton type="submit" disabled={editCategoryForm.processing}>Simpan</PrimaryButton>
                     </div>
                 </form>
             </Modal>
@@ -1123,7 +1315,7 @@ export default function SettingsIndex({
                     </div>
                     <div className="mt-5 flex justify-end gap-3">
                         <SecondaryButton onClick={() => setModal(null)}>Batal</SecondaryButton>
-                        <PrimaryButton disabled={addCategoryForm.processing}>Simpan Kategori</PrimaryButton>
+                        <PrimaryButton type="submit" disabled={addCategoryForm.processing}>Simpan Kategori</PrimaryButton>
                     </div>
                 </form>
             </Modal>
@@ -1145,15 +1337,16 @@ export default function SettingsIndex({
                     </div>
                     <div className="mt-5 flex justify-end gap-3">
                         <SecondaryButton onClick={() => setModal(null)}>Batal</SecondaryButton>
-                        <PrimaryButton disabled={editTemplateForm.processing}>Simpan</PrimaryButton>
+                        <PrimaryButton type="submit" disabled={editTemplateForm.processing}>Simpan</PrimaryButton>
                     </div>
                 </form>
             </Modal>
 
             <ConfirmModal
                 show={!!confirmDel}
-                title="Hapus data ini?"
-                message={confirmDel ? `${confirmDel.label} akan dihapus. ${confirmDel.note ?? 'Diblokir bila masih dipakai transaksi aktif.'}` : ''}
+                title={confirmDel?.url.includes('/users/') ? (isDirectManager ? 'Hapus akun pengguna?' : 'Ajukan penghapusan akun?') : 'Hapus data ini?'}
+                confirmLabel={confirmDel?.url.includes('/users/') ? (isDirectManager ? 'Ya, hapus' : 'Ajukan ke Developer') : 'Ya, hapus'}
+                message={confirmDel ? (confirmDel.url.includes('/users/') ? `${confirmDel.label}: ${confirmDel.note ?? 'Penghapusan akun akan diajukan kepada Developer.'}` : `${confirmDel.label} akan dihapus. ${confirmDel.note ?? 'Diblokir bila masih dipakai transaksi aktif.'}`) : ''}
                 processing={busy}
                 onClose={() => setConfirmDel(null)}
                 onConfirm={() => {

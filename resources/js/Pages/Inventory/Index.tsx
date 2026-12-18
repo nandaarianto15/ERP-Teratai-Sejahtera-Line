@@ -73,7 +73,7 @@ export default function InventoryIndex({
     bbm?: { products: Array<Record<string, any>>; transactions: Array<Record<string, any>>; summary: Record<string, any>; filters?: Record<string, string> };
     canManage?: boolean;
 }>) {
-    const validTabs = ['katalog', 'terima_keluar', 'gudang', 'pergerakan', 'bbm'];
+    const validTabs = ['katalog', 'bbm', 'terima_keluar', 'gudang', 'pergerakan'];
     const activeTab = validTabs.includes(tab) ? tab : 'gudang';
     const [modal, setModal] = useState<null | 'item' | 'editItem' | 'batch' | 'editBatch' | 'bbmProduct'>(null);
     const [editItem, setEditItem] = useState<any>(null);
@@ -132,10 +132,10 @@ export default function InventoryIndex({
 
     const tabs = [
         { key: 'katalog', label: 'Katalog', icon: Boxes },
+        { key: 'bbm', label: 'BBM', icon: Fuel },
         { key: 'terima_keluar', label: 'Terima & Keluar', icon: Truck },
         { key: 'gudang', label: 'Stok per Gudang', icon: Warehouse },
         { key: 'pergerakan', label: 'Pergerakan', icon: ReceiptText },
-        { key: 'bbm', label: 'BBM', icon: Fuel },
     ];
 
     const changeTab = (key: string) => {

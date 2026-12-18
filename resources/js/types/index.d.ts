@@ -5,8 +5,22 @@ export interface User {
     email_verified_at?: string;
     roles: string[];
     is_developer?: boolean;
+    is_active_developer?: boolean;
     permissions?: string[];
     can_batch?: boolean;
+    must_change_password?: boolean;
+}
+
+export interface RecentNotification {
+    id: number;
+    notification_type: string;
+    title: string;
+    message: string;
+    reference_type?: string | null;
+    reference_id?: number | string | null;
+    read_status: boolean;
+    created_at?: string | null;
+    link?: string | null;
 }
 
 export interface WatermarkPayload {
@@ -41,6 +55,7 @@ export type PageProps<
         user: User;
     };
     unreadNotifications?: number;
+    recentNotifications?: RecentNotification[];
     notifCounts?: {
         total: number;
         unread: number;

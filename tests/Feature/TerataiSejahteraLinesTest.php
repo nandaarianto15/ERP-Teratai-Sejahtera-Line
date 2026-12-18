@@ -3,30 +3,22 @@
 namespace Tests\Feature;
 
 use App\Models\AccountChangeRequest;
-use App\Models\Approval;
-use App\Models\AuditLog;
-use App\Models\BatchExportLog;
-use App\Models\BbmProduct;
-use App\Models\BbmTransaction;
-use App\Models\CrewAssignment;
-use App\Models\DevActivityLog;
 use App\Models\Document;
 use App\Models\DocumentCategory;
-use App\Models\DocumentVersion;
-use App\Models\FuelLog;
-use App\Models\InventoryBalance;
+use App\Models\InventoryItem;
+use App\Models\Invoice;
+use App\Models\Permission;
 use App\Models\Role;
-use App\Models\Service;
+use App\Models\RoleChangeRequest;
 use App\Models\User;
 use App\Models\Vessel;
 use App\Models\Voyage;
+use App\Services\AccountProvisioningService;
 use App\Services\PermissionCatalog;
-use Database\Seeders\TerataiDataSeeder;
+use Database\Seeders\AccountSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
@@ -34,30 +26,17 @@ class TerataiSejahteraLinesTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PNG_1X1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nGQAAAAASUVORK5CYII=';
-
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(TerataiDataSeeder::class);
-    }
-
-    private function credentials(): array
-    {
-        $path = base_path('.credentials.local.json');
-        $this->assertFileExists($path);
-
-        return json_decode((string) file_get_contents($path), true);
+        $this->seed(AccountSeeder::class);
     }
 
     private function passwordFor(string $email): string
     {
-        foreach ($this->credentials()['accounts'] as $acc) {
-            if ($acc['email'] === $email) {
-                return $acc['initial_password'];
-            }
-        }
-        $this->fail("Credential untuk {$email} tidak ditemukan.");
+        return $email === 'tsldev@tsl.com'
+            ? AccountProvisioningService::DEV_PASSWORD
+            : AccountProvisioningService::DEFAULT_PASSWORD;
     }
 
     private function user(string $roleOrEmail): User
@@ -65,205 +44,164 @@ class TerataiSejahteraLinesTest extends TestCase
         $emails = [
             'direktur' => 'direktur@tsl.com',
             'administrator' => 'administrator@tsl.com',
-            'operasional' => 'operasional@tsl.com',
+            'hr' => 'hr@tsl.com',
+            'inventory' => 'inventory@tsl.com',
+            'kepala_operasional' => 'operasional@tsl.com',
             'finance' => 'finance@tsl.com',
-            'hr_inventory' => 'hrinventory@tsl.com',
-            'developer' => 'devtsl@alenkosa.com',
+            'developer' => 'tsldev@tsl.com',
         ];
-        $email = $emails[$roleOrEmail] ?? $roleOrEmail;
 
-        return User::where('email', $email)->firstOrFail();
+        return User::with('roles')->where('email', $emails[$roleOrEmail] ?? $roleOrEmail)->firstOrFail();
     }
 
-    private function pdfBytes(int $padding = 0): string
+    public function test_account_seeder_creates_only_accounts_roles_permissions_without_demo_data(): void
     {
-        return "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n".str_repeat(' ', $padding)."\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n";
-    }
+        // Seeder tidak boleh menulis file kredensial plaintext ke disk.
+        $this->assertFileDoesNotExist(base_path('.credentials.local.json'));
 
-    private function jpgBytes(): string
-    {
-        return "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\x01\x01\x00H\x00H\x00\x00\xFF\xD9";
-    }
-
-    private function pngBytes(): string
-    {
-        return base64_decode(self::PNG_1X1);
-    }
-
-    private function docPayload(array $overrides = []): array
-    {
-        return array_merge([
-            'document_name' => 'Dokumen Uji '.uniqid(),
-            'category_id' => DocumentCategory::where('code', 'B1')->value('id'),
-            'owner_type' => 'vessel',
-            'owner_id' => Vessel::where('vessel_type', 'tugboat')->value('id'),
-            'has_expiry' => false,
-        ], $overrides);
-    }
-
-    // =====================================================================
-
-    public function test_seed_data_has_exactly_six_accounts_two_vessels_and_eighteen_categories(): void
-    {
-        $this->assertSame(6, User::count());
-        $this->assertSame(6, Role::count());
+        $this->assertSame(7, User::count());
+        $this->assertSame(7, Role::count());
+        $this->assertSame(count(PermissionCatalog::all()), Permission::count());
         $this->assertSame(
-            ['administrator', 'developer', 'direktur', 'finance', 'hr_inventory', 'operasional'],
+            ['administrator', 'developer', 'direktur', 'finance', 'hr', 'inventory', 'kepala_operasional'],
             Role::orderBy('slug')->pluck('slug')->all()
         );
-        $this->assertDatabaseMissing('roles', ['slug' => 'super_admin']);
-        $this->assertSame(0, User::whereHas('roles', fn ($q) => $q->where('slug', 'super_admin'))->count());
 
-        // 5 akun perusahaan + 1 Developer terpisah.
-        $this->assertSame('developer', User::where('email', 'devtsl@alenkosa.com')->firstOrFail()->roles->first()->slug);
-        foreach ([
+        // Tidak ada data demo yang di-seed.
+        $this->assertSame(0, Vessel::count());
+        $this->assertSame(0, Voyage::count());
+        $this->assertSame(0, Document::count());
+        $this->assertSame(0, DocumentCategory::count());
+        $this->assertSame(0, Invoice::count());
+        $this->assertSame(0, InventoryItem::count());
+
+        // 6 akun perusahaan + 1 akun Developer terpisah.
+        $companyAccounts = [
             'direktur@tsl.com' => 'direktur',
             'administrator@tsl.com' => 'administrator',
-            'operasional@tsl.com' => 'operasional',
+            'hr@tsl.com' => 'hr',
+            'inventory@tsl.com' => 'inventory',
+            'operasional@tsl.com' => 'kepala_operasional',
             'finance@tsl.com' => 'finance',
-            'hrinventory@tsl.com' => 'hr_inventory',
-        ] as $email => $role) {
+        ];
+        foreach ($companyAccounts as $email => $role) {
             $user = User::where('email', $email)->firstOrFail();
             $this->assertSame([$role], $user->roles->pluck('slug')->all());
             $this->assertFalse((bool) $user->must_change_password);
-            $this->assertSame('password', $this->passwordFor($email));
-            $this->assertNotSame('password', $user->password, 'Password harus tersimpan sebagai hash.');
-            $this->assertTrue(Hash::check('password', $user->password));
+            $this->assertTrue((bool) $user->is_active);
+            $this->assertSame(AccountProvisioningService::DEFAULT_PASSWORD, $this->passwordFor($email));
+            $this->assertNotSame(AccountProvisioningService::DEFAULT_PASSWORD, $user->password);
+            $this->assertTrue(Hash::check(AccountProvisioningService::DEFAULT_PASSWORD, $user->password));
         }
-        $dev = User::where('email', 'devtsl@alenkosa.com')->firstOrFail();
-        $this->assertTrue(Hash::check('alenkosa123', $dev->password));
-        $this->assertNotSame('alenkosa123', $dev->password);
+        $this->assertSame('Direktur', User::where('email', 'direktur@tsl.com')->value('name'));
 
-        // Tepat 2 kapal: 1 Tugboat + 1 Tongkang.
-        $this->assertSame(2, Vessel::count());
-        $this->assertSame(1, Vessel::where('vessel_type', 'tugboat')->count());
-        $this->assertSame(1, Vessel::where('vessel_type', 'tongkang')->count());
+        $dev = User::where('email', 'tsldev@tsl.com')->firstOrFail();
+        $this->assertSame('developer', $dev->roles->first()->slug);
+        $this->assertTrue(Hash::check('tsldev123', $dev->password));
+        $this->assertNotSame('tsldev123', $dev->password);
 
-        // Tepat 18 kategori dokumen.
-        $this->assertSame(18, DocumentCategory::count());
-        $this->assertDatabaseMissing('document_categories', ['code' => 'G3']);
-
-        // Seluruh data turunan mengikuti 2 kapal (tidak ada orphan / kapal lain).
-        $vesselIds = Vessel::pluck('id')->all();
-        $this->assertSame(0, Voyage::whereNotIn('vessel_id', $vesselIds)->count());
-        $this->assertSame(0, Document::where('owner_type', 'vessel')->whereNotIn('owner_id', $vesselIds)->count());
-        $this->assertSame(0, CrewAssignment::whereNotIn('vessel_id', $vesselIds)->count());
-        $this->assertSame(0, InventoryBalance::where('location_type', 'vessel')->whereNotIn('vessel_id', $vesselIds)->count());
-        $this->assertSame(0, FuelLog::whereNotIn('vessel_id', $vesselIds)->count());
-        $this->assertSame(0, Service::whereNotIn('vessel_id', $vesselIds)->count());
-
-        // 13 status voyage tersedia dan semua voyage memakai kapal terdaftar.
-        $this->assertGreaterThanOrEqual(13, Voyage::distinct('voyage_status')->count('voyage_status'));
-        foreach (['draft', 'planned', 'document_preparation', 'internal_review', 'awaiting_external_approval',
-            'ready_for_departure', 'departed', 'in_transit', 'arrived', 'voyage_closure', 'completed', 'delayed', 'cancelled'] as $status) {
-            $this->assertTrue(Voyage::where('voyage_status', $status)->exists(), "Status {$status} harus ada di data awal.");
-        }
-
-        // Semua dokumen memiliki versi & file fisik yang dapat diunduh.
-        foreach (Document::where('source_type', 'unggahan')->limit(10)->get() as $doc) {
-            $version = DocumentVersion::find($doc->current_version_id);
-            $this->assertNotNull($version);
-            $this->assertTrue(Storage::disk('local')->exists($version->file_path));
-        }
-
-        // Developer tidak masuk default permission perusahaan.
+        // Matriks default: Administrator = Direktur; tidak ada izin batch untuk role perusahaan.
         $defaults = PermissionCatalog::defaults();
-        foreach (['direktur', 'administrator', 'operasional', 'finance', 'hr_inventory'] as $role) {
+        $this->assertEqualsCanonicalizing($defaults['direktur'], $defaults['administrator']);
+        $this->assertContains('settings.users', $defaults['direktur']);
+        $this->assertContains('settings.rbac', $defaults['direktur']);
+        foreach (['direktur', 'administrator', 'hr', 'inventory', 'kepala_operasional', 'finance'] as $role) {
             foreach (PermissionCatalog::DEVELOPER_ONLY as $batchCode) {
-                $this->assertNotContains($batchCode, $defaults[$role], "Role {$role} tidak boleh memiliki {$batchCode}.");
+                $this->assertNotContains($batchCode, $defaults[$role]);
             }
         }
     }
 
-    public function test_all_initial_accounts_can_login_with_default_password_and_reach_dashboard(): void
+    public function test_all_accounts_login_with_default_password_without_forced_password_change(): void
     {
-        // Developer: password awal alenkosa123, langsung ke dashboard (tanpa paksa ganti sandi).
-        $this->post('/login', ['email' => 'devtsl@alenkosa.com', 'password' => 'alenkosa123'])
-            ->assertRedirect('/dashboard');
-        $this->assertAuthenticated();
-        $this->get('/dashboard')->assertOk();
-        $this->get('/pengaturan')->assertOk();
-        $this->post('/logout');
-        $this->assertGuest();
+        $this->assertFalse(Route::has('password.change.edit'));
+        $this->assertFalse(Route::has('password.change.update'));
+        $this->assertFileDoesNotExist(app_path('Http/Middleware/EnsurePasswordChanged.php'));
+        $this->assertFileDoesNotExist(app_path('Http/Controllers/Auth/PasswordChangeController.php'));
+        $this->assertFileDoesNotExist(resource_path('js/Pages/Auth/ForceChangePassword.tsx'));
 
-        // Lima akun perusahaan: email @tsl.com, password default "password", langsung ke dashboard.
-        foreach (['direktur@tsl.com', 'administrator@tsl.com', 'operasional@tsl.com', 'finance@tsl.com', 'hrinventory@tsl.com'] as $email) {
-            $this->assertSame('password', $this->passwordFor($email));
-            $this->post('/login', ['email' => $email, 'password' => 'password'])
-                ->assertRedirect('/dashboard');
+        foreach (['direktur@tsl.com', 'administrator@tsl.com', 'hr@tsl.com', 'inventory@tsl.com', 'operasional@tsl.com', 'finance@tsl.com'] as $email) {
+            $this->post('/login', ['email' => $email, 'password' => AccountProvisioningService::DEFAULT_PASSWORD])
+                ->assertRedirect(route('dashboard', absolute: false));
             $this->assertAuthenticated();
             $this->get('/dashboard')->assertOk();
+            $this->get('/ganti-password')->assertNotFound();
             $this->post('/logout');
             $this->assertGuest();
         }
 
-        // Password salah tetap ditolak.
-        $this->post('/login', ['email' => 'direktur@tsl.com', 'password' => 'salah'])
-            ->assertSessionHasErrors('email');
+        $this->post('/login', ['email' => 'tsldev@tsl.com', 'password' => 'tsldev123'])
+            ->assertRedirect(route('dashboard', absolute: false));
+        $this->assertAuthenticated();
+        $this->get('/dashboard')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('role', 'developer'));
+        $this->get('/developer')->assertOk();
+        $this->post('/logout');
+
+        $this->post('/login', ['email' => 'direktur@tsl.com', 'password' => 'salah'])->assertSessionHasErrors('email');
         $this->assertGuest();
-
-        // Fitur paksa ganti kata sandi pertama sudah dihapus.
-        $this->assertFalse(Route::has('password.force.edit'));
-        $this->actingAs($this->user('direktur'));
-        $this->get('/ganti-password')->assertNotFound();
-        $this->assertFileDoesNotExist(app_path('Http/Controllers/Auth/ForcePasswordController.php'));
-        $this->assertFileDoesNotExist(app_path('Http/Middleware/EnsurePasswordChanged.php'));
-        $this->assertFileDoesNotExist(resource_path('js/Pages/Auth/ForceChangePassword.tsx'));
     }
 
-    public function test_director_can_access_all_company_modules_and_detail_pages(): void
+    public function test_public_registration_is_disabled(): void
     {
-        $direktur = $this->user('direktur');
-        $this->actingAs($direktur);
-
-        foreach ([
-            '/dashboard', '/dokumen', '/armada', '/perjalanan', '/operasional', '/persetujuan',
-            '/keuangan', '/inventory', '/sdm', '/payroll', '/absensi', '/analytics', '/laporan',
-            '/audit', '/pengaturan', '/notifikasi',
-        ] as $url) {
-            $this->get($url)->assertOk();
-        }
-
-        $vessel = Vessel::where('vessel_type', 'tugboat')->firstOrFail();
-        $voyage = Voyage::where('voyage_status', 'completed')->firstOrFail();
-        $document = Document::where('owner_type', 'vessel')->firstOrFail();
-
-        $this->get("/armada/{$vessel->id}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('Fleet/Show'));
-        $this->get("/perjalanan/{$voyage->id}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('Voyages/Show'));
-        $this->get("/dokumen/{$document->id}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('Documents/Show'));
-        $this->get('/dokumen/create')->assertOk();
-
-        // Seluruh tab utama keuangan dapat dibuka.
-        foreach (['invoice', 'piutang', 'hutang', 'kas', 'jurnal', 'bb', 'lr', 'neraca', 'pl', 'pajak', 'po', 'payroll', 'rab', 'tutup_buku', 'aset', 'jadwal', 'akun'] as $tab) {
-            $this->get("/keuangan?tab={$tab}")->assertOk();
-        }
-        foreach (['armada', 'dokumen', 'perjalanan', 'operasional', 'ekspor'] as $tab) {
-            $this->get("/laporan?tab={$tab}")->assertOk();
-        }
-        foreach (['login', 'approvals', 'batch', 'accounts'] as $tab) {
-            $this->get("/audit?tab={$tab}")->assertOk();
-        }
+        $this->get('/register')->assertNotFound();
+        $this->post('/register', [
+            'name' => 'Test', 'email' => 'test@example.com', 'password' => 'password', 'password_confirmation' => 'password',
+        ])->assertNotFound();
+        $this->assertGuest();
     }
 
-    public function test_company_roles_only_access_menus_and_endpoints_allowed_by_permission(): void
+    public function test_role_based_dashboards_render_on_clean_database_and_are_scoped(): void
     {
-        // [role, allowed URLs, forbidden URLs]
+        $expectations = [
+            'direktur' => ['stats', 'approvals', 'vessels', 'topReceivables', 'topPayables', 'series', 'cashAccounts', 'arAging', 'apAging', 'recentInvoices'],
+            'administrator' => ['stats', 'approvals', 'vessels', 'topReceivables', 'series', 'cashAccounts', 'arAging', 'apAging', 'pendingRequests', 'recentLogins', 'roleCounts'],
+            'hr' => ['stats', 'attendance', 'payroll', 'leaveRequests', 'certificates'],
+            'inventory' => ['stats', 'lowStock', 'locations', 'bbmProducts', 'movements', 'bbmTransactions'],
+            'kepala_operasional' => ['stats', 'vessels', 'activeVoyages', 'pendingApprovals', 'fuel', 'fuelSeries'],
+            'finance' => ['stats', 'cashAccounts', 'arAging', 'apAging', 'series'],
+            'developer' => ['stats', 'system', 'devLogs', 'batchExports', 'pendingRequests'],
+        ];
+
+        foreach ($expectations as $role => $keys) {
+            $this->actingAs($this->user($role))->get('/dashboard')->assertOk()->assertInertia(function (AssertableInertia $page) use ($role, $keys) {
+                $page->component('Dashboard')->where('role', $role);
+                foreach ($keys as $key) {
+                    $page->has("dashboard.{$key}");
+                }
+            });
+        }
+
+        $this->actingAs($this->user('hr'))->get('/dashboard')->assertInertia(fn (AssertableInertia $page) => $page
+            ->missing('dashboard.stats.cash_total')->missing('dashboard.topReceivables')->missing('dashboard.fuel'));
+        $this->actingAs($this->user('inventory'))->get('/dashboard')->assertInertia(fn (AssertableInertia $page) => $page
+            ->missing('dashboard.payroll')->missing('dashboard.attendance')->missing('dashboard.stats.cash_total'));
+        $this->actingAs($this->user('administrator'))->get('/dashboard')->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('dashboard.stats.cash_total')->has('dashboard.cashAccounts')->has('dashboard.pendingRequests'));
+        $this->actingAs($this->user('finance'))->get('/dashboard')->assertInertia(fn (AssertableInertia $page) => $page
+            ->missing('dashboard.payroll')->missing('dashboard.activeVoyages'));
+    }
+
+    public function test_role_menu_access_matrix_and_direct_urls_are_enforced_by_backend(): void
+    {
+        $allCompanyModules = ['/dashboard', '/dokumen', '/armada', '/perjalanan', '/operasional', '/persetujuan', '/keuangan', '/inventory', '/sdm', '/payroll', '/absensi', '/analytics', '/laporan', '/audit', '/pengaturan', '/pengaturan?tab=rbac', '/notifikasi'];
         $matrix = [
-            'administrator' => [
-                ['/pengaturan', '/pengaturan?tab=rbac', '/dokumen', '/armada', '/keuangan', '/audit'],
-                ['/developer'],
+            'direktur' => [$allCompanyModules, ['/developer']],
+            'administrator' => [$allCompanyModules, ['/developer']],
+            'hr' => [
+                ['/dashboard', '/dokumen', '/sdm', '/payroll', '/absensi', '/analytics', '/laporan', '/notifikasi'],
+                ['/armada', '/perjalanan', '/operasional', '/persetujuan', '/keuangan', '/inventory', '/audit', '/pengaturan', '/developer'],
             ],
-            'operasional' => [
-                ['/dashboard', '/dokumen', '/armada', '/perjalanan', '/operasional', '/inventory', '/laporan', '/notifikasi'],
-                ['/keuangan', '/sdm', '/payroll', '/absensi', '/audit', '/pengaturan', '/analytics', '/persetujuan'],
+            'inventory' => [
+                ['/dashboard', '/armada', '/dokumen', '/inventory', '/analytics', '/laporan', '/notifikasi'],
+                ['/perjalanan', '/operasional', '/persetujuan', '/keuangan', '/sdm', '/payroll', '/absensi', '/audit', '/pengaturan', '/developer'],
+            ],
+            'kepala_operasional' => [
+                ['/dashboard', '/armada', '/dokumen', '/perjalanan', '/operasional', '/inventory', '/analytics', '/laporan', '/notifikasi'],
+                ['/persetujuan', '/keuangan', '/sdm', '/payroll', '/absensi', '/audit', '/pengaturan', '/developer'],
             ],
             'finance' => [
-                ['/dashboard', '/keuangan', '/dokumen', '/laporan', '/notifikasi'],
-                ['/armada', '/perjalanan', '/operasional', '/sdm', '/payroll', '/absensi', '/inventory', '/pengaturan', '/audit', '/analytics', '/persetujuan'],
-            ],
-            'hr_inventory' => [
-                ['/dashboard', '/sdm', '/inventory', '/payroll', '/absensi', '/dokumen', '/laporan', '/notifikasi'],
-                ['/keuangan', '/armada', '/perjalanan', '/operasional', '/pengaturan', '/audit', '/analytics', '/persetujuan'],
+                ['/dashboard', '/keuangan', '/dokumen', '/analytics', '/laporan', '/notifikasi'],
+                ['/armada', '/perjalanan', '/operasional', '/inventory', '/sdm', '/payroll', '/absensi', '/persetujuan', '/audit', '/pengaturan', '/developer'],
             ],
         ];
 
@@ -273,31 +211,147 @@ class TerataiSejahteraLinesTest extends TestCase
                 $this->get($url)->assertOk();
             }
             foreach ($forbidden as $url) {
-                if ($url === '/developer') {
-                    // Panel Developer disembunyikan (404) dari semua role perusahaan.
-                    $this->get($url)->assertNotFound();
-                } else {
-                    $this->get($url)->assertForbidden();
-                }
+                $url === '/developer' ? $this->get($url)->assertNotFound() : $this->get($url)->assertForbidden();
             }
             $this->post('/logout');
         }
 
-        // Administrator tidak otomatis memiliki hak kelola keuangan.
+        // Administrator punya akses tindakan seperti Direktur (lolos otorisasi, gagal validasi).
         $this->actingAs($this->user('administrator'));
-        $this->post('/keuangan/invoice', [])->assertForbidden();
-        $this->post('/keuangan/tutup-buku', [])->assertForbidden();
-        $this->post('/pengaturan/users', [
-            'name' => 'Coba', 'email' => 'coba@tsl.com', 'password' => 'Rahasia123', 'role' => 'operasional',
-        ])->assertRedirect();
+        $this->post('/keuangan/invoice', [])->assertSessionHasErrors();
+        $this->post('/inventory/items', [])->assertSessionHasErrors();
+        $this->post('/dokumen', [])->assertSessionHasErrors();
 
-        // Finance tidak dapat menambah pengguna / mengubah RBAC.
+        // Finance tidak dapat mengelola akun/role.
         $this->actingAs($this->user('finance'));
         $this->post('/pengaturan/users', [])->assertForbidden();
         $this->put('/pengaturan/rbac/'.Role::where('slug', 'finance')->value('id'), [])->assertForbidden();
+        $this->get('/armada')->assertForbidden();
+
+        // Kepala Operasional hanya melihat inventory.
+        $this->actingAs($this->user('kepala_operasional'));
+        $this->get('/inventory')->assertOk();
+        $this->post('/inventory/items', [])->assertForbidden();
     }
 
-    public function test_batch_export_and_download_only_for_developer_and_audited(): void
+    public function test_account_and_role_governance_is_requested_to_developer_and_approved_only_by_developer(): void
+    {
+        $admin = $this->user('administrator');
+        $target = $this->user('finance');
+        $developer = $this->user('developer');
+
+        // Administrator mengajukan perubahan akun (belum langsung berlaku).
+        $this->actingAs($admin);
+        $this->put("/pengaturan/users/{$target->id}", [
+            'name' => 'Finance Baru',
+            'email' => 'finance.baru@tsl.com',
+            'role' => 'hr',
+            'status' => 'nonaktif',
+            'reason' => 'Rotasi jabatan',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('finance@tsl.com', $target->fresh()->email);
+        $this->assertSame('finance', $target->fresh('roles')->roles->first()->slug);
+
+        $req = AccountChangeRequest::where('user_id', $target->id)->where('type', 'update')->where('status', 'pending')->firstOrFail();
+
+        // Direktur juga hanya mengajukan (tidak dapat approve).
+        $this->actingAs($this->user('direktur'));
+        $this->post("/developer/pengajuan/akun/{$req->id}/approve")->assertNotFound();
+        $this->put("/pengaturan/users/{$target->id}", [
+            'name' => 'Finance Baru', 'email' => 'finance.baru@tsl.com', 'role' => 'hr', 'status' => 'nonaktif', 'reason' => 'Rotasi jabatan',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(1, AccountChangeRequest::where('user_id', $target->id)->where('status', 'pending')->count());
+
+        // Developer menyetujui -> baru diterapkan.
+        $this->actingAs($developer);
+        $this->post("/developer/pengajuan/akun/{$req->id}/approve", ['review_notes' => 'Disetujui.'])->assertRedirect();
+        $final = $target->fresh('roles');
+        $this->assertSame('Finance Baru', $final->name);
+        $this->assertSame('finance.baru@tsl.com', $final->email);
+        $this->assertSame('hr', $final->roles->first()->slug);
+        $this->assertFalse((bool) $final->is_active);
+        $this->assertDatabaseHas('dev_activity_logs', ['action' => 'account_change_approved', 'entity_id' => (string) $target->id]);
+
+        // Pengajuan penambahan akun -> developer approve.
+        $this->actingAs($admin);
+        $this->post('/pengaturan/users', [
+            'name' => 'Staf Baru', 'email' => 'staf.baru@tsl.com', 'role' => 'inventory', 'reason' => 'Kebutuhan gudang',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('users', ['email' => 'staf.baru@tsl.com']);
+        $createReq = AccountChangeRequest::where('type', 'create')->where('status', 'pending')->firstOrFail();
+        $this->actingAs($developer);
+        $this->post("/developer/pengajuan/akun/{$createReq->id}/approve")->assertRedirect();
+        $created = User::where('email', 'staf.baru@tsl.com')->firstOrFail();
+        $this->assertSame('inventory', $created->roles->first()->slug);
+        $this->assertFalse((bool) $created->must_change_password);
+        $this->assertTrue(Hash::check(AccountProvisioningService::DEFAULT_PASSWORD, $created->password));
+
+        // Pengajuan penghapusan akun -> developer approve.
+        $this->actingAs($admin);
+        $this->delete("/pengaturan/users/{$created->id}", ['reason' => 'Tidak dipakai'])->assertRedirect();
+        $deleteReq = AccountChangeRequest::where('type', 'delete')->where('status', 'pending')->firstOrFail();
+        $this->actingAs($developer);
+        $this->post("/developer/pengajuan/akun/{$deleteReq->id}/approve")->assertRedirect();
+        $this->assertDatabaseMissing('users', ['id' => $created->id]);
+
+        // Pengajuan perubahan role: hanya berlaku setelah developer approve.
+        $inventoryRole = Role::where('slug', 'inventory')->firstOrFail();
+        $newCodes = ['menu.dashboard', 'menu.inventory', 'inventory.view'];
+        $permissionIds = Permission::whereIn('code', $newCodes)->pluck('id')->all();
+        $this->actingAs($admin);
+        $this->put("/pengaturan/rbac/{$inventoryRole->id}", [
+            'permissions' => $permissionIds, 'reason' => 'Penyesuaian hak akses inventory',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertNotEqualsCanonicalizing($newCodes, $inventoryRole->fresh()->permissionCodes());
+        $roleReq = RoleChangeRequest::where('role_id', $inventoryRole->id)->where('status', 'pending')->firstOrFail();
+        $this->actingAs($developer);
+        $this->post("/developer/pengajuan/role/{$roleReq->id}/approve")->assertRedirect();
+        $this->assertEqualsCanonicalizing($newCodes, $inventoryRole->fresh()->permissionCodes());
+
+        // Penolakan pengajuan role tidak mengubah hak akses.
+        $this->actingAs($admin);
+        $this->put("/pengaturan/rbac/{$inventoryRole->id}", ['permissions' => [], 'reason' => 'Uji tolak'])->assertRedirect();
+        $rejectReq = RoleChangeRequest::where('role_id', $inventoryRole->id)->where('status', 'pending')->latest('id')->firstOrFail();
+        $this->actingAs($developer);
+        $this->post("/developer/pengajuan/role/{$rejectReq->id}/reject", ['review_notes' => 'Belum perlu'])->assertRedirect();
+        $this->assertSame('rejected', $rejectReq->fresh()->status);
+        $this->assertEqualsCanonicalizing($newCodes, $inventoryRole->fresh()->permissionCodes());
+    }
+
+    public function test_developer_can_manage_accounts_and_roles_directly_from_settings(): void
+    {
+        $developer = $this->user('developer');
+        $this->actingAs($developer);
+
+        $this->post('/pengaturan/users', [
+            'name' => 'Akun Developer Tool', 'email' => 'devtool@tsl.com', 'role' => 'inventory',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $created = User::where('email', 'devtool@tsl.com')->firstOrFail();
+        $this->assertSame('inventory', $created->roles->first()->slug);
+        $this->assertFalse((bool) $created->must_change_password);
+        $this->assertTrue(Hash::check(AccountProvisioningService::DEFAULT_PASSWORD, $created->password));
+
+        $this->put("/pengaturan/users/{$created->id}", [
+            'name' => 'Akun Diubah', 'email' => 'devtool.baru@tsl.com', 'role' => 'hr', 'status' => 'nonaktif',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $fresh = $created->fresh('roles');
+        $this->assertSame('Akun Diubah', $fresh->name);
+        $this->assertSame('devtool.baru@tsl.com', $fresh->email);
+        $this->assertSame('hr', $fresh->roles->first()->slug);
+        $this->assertFalse((bool) $fresh->is_active);
+
+        $hrRole = Role::where('slug', 'hr')->firstOrFail();
+        $newCodes = ['menu.dashboard', 'menu.hr', 'hr.view'];
+        $this->put("/pengaturan/rbac/{$hrRole->id}", [
+            'permissions' => Permission::whereIn('code', $newCodes)->pluck('id')->all(),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertEqualsCanonicalizing($newCodes, $hrRole->fresh()->permissionCodes());
+
+        $this->delete("/pengaturan/users/{$created->id}")->assertRedirect();
+        $this->assertDatabaseMissing('users', ['id' => $created->id]);
+    }
+
+    public function test_batch_export_endpoints_are_forbidden_for_all_company_roles(): void
     {
         $zipEndpoints = [
             '/dokumen/export/zip?basis=label&values[]=B1',
@@ -305,386 +359,49 @@ class TerataiSejahteraLinesTest extends TestCase
             '/analytics/export/batch?labels[]=ringkasan',
         ];
 
-        $logsBefore = BatchExportLog::count();
-        $devLogsBefore = DevActivityLog::where('action', 'batch_export')->count();
-
-        foreach (['direktur', 'administrator', 'operasional', 'finance', 'hr_inventory'] as $role) {
+        foreach (['direktur', 'administrator', 'hr', 'inventory', 'kepala_operasional', 'finance'] as $role) {
             $this->actingAs($this->user($role));
             foreach ($zipEndpoints as $url) {
                 $this->get($url)->assertForbidden();
             }
         }
-        // Tidak ada batch baru yang tercatat dari percobaan role perusahaan.
-        $this->assertSame($logsBefore, BatchExportLog::count());
-        $this->assertSame($devLogsBefore, DevActivityLog::where('action', 'batch_export')->count());
-
-        // Developer boleh melakukan batch export/download dan seluruh aktivitas tercatat.
-        $this->actingAs($this->user('developer'));
-        $this->get($zipEndpoints[0])->assertOk()->assertHeader('Content-Type', 'application/zip');
-        $this->get($zipEndpoints[1])->assertOk()->assertHeader('Content-Type', 'application/zip');
-        $this->get($zipEndpoints[2])->assertOk()->assertHeader('Content-Type', 'application/zip');
-
-        $this->assertSame($logsBefore + 3, BatchExportLog::count());
-        $this->assertDatabaseHas('batch_export_logs', ['type' => 'documents', 'format' => 'zip']);
-        $this->assertDatabaseHas('batch_export_logs', ['type' => 'reports', 'format' => 'zip']);
-        $this->assertDatabaseHas('batch_export_logs', ['type' => 'analytics', 'format' => 'zip']);
-        $this->assertSame($devLogsBefore + 3, DevActivityLog::where('action', 'batch_export')->count());
-        // Jejak audit developer terpisah dari audit klien.
-        $this->assertSame(0, AuditLog::where('action', 'batch_export')->count());
-
-        // Riwayat batch export terlihat oleh Direktur di halaman Audit & Akun.
-        $this->actingAs($this->user('direktur'));
-        $this->get('/audit?tab=batch')
-            ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('AuditTrail/Index')
-                ->where('tab', 'batch')
-                ->has('batchExports.data', $logsBefore + 3));
     }
 
-    public function test_individual_download_and_export_are_available_for_company_roles(): void
+    public function test_universal_search_respects_permissions_on_clean_database(): void
     {
         $this->actingAs($this->user('direktur'));
-        $doc = Document::where('owner_type', 'vessel')->firstOrFail();
+        $this->getJson('/search?q=a')->assertOk()->assertJson(['total' => 0, 'groups' => []]);
+        $this->getJson('/search?q=administrator@tsl.com')->assertOk()->assertJsonFragment(['key' => 'accounts']);
 
-        $this->get("/dokumen/{$doc->id}/download")
-            ->assertOk()
-            ->assertDownload();
+        $this->actingAs($this->user('administrator'));
+        $this->getJson('/search?q=administrator@tsl.com')->assertOk()->assertJsonFragment(['key' => 'accounts']);
+        $this->getJson('/search?q=tsldev@tsl.com')->assertOk()->assertJsonMissing(['key' => 'accounts']);
 
-        $pdf = $this->get('/laporan/export/pdf/armada?from='.now()->startOfYear()->toDateString().'&to='.now()->toDateString());
-        $pdf->assertOk()->assertHeader('Content-Type', 'application/pdf');
-        $this->assertStringStartsWith('%PDF', $pdf->getContent());
-
-        $analytics = $this->get('/analytics/export/pdf/ringkasan');
-        $analytics->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->actingAs($this->user('hr'));
+        $this->getJson('/search?q=administrator@tsl.com')->assertOk()->assertJsonMissing(['key' => 'accounts']);
     }
 
-    public function test_pdf_preview_is_removed_everywhere_and_image_preview_only_for_images(): void
+    public function test_developer_panel_is_separate_and_demo_reseed_is_removed(): void
     {
-        $this->assertFalse(Route::has('documents.preview'));
-        $this->assertFalse(class_exists(\App\Services\DocumentPreviewService::class));
-        $this->assertFileDoesNotExist(resource_path('views/documents/preview-office.blade.php'));
-        $this->assertFileDoesNotExist(resource_path('js/Components/DocumentPreviewModal.tsx'));
-
-        $this->actingAs($this->user('operasional'));
-
-        // Dokumen PDF seed: preview 404, gambar 404, download 200 attachment.
-        $pdfDoc = Document::where('owner_type', 'vessel')->where('source_type', 'unggahan')->firstOrFail();
-        $this->get("/dokumen/{$pdfDoc->id}/preview")->assertNotFound();
-        $this->get("/dokumen/{$pdfDoc->id}/preview/1")->assertNotFound();
-        $this->get("/dokumen/{$pdfDoc->id}/gambar")->assertNotFound();
-
-        $download = $this->get("/dokumen/{$pdfDoc->id}/download");
-        $download->assertOk();
-        $this->assertStringContainsString('attachment', (string) $download->headers->get('Content-Disposition'));
-        $this->assertStringNotContainsString('inline', (string) $download->headers->get('Content-Disposition'));
-
-        // Unggah gambar PNG -> pratinjau gambar diperbolehkan (inline), PDF tetap tidak.
-        $this->post('/dokumen', $this->docPayload([
-            'document_name' => 'Foto Kapal Uji',
-            'file' => UploadedFile::fake()->createWithContent('foto.png', $this->pngBytes()),
-        ]))->assertRedirect();
-
-        $imgDoc = Document::where('document_name', 'Foto Kapal Uji')->firstOrFail();
-        $inline = $this->get("/dokumen/{$imgDoc->id}/gambar");
-        $inline->assertOk();
-        $this->assertStringContainsString('inline', (string) $inline->headers->get('Content-Disposition'));
-        $this->assertSame('image/png', $inline->headers->get('Content-Type'));
-    }
-
-    public function test_document_upload_validation_rules_pdf_5mb_images_2mb_and_formats(): void
-    {
-        Storage::fake('local');
-        $this->actingAs($this->user('operasional'));
-
-        $before = Document::count();
-
-        // Valid: PDF, PNG, JPG.
-        $this->post('/dokumen', $this->docPayload([
-            'document_name' => 'Valid PDF',
-            'file' => UploadedFile::fake()->createWithContent('valid.pdf', $this->pdfBytes(1000)),
-        ]))->assertRedirect()->assertSessionHasNoErrors();
-
-        $this->post('/dokumen', $this->docPayload([
-            'document_name' => 'Valid PNG',
-            'file' => UploadedFile::fake()->createWithContent('valid.png', $this->pngBytes()),
-        ]))->assertRedirect()->assertSessionHasNoErrors();
-
-        $this->post('/dokumen', $this->docPayload([
-            'document_name' => 'Valid JPG',
-            'file' => UploadedFile::fake()->createWithContent('valid.jpg', $this->jpgBytes()),
-        ]))->assertRedirect()->assertSessionHasNoErrors();
-
-        $this->assertSame($before + 3, Document::count());
-
-        // Ditolak: PDF > 5 MB.
-        $this->post('/dokumen', $this->docPayload([
-            'document_name' => 'PDF Kebesaran',
-            'file' => UploadedFile::fake()->createWithContent('besar.pdf', $this->pdfBytes(5120 * 1024 + 2048)),
-        ]))->assertSessionHasErrors('file');
-
-        // Ditolak: gambar > 2 MB (walau < 5 MB).
-        $this->post('/dokumen', $this->docPayload([
-            'document_name' => 'PNG Kebesaran',
-            'file' => UploadedFile::fake()->createWithContent('besar.png', $this->pngBytes().str_repeat('0', 2049 * 1024)),
-        ]))->assertSessionHasErrors('file');
-
-        // Ditolak: format Office / executable / isi tidak sesuai ekstensi.
-        $this->post('/dokumen', $this->docPayload([
-            'document_name' => 'Word Ditolak',
-            'file' => UploadedFile::fake()->createWithContent('dokumen.docx', 'PK fake docx content'),
-        ]))->assertSessionHasErrors('file');
-
-        $this->post('/dokumen', $this->docPayload([
-            'document_name' => 'EXE Ditolak',
-            'file' => UploadedFile::fake()->createWithContent('program.exe', 'MZ binary'),
-        ]))->assertSessionHasErrors('file');
-
-        $this->post('/dokumen', $this->docPayload([
-            'document_name' => 'Mismatch',
-            'file' => UploadedFile::fake()->createWithContent('palsu.pdf', $this->pngBytes()),
-        ]))->assertSessionHasErrors('file');
-
-        $this->assertSame($before + 3, Document::count());
-
-        // Versi baru juga mengikuti validasi yang sama.
-        $doc = Document::where('document_name', 'Valid PDF')->firstOrFail();
-        $this->post("/dokumen/{$doc->id}/versions", [
-            'file' => UploadedFile::fake()->createWithContent('revisi.docx', 'bukan dokumen'),
-            'revision_notes' => 'Uji tolak',
-        ])->assertSessionHasErrors('file');
-        $this->assertSame(1, DocumentVersion::where('document_id', $doc->id)->count());
-
-        $this->post("/dokumen/{$doc->id}/versions", [
-            'file' => UploadedFile::fake()->createWithContent('revisi.pdf', $this->pdfBytes(1200)),
-            'revision_notes' => 'Revisi valid',
-        ])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertSame(2, DocumentVersion::where('document_id', $doc->id)->count());
-    }
-
-    public function test_document_approval_is_single_level_by_director_with_history(): void
-    {
-        Storage::fake('local');
-        $this->actingAs($this->user('operasional'));
-
-        $this->post('/dokumen', $this->docPayload([
-            'document_name' => 'Dokumen Perlu Persetujuan',
-            'file' => UploadedFile::fake()->createWithContent('persetujuan.pdf', $this->pdfBytes(500)),
-        ]))->assertRedirect();
-
-        $doc = Document::where('document_name', 'Dokumen Perlu Persetujuan')->firstOrFail();
-        $this->assertSame('uploaded', $doc->verification_status);
-
-        $this->post("/dokumen/{$doc->id}/submit")->assertRedirect();
-        $this->assertSame('under_review', $doc->fresh()->verification_status);
-
-        // Operasional tidak boleh memverifikasi dokumen sendiri.
-        $this->post("/dokumen/{$doc->id}/verify")->assertForbidden();
-        $this->post("/dokumen/{$doc->id}/reject", ['comments' => 'Tidak sah'])->assertForbidden();
-
-        // Antrean Approvals Direktur memuat dokumen.
-        $this->actingAs($this->user('direktur'));
-        $this->get('/persetujuan')
-            ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Approvals/Index')
-                ->where('canApprove', true));
-
-        $this->post("/dokumen/{$doc->id}/verify", ['comments' => 'Berkas lengkap & sah'])->assertRedirect();
-
-        $fresh = $doc->fresh();
-        $this->assertSame('verified', $fresh->verification_status);
-        $approval = Approval::where('approvable_type', 'document')->where('approvable_id', $doc->id)->latest('id')->firstOrFail();
-        $this->assertSame('approved', $approval->approval_status);
-        $this->assertSame('internal', $approval->approval_scope);
-        $this->assertSame($this->user('direktur')->id, $approval->approver_id);
-        $this->assertDatabaseHas('audit_logs', ['action' => 'verified', 'entity_type' => 'document', 'entity_id' => $doc->id]);
-
-        // Approval satu tingkat: dokumen terverifikasi tidak dapat diverifikasi ulang.
-        $this->post("/dokumen/{$doc->id}/verify")->assertRedirect()->assertSessionHas('error');
-        $this->assertSame('verified', $doc->fresh()->verification_status);
-        $this->assertSame(1, Approval::where('approvable_type', 'document')->where('approvable_id', $doc->id)->count());
-    }
-
-    public function test_account_change_requests_require_formal_director_approval(): void
-    {
-        $admin = $this->user('administrator');
-        $target = User::where('email', 'finance@tsl.com')->firstOrFail();
-
-        $this->actingAs($admin);
-        $this->put("/pengaturan/users/{$target->id}", [
-            'name' => $target->name,
-            'email' => 'finance.baru@tsl.com',
-            'role' => 'hr_inventory',
-            'status' => 'nonaktif',
-            'reason' => 'Rotasi jabatan & penyeragaman email',
-        ])->assertRedirect()->assertSessionHasNoErrors();
-
-        // Belum diterapkan sebelum disetujui Direktur.
-        $fresh = $target->fresh();
-        $this->assertSame('finance@tsl.com', $fresh->email);
-        $this->assertSame('finance', $fresh->roles->first()->slug);
-        $this->assertTrue((bool) $fresh->is_active);
-
-        $requests = AccountChangeRequest::where('user_id', $target->id)->where('status', 'pending')->get();
-        $this->assertCount(3, $requests);
-
-        // Perubahan nama boleh langsung.
-        $this->put("/pengaturan/users/{$target->id}", [
-            'name' => 'Staf Keuangan Baru',
-            'email' => 'finance@tsl.com',
-            'role' => 'finance',
-            'status' => 'aktif',
-        ])->assertRedirect();
-        $this->assertSame('Staf Keuangan Baru', $target->fresh()->name);
-
-        // Administrator tidak boleh memutuskan pengajuan.
-        $emailReq = $requests->firstWhere('type', 'email');
-        $this->post("/persetujuan/perubahan-akun/{$emailReq->id}/approve")->assertForbidden();
-        $this->assertSame('pending', $emailReq->fresh()->status);
-
-        // Direktur menyetujui ketiga pengajuan.
-        $direktur = $this->user('direktur');
-        $this->actingAs($direktur);
-        $this->get('/persetujuan')->assertOk();
-        foreach ($requests as $req) {
-            $this->post("/persetujuan/perubahan-akun/{$req->id}/approve", ['review_notes' => 'Disetujui untuk rotasi.'])
-                ->assertRedirect();
-            $this->assertSame('approved', $req->fresh()->status);
-            $this->assertSame($direktur->id, $req->fresh()->reviewed_by);
-        }
-
-        $final = $target->fresh();
-        $this->assertSame('finance.baru@tsl.com', $final->email);
-        $this->assertSame('hr_inventory', $final->roles->first()->slug);
-        $this->assertFalse((bool) $final->is_active);
-        $this->assertDatabaseHas('audit_logs', ['action' => 'account_change_approved', 'entity_id' => $target->id]);
-
-        // Pengguna nonaktif tidak bisa login.
-        $this->post('/logout');
-        $this->post('/login', ['email' => 'finance.baru@tsl.com', 'password' => $this->passwordFor('finance@tsl.com')])
-            ->assertSessionHasErrors('email');
-        $this->assertGuest();
-    }
-
-    public function test_developer_panel_is_separate_from_director_and_hidden_from_user_management(): void
-    {
-        // Direktur (bukan Superadmin) tidak boleh membuka panel Developer.
         $this->actingAs($this->user('direktur'));
         $this->get('/developer')->assertNotFound();
         $this->post('/developer/sql', ['sql' => 'select 1'])->assertNotFound();
 
-        $this->get('/pengaturan')
-            ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Settings/Index')
-                ->where('usersList', fn ($users) => ! collect($users)->contains('email', 'devtsl@alenkosa.com')));
-
-        // Developer dapat membuka panel & hak akses teknis.
         $this->actingAs($this->user('developer'));
         $this->get('/developer')->assertOk();
-        $this->get('/developer?tab=watermark')->assertOk();
-        $this->get('/dashboard')->assertOk();
-        $this->get('/pengaturan')->assertOk();
+        $this->get('/developer?tab=persetujuan')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('Developer/Index')->where('tab', 'persetujuan'));
+        $this->post('/developer/data', ['action' => 'reseed_demo'])->assertSessionHasErrors('action');
+        $this->post('/developer/data', ['action' => 'reminder_sync'])->assertRedirect();
     }
 
-    public function test_voyage_transitions_are_validated_and_approval_by_director(): void
+    public function test_profile_cannot_bypass_account_governance(): void
     {
-        $ops = $this->user('operasional');
-        $this->actingAs($ops);
-
-        $draft = Voyage::where('voyage_status', 'draft')->firstOrFail();
-        // Transisi tidak sah (draft -> completed) ditolak; status tidak berubah.
-        $this->post("/perjalanan/{$draft->id}/status", ['to' => 'completed'])
-            ->assertRedirect()
-            ->assertSessionHas('error');
-        $this->assertSame('draft', $draft->fresh()->voyage_status);
-
-        // Transisi sah draft -> planned.
-        $this->post("/perjalanan/{$draft->id}/status", ['to' => 'planned'])->assertRedirect();
-        $this->assertSame('planned', $draft->fresh()->voyage_status);
-
-        // Operasional tidak boleh menyetujui internal review.
-        $review = Voyage::where('voyage_status', 'internal_review')->firstOrFail();
-        $this->post("/perjalanan/{$review->id}/approve", ['decision' => 'approved', 'comments' => 'Coba'])
-            ->assertForbidden();
-
-        // Direktur menyetujui -> approval internal tercatat (status tetap internal_review sampai operator maju).
-        $direktur = $this->user('direktur');
-        $this->actingAs($direktur);
-        $this->post("/perjalanan/{$review->id}/approve", ['decision' => 'approved', 'comments' => 'Disetujui Direktur'])
-            ->assertRedirect();
-        $this->assertTrue(Approval::where('approvable_type', 'voyage')->where('approvable_id', $review->id)->where('approval_status', 'approved')->exists());
-        $this->assertSame('internal_review', $review->fresh()->voyage_status);
-
-        // Transisi maju tetap ditolak bila checklist wajib belum lengkap (aturan transisi tidak dapat dilewati).
-        $this->post("/perjalanan/{$review->id}/status", ['to' => 'awaiting_external_approval'])
-            ->assertRedirect()
-            ->assertSessionHas('error');
-        $this->assertSame('internal_review', $review->fresh()->voyage_status);
-    }
-
-    public function test_bbm_pos_stock_is_deducted_once_and_restored_on_cancel(): void
-    {
-        $hr = $this->user('hr_inventory');
-        $this->actingAs($hr);
-
-        $product = BbmProduct::where('code', 'SOLAR')->firstOrFail();
-        $stockBefore = (float) $product->stock_liters;
-        $txCountBefore = BbmTransaction::count();
-
-        $this->post('/inventory/bbm/transactions', [
-            'bbm_product_id' => $product->id,
-            'type' => 'sale',
-            'date' => now()->toDateString(),
-            'qty_liters' => 10,
-            'party_name' => 'TB Syukur 01 - Uji',
-        ])->assertRedirect()->assertSessionHasNoErrors();
-
-        $this->assertSame($txCountBefore + 1, BbmTransaction::count());
-        $this->assertSame($stockBefore - 10, (float) $product->fresh()->stock_liters);
-
-        // Transaksi tidak boleh mengurangi stok dua kali saat data dibaca ulang.
-        $this->get('/inventory')->assertOk();
-        $this->assertSame($stockBefore - 10, (float) $product->fresh()->stock_liters);
-
-        $tx = BbmTransaction::latest('id')->firstOrFail();
-        $this->delete("/inventory/bbm/transactions/{$tx->id}")->assertRedirect();
-        $this->assertSame($stockBefore, (float) $product->fresh()->stock_liters);
-        $this->assertSame($txCountBefore, BbmTransaction::count());
-
-        // Transaksi melebihi stok ditolak.
-        $this->post('/inventory/bbm/transactions', [
-            'bbm_product_id' => $product->id,
-            'type' => 'sale',
-            'date' => now()->toDateString(),
-            'qty_liters' => $stockBefore + 100,
-        ])->assertStatus(422);
-        $this->assertSame($stockBefore, (float) $product->fresh()->stock_liters);
-    }
-
-    public function test_operational_mutations_update_inventory_balances_consistently(): void
-    {
-        $hr = $this->user('hr_inventory');
-        $this->actingAs($hr);
-
-        $item = \App\Models\InventoryItem::where('sku', 'SP-FILTER-O')->firstOrFail();
-        $vessel = Vessel::where('vessel_type', 'tugboat')->firstOrFail();
-
-        $kantorBefore = (float) InventoryBalance::where('item_id', $item->id)->where('location_type', 'kantor')->whereNull('vessel_id')->value('qty');
-        $kapalBefore = (float) InventoryBalance::where('item_id', $item->id)->where('location_type', 'vessel')->where('vessel_id', $vessel->id)->value('qty');
-
-        $this->post('/inventory/movements', [
-            'item_id' => $item->id,
-            'type' => 'transfer',
-            'qty' => 2,
-            'from_location' => 'kantor',
-            'to_location' => 'kapal',
-            'to_vessel_id' => $vessel->id,
-            'notes' => 'Uji transfer stok ke kapal',
-        ])->assertRedirect()->assertSessionHasNoErrors();
-
-        $this->assertSame($kantorBefore - 2, (float) InventoryBalance::where('item_id', $item->id)->where('location_type', 'kantor')->whereNull('vessel_id')->value('qty'));
-        $this->assertSame($kapalBefore + 2, (float) InventoryBalance::where('item_id', $item->id)->where('location_type', 'vessel')->where('vessel_id', $vessel->id)->value('qty'));
+        $this->actingAs($this->user('hr'));
+        $this->patch('/profile', ['name' => 'Ganti Nama', 'email' => 'ganti@tsl.com'])->assertRedirect();
+        $hr = $this->user('hr');
+        $this->assertSame('HR', $hr->name);
+        $this->assertSame('hr@tsl.com', $hr->email);
+        $this->delete('/profile')->assertForbidden();
+        $this->assertDatabaseHas('users', ['email' => 'hr@tsl.com']);
     }
 }

@@ -1944,7 +1944,7 @@ export default function OperationsIndex({
                                     </div>
                                     <a
                                         href={`/perjalanan/${v.id}`}
-                                        className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                        className="btn btn-secondary btn-sm"
                                     >
                                         Buka checklist →
                                     </a>
@@ -2168,7 +2168,7 @@ export default function OperationsIndex({
                                     <button
                                         type="button"
                                         onClick={() => setEditService({ ...editService, items: editService.items.filter((_: any, i: number) => i !== idx) })}
-                                        className="inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                        className="btn btn-secondary btn-sm"
                                     >
                                         Hapus
                                     </button>

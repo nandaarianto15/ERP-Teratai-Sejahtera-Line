@@ -33,7 +33,7 @@ class VesselPolicy
             return $perm; // terkelola RBAC: katalog izin yang menentukan
         }
 
-        return $user->hasAnyRole(['operasional', 'administrator', 'direktur']);
+        return $user->hasAnyRole(['kepala_operasional', 'administrator', 'direktur']);
     }
 
     public function update(User $user, Vessel $vessel): bool
@@ -49,7 +49,7 @@ class VesselPolicy
             return false;
         }
 
-        return $perm ?? $user->hasAnyRole(['operasional', 'administrator', 'direktur']);
+        return $perm ?? $user->hasAnyRole(['kepala_operasional', 'administrator', 'direktur']);
     }
 
     public function delete(User $user, Vessel $vessel): bool

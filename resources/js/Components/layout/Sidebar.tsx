@@ -1,14 +1,15 @@
-import { NAV_ITEMS, visibleNavGroups, visibleNavItems, type NavItem } from '@/Constants/navigation';
+import { visibleNavGroups, type NavItem } from '@/Constants/navigation';
+import { type PageProps } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
 import { ConfigProvider, Drawer, Menu, Popover } from 'antd';
-import { Bell, BellRing, CalendarClock, ChevronLeft, ClipboardCheck, Info, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { type PageProps } from '@/types';
+import { Bell, BellRing, CalendarClock, ChevronLeft, ClipboardCheck, X } from 'lucide-react';
+import { useMemo } from 'react';
 
-const POP_KEY = 'bt-sidebar-pop';
 const EASE = 'cubic-bezier(0.22,1,0.36,1)';
-const RAIL_TOGGLE_LEFT = 58;
-const RAIL_TOGGLE_LEFT_EXPANDED = 226;
+const SIDEBAR_WIDTH = 272;
+const SIDEBAR_COLLAPSED_WIDTH = 72;
+const RAIL_TOGGLE_LEFT = 68;
+const RAIL_TOGGLE_LEFT_EXPANDED = 258;
 
 type NotifKey = 'unread' | 'reminder' | 'workflow';
 
@@ -26,7 +27,7 @@ function toAntdItems(items: NavItem[]) {
             icon: <Icon size={18} />,
             label: (
                 <Link href={item.href} className="!text-inherit block -mx-3 -my-2 px-3 py-2">
-                    <span className="truncate">{item.label}</span>
+                    <span className="block whitespace-nowrap">{item.label}</span>
                 </Link>
             ),
         };
@@ -41,15 +42,18 @@ export default function Sidebar({
 }: {
     mobileOpen: boolean;
     onClose: () => void;
-    /** Kondisi visual rail saat ini. */
+    /** Kondisi visual rail saat ini (desktop). */
     collapsed: boolean;
     onToggleCollapse: () => void;
 }) {
-    const { auth, unreadNotifications, notifCounts } = usePage<PageProps>().props;
-    const currentUrl = usePage().url.split('?')[0];
-    const currentQuery = usePage().url.split('?')[1] ?? '';
+    const page = usePage<PageProps>();
+    const { auth, unreadNotifications, notifCounts } = page.props;
+    const currentUrl = page.url.split('?')[0];
+    const currentQuery = page.url.split('?')[1] ?? '';
     const roles = auth.user?.roles ?? [];
-    const items = visibleNavItems(roles);
+    const permissions = auth.user?.permissions ?? [];
+    const items = useMemo(() => visibleNavGroups(roles, permissions), [roles.join(','), permissions.join(',')]);
+    const flatItems = useMemo(() => items.flatMap((g) => g.items), [items]);
 
     const counts = notifCounts ?? {
         total: unreadNotifications ?? 0,
@@ -58,49 +62,31 @@ export default function Sidebar({
         workflow: 0,
     };
     const totalNotif = counts.total ?? 0;
-
-    const [popIn] = useState<boolean>(() => {
-        try {
-            return window.sessionStorage.getItem(POP_KEY) === '1';
-        } catch {
-            return false;
-        }
-    });
-
-    useEffect(() => {
-        try {
-            window.sessionStorage.removeItem(POP_KEY);
-        } catch {}
-    }, []);
-
-    const menuItems = useMemo(() => {
-        const groups = visibleNavGroups(roles);
-        if (groups.length === 0) {
-            return toAntdItems(items);
-        }
-
-        return groups.map((group) => ({
-            type: 'group' as const,
-            key: `group-${group.key}`,
-            label: (
-                <span className="bt-group-title">
-                    <span>{group.label}</span>
-                </span>
-            ),
-            children: toAntdItems(group.items),
-        }));
-    }, [items, roles]);
-
-    const selectedKeys = useMemo(() => {
-        const match = items.find(
-            (item) => currentUrl === item.href || currentUrl.startsWith(item.href + '/'),
-        );
-        return match ? [match.href] : [];
-    }, [items, currentUrl]);
-
     const notifActiveKey = currentUrl === '/notifikasi'
         ? (new URLSearchParams(currentQuery).get('filter') ?? 'semua')
         : null;
+
+    const menuItems = useMemo(
+        () =>
+            items.map((group) => ({
+                type: 'group' as const,
+                key: `group-${group.key}`,
+                label: (
+                    <span className="bt-group-title">
+                        <span>{group.label}</span>
+                    </span>
+                ),
+                children: toAntdItems(group.items),
+            })),
+        [items],
+    );
+
+    const selectedKeys = useMemo(() => {
+        const match = flatItems
+            .filter((item) => currentUrl === item.href || currentUrl.startsWith(item.href + '/'))
+            .sort((a, b) => b.href.length - a.href.length)[0];
+        return match ? [match.href] : [];
+    }, [flatItems, currentUrl]);
 
     const notifBlock = (
         <div className="px-2.5 pb-3">
@@ -203,6 +189,13 @@ export default function Sidebar({
                             );
                         })}
                     </div>
+                    <Link
+                        href="/notifikasi"
+                        onClick={onClose}
+                        className="mt-2 flex items-center justify-center rounded-lg bg-[#FDF1F3] px-2 py-1.5 text-[11px] font-semibold text-[#8E0924] hover:bg-[#FCE7EB]"
+                    >
+                        Lihat semua notifikasi
+                    </Link>
                 </div>
             }
         >
@@ -219,15 +212,15 @@ export default function Sidebar({
         </Popover>
     );
 
-    const content = (
-        <div className={`relative flex h-full flex-col bg-white ${collapsed ? '' : 'lg:pr-3'}`}>
+    const renderContent = (railCollapsed: boolean) => (
+        <div className="relative flex h-full flex-col bg-white">
             <style>{`
                 @keyframes bt-pop {
                     0% { opacity: 0; transform: translateY(6px); }
                     100% { opacity: 1; transform: translateY(0); }
                 }
                 .bt-rail .ant-menu-item { transition: background 160ms ${EASE}, color 160ms ${EASE}; }
-                /* Kolom ikon saat rail mengecil: paksa tepat di tengah kartu. */
+                .bt-rail .ant-menu-title-content { overflow: visible !important; text-overflow: clip !important; }
                 .bt-rail.ant-menu-inline-collapsed { width: 100% !important; }
                 .bt-rail.ant-menu-inline-collapsed > .ant-menu-item {
                     width: 100% !important;
@@ -257,7 +250,7 @@ export default function Sidebar({
                     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
                     font-size: 10px;
                     font-weight: 700;
-                    letter-spacing: 0.16em;
+                    letter-spacing: 0.12em;
                     text-transform: uppercase;
                     color: #8A94A6;
                     white-space: nowrap;
@@ -283,11 +276,7 @@ export default function Sidebar({
                 @media (prefers-reduced-motion: reduce) { .bt-anim, .bt-anim * { animation: none !important; } }
             `}</style>
 
-            <div
-                className={`flex h-16 shrink-0 items-center border-b border-[#E3E8F0] ${
-                    collapsed ? 'justify-center px-2' : 'px-4'
-                }`}
-            >
+            <div className={`flex h-16 shrink-0 items-center border-b border-[#E3E8F0] ${railCollapsed ? 'justify-center px-2' : 'px-4'}`}>
                 <Link
                     href="/dashboard"
                     onClick={onClose}
@@ -296,8 +285,8 @@ export default function Sidebar({
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#BA0C2F] font-mono text-[10px] font-bold tracking-tight text-white shadow-[0_6px_18px_-8px_rgba(186,12,47,0.6)]">
                         TSL
                     </span>
-                    {!collapsed && (
-                        <span className="ml-3 min-w-0 overflow-hidden whitespace-nowrap">
+                    {!railCollapsed && (
+                        <span className="ml-3 min-w-0 whitespace-nowrap">
                             <span className="block text-[13.5px] font-semibold leading-tight tracking-tight text-[#111827]">
                                 Teratai Sejahtera Line
                             </span>
@@ -309,7 +298,7 @@ export default function Sidebar({
                 </Link>
             </div>
 
-            <nav className="bt-scroll flex-1 overflow-y-auto overflow-x-hidden py-3">
+            <nav className="bt-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-3">
                 <style>{`
                     .bt-scroll { scrollbar-gutter: stable both-edges; }
                     .bt-scroll::-webkit-scrollbar { width: 1px; height: 1px; }
@@ -317,54 +306,29 @@ export default function Sidebar({
                     .bt-scroll::-webkit-scrollbar-track { background: transparent; }
                     .bt-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
                     .bt-scroll::-webkit-scrollbar-corner { background: transparent; }
-                    /* Firefox tidak mendukung ::-webkit-scrollbar */
                     @supports not selector(::-webkit-scrollbar) {
                         .bt-scroll { scrollbar-width: thin; scrollbar-color: rgba(186,12,47,0.55) transparent; }
                     }
                 `}</style>
-                <ConfigProvider theme={{ components: { Menu: { itemMarginInline: collapsed ? 0 : 10, itemHeight: 40, itemBorderRadius: 10 } } }}>
+                <ConfigProvider theme={{ components: { Menu: { itemMarginInline: railCollapsed ? 0 : 10, itemHeight: 40, itemBorderRadius: 10 } } }}>
                     <Menu
                         mode="inline"
                         theme="light"
                         items={menuItems}
                         selectedKeys={selectedKeys}
-                        inlineCollapsed={collapsed}
+                        inlineCollapsed={railCollapsed}
                         className="bt-rail border-none bg-transparent"
-                        style={popIn ? { animation: 'bt-pop 0.35s ' + EASE + ' both' } : undefined}
+                        style={{ animation: 'bt-pop 0.35s ' + EASE + ' both' }}
+                        onClick={onClose}
                     />
                 </ConfigProvider>
             </nav>
 
             <div className="shrink-0 border-t border-[#E3E8F0] pt-3">
-                {collapsed ? (
+                {railCollapsed ? (
                     <div className="flex flex-col items-center gap-1 pb-3">{collapsedNotif}</div>
                 ) : (
                     notifBlock
-                )}
-            </div>
-
-            <div className={`shrink-0 border-t border-[#E3E8F0] py-3 ${collapsed ? 'flex justify-center px-2' : 'px-4'}`}>
-                {collapsed ? (
-                    <Link
-                        href="/laporan"
-                        title="Bantuan & laporan"
-                        className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[#5B6474] hover:bg-[#F5F7FA] hover:text-[#111827]"
-                    >
-                        <Info size={17} />
-                    </Link>
-                ) : (
-                    <div className="flex items-center justify-between gap-2">
-                        <Link
-                            href="/laporan"
-                            className="flex items-center gap-2 rounded-[10px] px-2 py-1.5 text-[12px] text-[#5B6474] hover:bg-[#F5F7FA] hover:text-[#111827]"
-                        >
-                            <Info size={15} />
-                            Bantuan & laporan
-                        </Link>
-                        <span className="rounded-full border border-[#E3E8F0] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[#5B6474]">
-                            TSL ERP
-                        </span>
-                    </div>
                 )}
             </div>
         </div>
@@ -383,7 +347,7 @@ export default function Sidebar({
                 open={mobileOpen}
                 onClose={onClose}
                 placement="left"
-                width={272}
+                width={288}
                 styles={{ body: { padding: 0, background: '#FFFFFF' }, header: { display: 'none' }, wrapper: { boxShadow: 'none' } }}
                 closable={false}
                 className="lg:hidden"
@@ -397,7 +361,7 @@ export default function Sidebar({
                     >
                         <X size={18} />
                     </button>
-                    {content}
+                    {renderContent(false)}
                 </div>
             </Drawer>
 
@@ -423,15 +387,13 @@ export default function Sidebar({
             <aside
                 className={`fixed z-10 hidden bg-white transition-all duration-300 lg:block ${
                     collapsed
-                        ? 'bottom-6 left-2 top-6 w-[64px] overflow-hidden rounded-2xl border border-[#E3E8F0] shadow-[0_18px_40px_-24px_rgba(17,24,39,0.35)]'
-                        : 'inset-y-0 left-0 w-[240px] border-r border-[#E3E8F0]'
+                        ? 'bottom-6 left-2 top-6 overflow-hidden rounded-2xl border border-[#E3E8F0] shadow-[0_18px_40px_-24px_rgba(17,24,39,0.35)]'
+                        : 'inset-y-0 left-0 border-r border-[#E3E8F0]'
                 }`}
-                style={{ transitionTimingFunction: EASE }}
+                style={{ width: collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_WIDTH, transitionTimingFunction: EASE }}
             >
-                {content}
+                {renderContent(collapsed)}
             </aside>
         </>
     );
 }
-
-export { NAV_ITEMS };

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\BatchExportLogger;
+use App\Services\ModuleAccessService;
 use App\Services\ReportExportService;
 use Illuminate\Http\Request;
 
@@ -16,6 +17,7 @@ class ReportExportController extends Controller
         $this->authorize('reports.view');
 
         abort_unless(ReportExportService::isValidLabel($label), 404);
+        abort_unless(in_array($label, ModuleAccessService::reportLabels($request->user()), true), 403, 'Label laporan ini tidak tersedia untuk role Anda.');
 
         $request->validate([
             'vessel_id' => ['nullable', 'integer'],

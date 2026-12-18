@@ -6,6 +6,7 @@ use App\Models\Vessel;
 use App\Services\AnalyticsExportService;
 use App\Services\AnalyticsService;
 use App\Services\BatchExportLogger;
+use App\Services\ModuleAccessService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -35,9 +36,18 @@ class AnalyticsController extends Controller
     public function index(Request $request, AnalyticsService $analytics): Response
     {
         abort_unless($request->user()?->can('menu.analytics'), 403);
+        $user = $request->user();
+        $allowedTabs = ModuleAccessService::analyticsTabs($user);
+        if (count($allowedTabs) === 0) {
+            abort(403, 'Anda tidak memiliki akses ke analitik.');
+        }
+        $canFull = ModuleAccessService::canFullAnalytics($user);
 
         $filters = $this->filters($request);
-        $data = $analytics->build($filters['from'], $filters['to'], $filters['vessel_id']);
+        $data = ModuleAccessService::filterAnalyticsData(
+            $analytics->build($filters['from'], $filters['to'], $filters['vessel_id']),
+            $allowedTabs
+        );
         $filters['from'] = $data['meta']['from'] ?? $filters['from'];
         $filters['to'] = $data['meta']['to'] ?? $filters['to'];
 
@@ -47,17 +57,24 @@ class AnalyticsController extends Controller
             'to' => $filters['to'],
         ]);
 
+        $catalog = array_values(array_filter(
+            AnalyticsExportService::catalog(),
+            fn ($item) => in_array($item['key'], $allowedTabs, true),
+        ));
+
         $labelUrls = [];
-        foreach (AnalyticsExportService::catalog() as $item) {
+        foreach ($catalog as $item) {
             $labelUrls[$item['key']] = route('analytics.export.pdf', ['label' => $item['key']] + $query);
         }
 
         return Inertia::render('Analytics/Index', [
             'analytics' => $data,
             'filters' => $filters,
+            'allowedTabs' => $allowedTabs,
+            'canFullExport' => $canFull,
             'vessels' => Vessel::orderBy('vessel_name')->get(['id', 'vessel_name', 'vessel_type']),
-            'exportLabels' => AnalyticsExportService::catalog(),
-            'canBatch' => (bool) $request->user()?->canBatch(),
+            'exportLabels' => $catalog,
+            'canBatch' => (bool) $user->canBatch(),
             'exportUrls' => [
                 'pdf' => route('analytics.export.pdf', $query),
                 'xlsx' => route('analytics.export.xlsx', $query),
@@ -70,12 +87,22 @@ class AnalyticsController extends Controller
     public function exportPdf(Request $request, AnalyticsService $analytics, AnalyticsExportService $exports, ?string $label = null)
     {
         abort_unless($request->user()?->can('menu.analytics'), 403);
+        $user = $request->user();
+        $allowedTabs = ModuleAccessService::analyticsTabs($user);
 
         $label = $label ?: AnalyticsExportService::FULL_LABEL;
         abort_unless(AnalyticsExportService::isValidLabel($label), 404);
+        if ($label === AnalyticsExportService::FULL_LABEL) {
+            abort_unless(ModuleAccessService::canFullAnalytics($user), 403, 'Export lengkap hanya tersedia untuk peran dengan akses seluruh analitik.');
+        } else {
+            abort_unless(in_array($label, $allowedTabs, true), 403, 'Bagian analitik ini tidak tersedia untuk role Anda.');
+        }
 
         $filters = $this->filters($request);
-        $data = $analytics->build($filters['from'], $filters['to'], $filters['vessel_id']);
+        $data = ModuleAccessService::filterAnalyticsData(
+            $analytics->build($filters['from'], $filters['to'], $filters['vessel_id']),
+            $allowedTabs
+        );
         $result = $exports->pdf($label, $data);
 
         return response($result['content'], 200, [
@@ -87,6 +114,7 @@ class AnalyticsController extends Controller
     public function exportXlsx(Request $request, AnalyticsService $analytics, AnalyticsExportService $exports)
     {
         abort_unless($request->user()?->can('menu.analytics'), 403);
+        abort_unless(ModuleAccessService::canFullAnalytics($request->user()), 403, 'Export Excel lengkap hanya tersedia untuk peran dengan akses seluruh analitik.');
 
         $filters = $this->filters($request);
         $data = $analytics->build($filters['from'], $filters['to'], $filters['vessel_id']);

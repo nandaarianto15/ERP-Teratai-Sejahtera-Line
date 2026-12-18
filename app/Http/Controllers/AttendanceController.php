@@ -30,7 +30,7 @@ class AttendanceController extends Controller
 
     public function index(Request $request): Response
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
 
         $dateInput = $request->string('date')->toString();
         $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateInput) ? $dateInput : now()->toDateString();
@@ -218,8 +218,8 @@ class AttendanceController extends Controller
                 'overtime_approved_hours' => (float) $records->where('ot_status', 'Disetujui')->sum('overtime'),
             ],
             'today' => $today,
-            'canManage' => Gate::allows('menu.hr'),
-            'canEditWorkHours' => Gate::allows('menu.hr'),
+            'canManage' => Gate::allows('menu.attendance'),
+            'canEditWorkHours' => Gate::allows('menu.attendance'),
             'initialView' => in_array($request->string('view')->toString(), ['rekap', 'log_mesin', 'mesin', 'users'], true)
                 ? $request->string('view')->toString()
                 : 'rekap',
@@ -664,7 +664,7 @@ class AttendanceController extends Controller
 
     public function store(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $data = $this->validated($request);
         $date = $data['date'];
         if ($date > now()->toDateString()) {
@@ -697,7 +697,7 @@ class AttendanceController extends Controller
     /** Simpan grid absensi massal (mode Catat). */
     public function bulkSave(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $payload = $request->validate([
             'rows' => ['required', 'array', 'min:1'],
             'rows.*.employee_type' => ['required', 'in:abk,karyawan'],
@@ -750,7 +750,7 @@ class AttendanceController extends Controller
 
     public function update(Request $request, Attendance $attendance)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $data = $this->validated($request);
         $before = $attendance->toArray();
         $data['ot_status'] = $this->nextOtStatus((float) $data['overtime'], $attendance->ot_status);
@@ -762,7 +762,7 @@ class AttendanceController extends Controller
 
     public function destroy(Attendance $attendance)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         if ($attendance->overtime > 0 && $attendance->ot_status === 'Disetujui') {
             return back()->with('error', 'Absensi dengan lembur disetujui tidak dapat dihapus. Batalkan persetujuan lembur terlebih dahulu.');
         }
@@ -774,7 +774,7 @@ class AttendanceController extends Controller
 
     public function overtime(Request $request, Attendance $attendance)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $data = $request->validate(['decision' => ['required', 'in:Disetujui,Ditolak,Menunggu']]);
         $before = ['ot_status' => $attendance->ot_status];
         $attendance->update(['ot_status' => $data['decision']]);
@@ -785,7 +785,7 @@ class AttendanceController extends Controller
 
     public function bulkOvertime(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $data = $request->validate([
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['exists:attendances,id'],
@@ -799,7 +799,7 @@ class AttendanceController extends Controller
 
     public function updateWorkHours(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $data = $request->validate([
             'start' => ['required', 'date_format:H:i'],
             'end' => ['required', 'date_format:H:i', 'after:start'],
@@ -830,7 +830,7 @@ class AttendanceController extends Controller
 
     public function export(Request $request): StreamedResponse
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $month = $request->string('month')->toString();
         if (! preg_match('/^\d{4}-\d{2}$/', $month)) {
             $month = now()->format('Y-m');
@@ -867,7 +867,7 @@ class AttendanceController extends Controller
     /** Export matrix rekap bulanan (Karyawan, tanggal 1..31, Hadir, Tidak hadir, Jam kerja, Lembur). */
     public function exportMatrix(Request $request): StreamedResponse
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $month = $request->string('month')->toString();
         if (! preg_match('/^\d{4}-\d{2}$/', $month)) {
             $month = now()->format('Y-m');
@@ -903,7 +903,7 @@ class AttendanceController extends Controller
 
     public function registerDevice(Request $request, AttendanceDeviceService $service)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $data = $request->validate([
             'device_type' => ['required', 'in:fk,adms,api'],
             'device_id' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{1,64}$/'],
@@ -928,7 +928,7 @@ class AttendanceController extends Controller
 
     public function deviceAction(Request $request, AttendanceDevice $device, AttendanceDeviceService $service)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $data = $request->validate(['action' => ['required', 'in:status,sync_time,pull_users,restart']]);
 
         $message = match ($data['action']) {
@@ -960,7 +960,7 @@ class AttendanceController extends Controller
 
     public function deviceCommand(Request $request, AttendanceDevice $device, AttendanceDeviceService $service)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $data = $request->validate([
             'code' => ['required', 'string', 'regex:/^[A-Z0-9_]{1,60}$/'],
             'params' => ['nullable', 'string', 'max:1000'],
@@ -981,7 +981,7 @@ class AttendanceController extends Controller
 
     public function devicePullLogs(Request $request, AttendanceDevice $device, AttendanceDeviceService $service)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $data = $request->validate([
             'from' => ['required', 'date'],
             'to' => ['required', 'date', 'after_or_equal:from'],
@@ -994,7 +994,7 @@ class AttendanceController extends Controller
 
     public function deviceReadSettings(Request $request, AttendanceDevice $device, AttendanceDeviceService $service)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $service->enqueueCommand($device, 'GET_SETTINGS');
         AuditService::log('created', 'attendance_device_command', $device->id, null, null, "Minta pengaturan mesin {$device->device_id}");
 
@@ -1014,7 +1014,7 @@ class AttendanceController extends Controller
 
     public function pushUser(Request $request, AttendanceDevice $device, AttendanceDeviceService $service)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $data = $request->validate([
             'employee_key' => ['required', 'string'],
             'user_id' => ['nullable', 'string', 'regex:/^\d{1,9}$/'],
@@ -1043,7 +1043,7 @@ class AttendanceController extends Controller
 
     public function pushAll(Request $request, AttendanceDevice $device, AttendanceDeviceService $service)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $linkedKeys = AttendanceDeviceUser::where('device_id', $device->device_id)
             ->whereNotNull('employee_type')->whereNotNull('employee_id')->get()
             ->map(fn ($u) => $u->employee_type.':'.$u->employee_id)->all();
@@ -1067,7 +1067,7 @@ class AttendanceController extends Controller
 
     public function linkDeviceUser(Request $request, AttendanceDeviceService $service)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $data = $request->validate([
             'device_id' => ['required', 'string'],
             'user_id' => ['required', 'string'],
@@ -1089,7 +1089,7 @@ class AttendanceController extends Controller
 
     public function unlinkDeviceUser(Request $request, AttendanceDeviceService $service)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $data = $request->validate([
             'device_id' => ['required', 'string'],
             'user_id' => ['required', 'string'],
@@ -1102,7 +1102,7 @@ class AttendanceController extends Controller
 
     public function importCsv(Request $request, AttendanceDeviceService $service)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('menu.attendance');
         $data = $request->validate([
             'punches' => ['required', 'array', 'min:1'],
             'punches.*.employee_no' => ['required', 'string', 'max:64'],

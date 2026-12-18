@@ -55,6 +55,7 @@ class DevAccountCommand extends Command
                 'password' => $password,
                 'email_verified_at' => now(),
             ]);
+            $user->forceFill(['must_change_password' => false, 'is_active' => true])->save();
 
             $this->info("Akun developer dibuat: {$email}");
         } elseif ($rotate || $password) {
@@ -64,6 +65,7 @@ class DevAccountCommand extends Command
             $user->update([
                 'name' => $name,
                 'password' => $password,
+                'must_change_password' => false,
             ]);
 
             $this->info("Sandi akun developer diperbarui: {$email}");

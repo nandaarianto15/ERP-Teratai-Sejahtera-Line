@@ -1,19 +1,27 @@
 import { ROLE_LABELS } from '@/Constants/navigation';
 import SyncStatusChip from '@/Components/sync/SyncStatusChip';
-import { type PageProps } from '@/types';
+import UniversalSearch from '@/Components/layout/UniversalSearch';
+import { formatDateTime } from '@/lib/format';
+import { type PageProps, type RecentNotification } from '@/types';
 import { useSync } from '@/lib/sync/SyncProvider';
-import { Link, useForm, usePage } from '@inertiajs/react';
-import { Avatar, Badge, ConfigProvider, Dropdown, Input, type MenuProps } from 'antd';
-import { Bell, ChevronDown, LogOut, Menu, Search, User } from 'lucide-react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Avatar, Badge, ConfigProvider, Dropdown, Popover, type MenuProps } from 'antd';
+import { Bell, BellOff, CheckCheck, ChevronDown, LogOut, Menu, Search, User, X } from 'lucide-react';
 import { FormEventHandler, useEffect, useMemo, useState } from 'react';
 
 const CLOCK_TZ = 'Asia/Makassar';
 const POP_KEY = 'bt-sidebar-pop';
 
+function notificationTone(type: string): string {
+    if (type.includes('kedaluwarsa') || type.includes('terlambat') || type.includes('tolak')) return '#BA0C2F';
+    if (type.includes('mendekati') || type.includes('revisi') || type.includes('jatuh_tempo') || type.includes('belum')) return '#B45309';
+    return '#00205B';
+}
+
 export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
-    const { auth, unreadNotifications, notifCounts } = usePage<PageProps>().props;
+    const { auth, unreadNotifications, recentNotifications = [] } = usePage<PageProps>().props;
     const { state: syncState } = useSync();
-    const badgeCount = (notifCounts?.unread ?? unreadNotifications ?? 0) + syncState.notificationsHint;
+    const badgeCount = (unreadNotifications ?? 0) + syncState.notificationsHint;
     const user = auth.user;
     const initials = (user?.name ?? '?')
         .split(' ')
@@ -29,6 +37,8 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
 
     const { post: postLogout } = useForm({});
     const [now, setNow] = useState<{ date: string; time: string } | null>(null);
+    const [notifOpen, setNotifOpen] = useState(false);
+    const [searchOpen, setSearchOpen] = useState(false);
 
     useEffect(() => {
         const dateFmt = new Intl.DateTimeFormat('id-ID', {
@@ -46,12 +56,20 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
         return () => clearInterval(id);
     }, []);
 
+    useEffect(() => {
+        if (!searchOpen) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setSearchOpen(false);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [searchOpen]);
+
     const logout: FormEventHandler = (e) => {
         e.preventDefault();
         try {
             window.sessionStorage.removeItem(POP_KEY);
         } catch {}
-        // Muat ulang penuh setelah logout agar sesi klien (sync engine/realtime) ikut berhenti.
         postLogout(route('logout'), {
             onFinish: () => {
                 window.location.assign('/login');
@@ -100,26 +118,130 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
             },
             {
                 key: 'logout',
-                icon: <LogOut size={15} className="text-[#BA0C2F]" />,
+                className: 'bt-logout-item',
+                icon: <LogOut size={15} />,
                 label: (
                     <form onSubmit={logout} className="w-full">
-                        <button type="submit" className="w-full text-start text-[#BA0C2F]">Keluar</button>
+                        <button type="submit" className="w-full text-start text-inherit">Keluar</button>
                     </form>
                 ),
-                danger: true,
             },
         ],
         [user, photo, initials, roles],
     );
 
+    const openNotification = (n: RecentNotification) => {
+        setNotifOpen(false);
+        if (!n.read_status) {
+            router.post(`/notifikasi/${n.id}/read`, {}, {
+                preserveScroll: true,
+                onSuccess: () => {
+                    if (n.link) router.visit(n.link);
+                    else router.visit('/notifikasi');
+                },
+            });
+        } else {
+            router.visit(n.link || '/notifikasi');
+        }
+    };
+
+    const notificationContent = (
+        <div className="w-[min(88vw,22rem)]">
+            <div className="flex items-center justify-between border-b border-[#EEF1F5] px-4 py-3">
+                <div>
+                    <p className="text-sm font-semibold text-[#111827]">Notifikasi</p>
+                    <p className="mt-0.5 text-[11px] text-[#5B6474]">
+                        {badgeCount > 0 ? `${unreadNotifications ?? 0} belum dibaca` : 'Semua sudah dibaca'}
+                    </p>
+                </div>
+                {unreadNotifications ? (
+                    <button
+                        type="button"
+                        onClick={() => router.post('/notifikasi/read-all', {}, { preserveScroll: true })}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#BA0C2F] transition-colors hover:bg-[#FBEAEE]"
+                    >
+                        <CheckCheck size={13} /> Tandai dibaca
+                    </button>
+                ) : null}
+            </div>
+
+            {recentNotifications.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F5F7FA] text-[#5B6474]">
+                        <BellOff size={18} />
+                    </span>
+                    <p className="text-sm font-medium text-[#111827]">Belum ada notifikasi</p>
+                    <p className="text-xs text-[#5B6474]">Notifikasi terbaru Anda akan tampil di sini.</p>
+                </div>
+            ) : (
+                <div className="max-h-[60vh] overflow-y-auto py-1">
+                    {recentNotifications.slice(0, 5).map((n) => (
+                        <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => openNotification(n)}
+                            className={`flex w-full items-start gap-3 px-4 py-2.5 text-left transition-colors hover:bg-[#F5F7FA] ${
+                                n.read_status ? '' : 'bg-[#FDF7F8]'
+                            }`}
+                        >
+                            <span
+                                className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                                style={{ background: `${notificationTone(n.notification_type)}14`, color: notificationTone(n.notification_type) }}
+                            >
+                                <Bell size={14} />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                                <span className="flex items-start gap-2">
+                                    <span className={`line-clamp-1 flex-1 text-[12.5px] ${n.read_status ? 'font-medium text-[#111827]' : 'font-semibold text-[#111827]'}`}>
+                                        {n.title}
+                                    </span>
+                                    {!n.read_status && <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#BA0C2F]" />}
+                                </span>
+                                <span className="mt-0.5 line-clamp-2 block text-[11px] leading-relaxed text-[#5B6474]">
+                                    {n.message}
+                                </span>
+                                <span className="mt-1 block font-mono text-[9.5px] text-[#8A94A6]">
+                                    {n.created_at ? formatDateTime(n.created_at) : ''}
+                                </span>
+                            </span>
+                        </button>
+                    ))}
+                </div>
+            )}
+
+            <div className="border-t border-[#EEF1F5] p-2">
+                <Link
+                    href="/notifikasi"
+                    onClick={() => setNotifOpen(false)}
+                    className="flex w-full items-center justify-center rounded-xl bg-[#F5F7FA] px-3 py-2 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                >
+                    Lihat Semua
+                </Link>
+            </div>
+        </div>
+    );
+
     return (
-        <header className="relative z-20 flex h-16 shrink-0 items-center gap-3 border-b border-[#E3E8F0] bg-white px-4 lg:px-6">
+        <header className="relative z-20 flex h-16 shrink-0 items-center gap-2 border-b border-[#E3E8F0] bg-white px-3 sm:gap-3 sm:px-4 lg:px-6">
             <style>{`
                 @keyframes bt-menu {
                     0% { opacity: 0; transform: translateY(-6px); }
                     100% { opacity: 1; transform: translateY(0); }
                 }
                 .bt-menu { animation: bt-menu 0.2s cubic-bezier(0.22,1,0.36,1) both; }
+                .bt-user-menu .ant-dropdown-menu-item { border-radius: 10px; }
+                .bt-user-menu .bt-logout-item { color: #BA0C2F !important; }
+                .bt-user-menu .bt-logout-item:hover,
+                .bt-user-menu .bt-logout-item.ant-dropdown-menu-item-active,
+                .bt-user-menu .bt-logout-item.ant-dropdown-menu-item:hover {
+                    background: #BA0C2F !important;
+                    color: #FFFFFF !important;
+                }
+                .bt-user-menu .bt-logout-item:hover *,
+                .bt-user-menu .bt-logout-item.ant-dropdown-menu-item-active *,
+                .bt-user-menu .bt-logout-item.ant-dropdown-menu-item:hover * {
+                    color: #FFFFFF !important;
+                }
             `}</style>
 
             <div className="flex min-w-0 items-center gap-2">
@@ -143,43 +265,50 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
                 </div>
             </div>
 
-            <div className="hidden min-w-0 flex-1 sm:block lg:max-w-[32rem]">
-                <ConfigProvider theme={{ components: { Input: { borderRadius: 9999, controlHeight: 40 } } }}>
-                    <Input
-                        prefix={<Search size={16} className="text-[#5B6474]" />}
-                        placeholder="Cari kapal, dokumen, atau perjalanan…"
-                        className="!border-[#E3E8F0] !bg-[#F5F7FA] hover:!border-[#111827]/30 focus:!border-[#BA0C2F]"
-                        suffix={
-                            <kbd className="pointer-events-none rounded-md border border-[#E3E8F0] bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#5B6474]">
-                                Ctrl K
-                            </kbd>
-                        }
-                        onKeyDown={(e) => {
-                            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') e.preventDefault();
-                        }}
-                    />
-                </ConfigProvider>
+            <div className="hidden min-w-0 flex-1 sm:block lg:max-w-[34rem]">
+                <UniversalSearch className="w-full" />
             </div>
 
-            <div className="ms-auto flex shrink-0 items-center justify-end gap-1.5">
-                <SyncStatusChip />
-                <Link
-                    href="/notifikasi"
-                    title="Notifikasi"
-                    className="relative rounded-xl p-2 text-[#5B6474] transition-colors hover:bg-[#F5F7FA] hover:text-[#111827]"
+            <div className="ms-auto flex shrink-0 items-center justify-end gap-1 sm:gap-1.5">
+                <button
+                    type="button"
+                    onClick={() => setSearchOpen(true)}
+                    aria-label="Cari data"
+                    className="rounded-xl p-2 text-[#5B6474] transition-colors hover:bg-[#F5F7FA] hover:text-[#111827] sm:hidden"
                 >
-                    <Badge count={badgeCount} size="small" offset={[-2, 2]} overflowCount={9999}>
-                        <Bell size={19} />
-                    </Badge>
-                </Link>
+                    <Search size={19} />
+                </button>
+
+                <SyncStatusChip />
+
+                <Popover
+                    open={notifOpen}
+                    onOpenChange={setNotifOpen}
+                    trigger="click"
+                    placement="bottomRight"
+                    arrow={false}
+                    content={notificationContent}
+                    styles={{ container: { padding: 0, borderRadius: 16, overflow: 'hidden' } }}
+                >
+                    <button
+                        type="button"
+                        title="Notifikasi"
+                        aria-label={`Notifikasi (${badgeCount})`}
+                        className="relative rounded-xl p-2 text-[#5B6474] transition-colors hover:bg-[#F5F7FA] hover:text-[#111827]"
+                    >
+                        <Badge count={badgeCount} size="small" offset={[-2, 2]} overflowCount={9999}>
+                            <Bell size={19} />
+                        </Badge>
+                    </button>
+                </Popover>
 
                 <span aria-hidden="true" className="mx-1 hidden h-6 w-px bg-[#E3E8F0] lg:block" />
 
                 <ConfigProvider theme={{ components: { Dropdown: { controlItemBgActive: '#F5F7FA' } } }}>
-                    <Dropdown menu={{ items: userMenuItems }} trigger={['click']} overlayClassName="bt-menu">
+                    <Dropdown menu={{ items: userMenuItems, className: 'bt-user-menu' }} trigger={['click']} overlayClassName="bt-menu">
                         <button
                             type="button"
-                            className="group flex items-center gap-2.5 rounded-full py-1 ps-1.5 pe-2.5 transition-colors hover:bg-[#F5F7FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA0C2F]/40"
+                            className="group flex items-center gap-2.5 rounded-full py-1 ps-1.5 pe-1.5 transition-colors hover:bg-[#F5F7FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA0C2F]/40 lg:pe-2.5"
                         >
                             <Avatar
                                 size={36}
@@ -201,6 +330,25 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
                     </Dropdown>
                 </ConfigProvider>
             </div>
+
+            {searchOpen && (
+                <div className="fixed inset-0 z-[120] bg-[#111827]/45 p-3 backdrop-blur-sm sm:hidden" onClick={() => setSearchOpen(false)}>
+                    <div className="mx-auto mt-2 w-full max-w-xl" onClick={(e) => e.stopPropagation()}>
+                        <div className="mb-2 flex items-center justify-between">
+                            <p className="text-sm font-semibold text-white">Universal Search</p>
+                            <button
+                                type="button"
+                                onClick={() => setSearchOpen(false)}
+                                aria-label="Tutup pencarian"
+                                className="rounded-full bg-white/15 p-1.5 text-white hover:bg-white/25"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+                        <UniversalSearch autoFocus onNavigate={() => setSearchOpen(false)} />
+                    </div>
+                </div>
+            )}
         </header>
     );
 }

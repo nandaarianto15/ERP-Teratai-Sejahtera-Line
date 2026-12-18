@@ -37,8 +37,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         const globals = window.__BT_REALTIME__;
 
-        // Tamu (halaman login): jangan jalankan sync engine agar tidak memicu 401.
-        if (!globals?.user_id) {
+        // Tamu (halaman login) & pengguna yang wajib ganti kata sandi: jangan jalankan sync engine.
+        if (!globals?.user_id || globals?.must_change_password) {
             return;
         }
 

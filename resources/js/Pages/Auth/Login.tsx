@@ -1,9 +1,9 @@
-﻿import { DEMO_ACCOUNTS } from '@/Constants/navigation';
-// [WATERMARK NONAKTIF] Aktifkan kembali watermark dengan menghapus komentar pada import ini
+﻿// [WATERMARK NONAKTIF] Aktifkan kembali watermark dengan menghapus komentar pada import ini
 // dan pada pemakaian <SecurityWatermark /> di bagian bawah file ini.
 // import SecurityWatermark from '@/Components/watermark/SecurityWatermark';
 import { type PageProps } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Eye, EyeOff } from 'lucide-react';
 import {
     FormEventHandler,
     MouseEventHandler,
@@ -32,9 +32,7 @@ export default function Login({
     const passwordRef = useRef<HTMLInputElement>(null);
     const [remember, setRemember] = useState(false);
     const [processing, setProcessing] = useState(false);
-    const [selectedEmail, setSelectedEmail] = useState('');
-
-    const [demoOpen, setDemoOpen] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
 
     const submit: FormEventHandler = (e) => {
@@ -68,14 +66,6 @@ export default function Login({
                 onFinish: () => setProcessing(false),
             },
         );
-    };
-
-    const fillDemo = (email: string) => {
-        // Isi email DAN kata sandi awal default ("password") agar tombol akun
-        // langsung bisa dipakai login tanpa field password kosong.
-        setSelectedEmail(email);
-        if (emailRef.current) emailRef.current.value = email;
-        if (passwordRef.current) passwordRef.current.value = 'password';
     };
 
     const handleMouseMove: MouseEventHandler<HTMLDivElement> = (e) => {
@@ -304,9 +294,6 @@ export default function Login({
                                     defaultValue=""
                                     autoFocus
                                     autoComplete="username"
-                                    onChange={(e) =>
-                                        setSelectedEmail(e.target.value)
-                                    }
                                     placeholder="nama@tsl.com"
                                     className="mt-1.5 block h-11 w-full rounded-lg border border-muted/60 bg-white px-3.5 text-sm text-ink placeholder:text-muted/80 transition hover:border-ink/50 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15"
                                 />
@@ -327,16 +314,28 @@ export default function Login({
                                 >
                                     Kata Sandi
                                 </label>
-                                <input
-                                    ref={passwordRef}
-                                    id="password"
-                                    type="password"
-                                    name="password"
-                                    defaultValue=""
-                                    autoComplete="current-password"
-                                    placeholder="........"
-                                    className="mt-1.5 block h-11 w-full rounded-lg border border-muted/60 bg-white px-3.5 text-sm text-ink placeholder:text-muted/80 transition hover:border-ink/50 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15"
-                                />
+                                <div className="relative mt-1.5">
+                                    <input
+                                        ref={passwordRef}
+                                        id="password"
+                                        type={showPassword ? 'text' : 'password'}
+                                        name="password"
+                                        defaultValue=""
+                                        autoComplete="current-password"
+                                        placeholder="........"
+                                        className="block h-11 w-full rounded-lg border border-muted/60 bg-white px-3.5 pr-11 text-sm text-ink placeholder:text-muted/80 transition hover:border-ink/50 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPassword((v) => !v)}
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                                        title={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-ink/55 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                    >
+                                        {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                                    </button>
+                                </div>
                                 {errors.password && (
                                     <p
                                         role="alert"
@@ -403,75 +402,6 @@ export default function Login({
                             </button>
                         </form>
 
-                        {/* ===== Akun demo, bubble pop satu per satu ===== */}
-                        <div className="mt-8 border-t border-ink/10 pt-5">
-                            <button
-                                type="button"
-                                aria-expanded={demoOpen}
-                                aria-controls="demo-accounts"
-                                onClick={() => setDemoOpen((o) => !o)}
-                                className="group flex w-full cursor-pointer items-center justify-between rounded-sm py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                            >
-                                <span className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-ink/70 transition-colors duration-200 group-hover:text-ink">
-                                    Akun awal
-                                </span>
-                                <span
-                                    aria-hidden="true"
-                                    className={`h-2 w-2 border-b-2 border-r-2 border-primary transition-transform duration-300 ease-out ${
-                                        demoOpen
-                                            ? 'rotate-[225deg]'
-                                            : 'rotate-45'
-                                    }`}
-                                />
-                            </button>
-
-                            {demoOpen && (
-                                <div
-                                    id="demo-accounts"
-                                    className="pb-1 pt-3"
-                                >
-                                    <p className="text-xs leading-relaxed text-ink/70">
-                                        Klik salah satu akun untuk mengisi email
-                                        dan kata sandi awal (default:{' '}
-                                        <span className="font-mono">password</span>).
-                                    </p>
-
-                                    <div className="mt-3 grid grid-cols-2 gap-2">
-                                        {DEMO_ACCOUNTS.map((acc, i) => (
-                                            <div
-                                                key={acc.email}
-                                                className="bt-anim"
-                                                style={{
-                                                    animation:
-                                                        'bt-pop 0.5s cubic-bezier(0.22,1,0.36,1) backwards',
-                                                    animationDelay: `${i * 70}ms`,
-                                                }}
-                                            >
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        fillDemo(acc.email)
-                                                    }
-                                                    className={`flex w-full flex-col items-center rounded-full border px-3 py-2.5 text-center transition duration-200 ease-out hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                                                        selectedEmail ===
-                                                        acc.email
-                                                            ? 'border-primary bg-primary-tint shadow-[0_10px_30px_-14px_rgba(186,12,47,0.5)]'
-                                                            : 'border-hairline bg-white/80 hover:border-primary/50 hover:bg-white'
-                                                    }`}
-                                                >
-                                                    <span className="block text-[13px] font-semibold text-ink">
-                                                        {acc.role}
-                                                    </span>
-                                                    <span className="mt-0.5 block max-w-full truncate font-mono text-[10px] text-ink/60">
-                                                        {acc.email}
-                                                    </span>
-                                                </button>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
                     </div>
                 </section>
             </div>

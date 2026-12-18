@@ -8,9 +8,12 @@ use Illuminate\Support\Facades\Cache;
 /**
  * Katalog izin kanonik (satu-satunya sumber daftar permission).
  *
- * Role perusahaan: direktur, administrator, operasional, finance, hr_inventory.
+ * Role perusahaan: direktur, administrator, hr, inventory, kepala_operasional, finance.
  * Role developer terpisah (tidak tampil di matriks RBAC, hak penuh saat DEV_MODE aktif).
  * Hak batch export/download HANYA milik developer (tidak pernah masuk default role perusahaan).
+ *
+ * Perubahan akun & hak akses role TIDAK diterapkan langsung oleh Administrator/Direktur;
+ * keduanya mengajukan permintaan yang hanya dapat disetujui oleh Developer.
  */
 class PermissionCatalog
 {
@@ -52,10 +55,10 @@ class PermissionCatalog
             $menu('menu.approvals', 'Menu Approvals'),
             $menu('menu.finance', 'Menu Keuangan'),
             $menu('menu.inventory', 'Menu Inventory'),
-            $menu('menu.hr', 'Menu SDM, Karyawan & Payroll'),
+            $menu('menu.hr', 'Menu SDM & Karyawan'),
             $menu('menu.payroll', 'Menu Payroll'),
             $menu('menu.attendance', 'Menu Absensi'),
-            $menu('menu.analytics', 'Menu Analitik'),
+            $menu('menu.analytics', 'Menu Analytics'),
             $menu('menu.reports', 'Menu Laporan'),
             $menu('menu.audit', 'Menu Audit & Akun'),
             $menu('menu.settings', 'Menu Pengaturan'),
@@ -96,7 +99,7 @@ class PermissionCatalog
 
             // --- Inventaris ---
             ['inventory.view', 'Inventaris: lihat', 'inventory', 'view', 'Melihat stok & aset'],
-            ['inventory.manage', 'Inventaris: kelola', 'inventory', 'manage', 'Stok opname, servis, pengadaan, penyusutan'],
+            ['inventory.manage', 'Inventaris: kelola', 'inventory', 'manage', 'Katalog, stok opname, mutasi, BBM POS'],
 
             // --- SDM / Karyawan ---
             ['hr.view', 'SDM: lihat', 'hr', 'view', 'Melihat modul SDM'],
@@ -114,10 +117,10 @@ class PermissionCatalog
             ['audit.view', 'Jejak Audit: lihat', 'audit', 'view', 'Melihat jejak audit, riwayat login & batch export'],
 
             // --- Pengaturan & akun ---
-            ['settings.view', 'Pengaturan: lihat', 'settings', 'view', 'Membuka halaman Pengaturan'],
-            ['settings.users', 'Pengaturan: kelola user', 'settings', 'manage', 'Menambah / mengubah / menghapus user & pengajuan perubahan akun'],
+            ['settings.view', 'Pengaturan: lihat', 'settings', 'view', 'Membuka halaman Pengaturan (lihat daftar akun & role)'],
+            ['settings.users', 'Pengaturan: ajukan perubahan akun', 'settings', 'manage', 'Mengajukan penambahan / perubahan / penghapusan akun kepada Developer'],
             ['settings.templates', 'Pengaturan: template & nomor', 'settings', 'manage', 'Template dokumen, kategori & pola nomor surat'],
-            ['settings.rbac', 'Pengaturan: hak akses (RBAC)', 'settings', 'manage', 'Mengatur izin per role'],
+            ['settings.rbac', 'Pengaturan: ajukan perubahan role', 'settings', 'manage', 'Mengajukan perubahan hak akses role kepada Developer'],
 
             // --- Sinkronisasi maritim ---
             ['sync.offline', 'Sinkronisasi: mode offline', 'sync', 'special', 'Memakai mode offline (outbox) & menyinkronkan ke kantor'],
@@ -152,6 +155,15 @@ class PermissionCatalog
         return in_array($ability, self::DEVELOPER_ONLY, true);
     }
 
+    /** Semua kode izin perusahaan (tanpa izin khusus Developer). @return list<string> */
+    public static function companyCodes(): array
+    {
+        return array_values(array_filter(
+            array_column(self::all(), 'code'),
+            fn (string $code) => ! in_array($code, self::DEVELOPER_ONLY, true),
+        ));
+    }
+
     /**
      * Default grant per role perusahaan (Developer tidak memakai pivot - bypass saat DEV_MODE).
      *
@@ -159,70 +171,62 @@ class PermissionCatalog
      */
     public static function defaults(): array
     {
-        $allMenus = [
-            'menu.dashboard', 'menu.fleet', 'menu.documents', 'menu.voyages',
-            'menu.operations', 'menu.approvals', 'menu.finance', 'menu.inventory',
-            'menu.hr', 'menu.payroll', 'menu.attendance', 'menu.analytics',
-            'menu.reports', 'menu.audit', 'menu.settings', 'menu.notifications',
-        ];
-
-        // Direktur: seluruh izin bisnis, TANPA izin batch (khusus Developer).
-        $direktur = array_values(array_filter(
-            array_column(self::all(), 'code'),
-            fn (string $code) => ! in_array($code, self::DEVELOPER_ONLY, true),
-        ));
+        // Direktur & Administrator: akses modul bisnis penuh seperti Direktur, TANPA izin batch
+        // (khusus Developer). Keduanya dapat MENGAJUKAN perubahan akun/role; penerapan tetap
+        // hanya oleh Developer.
+        $direktur = self::companyCodes();
+        $administrator = $direktur;
 
         return [
             'direktur' => $direktur,
 
-            // Administrator: administrasi sistem, pengguna, master data, konfigurasi + akses baca modul.
-            'administrator' => [
-                ...$allMenus,
-                'fleet.view', 'fleet.create', 'fleet.update',
+            // Administrator memiliki akses seperti Direktur (semua modul bisnis & pengajuan).
+            'administrator' => $administrator,
+
+            // HR: SDM, absensi, payroll, dokumen kepegawaian, laporan SDM/dokumen.
+            'hr' => [
+                'menu.dashboard', 'menu.documents', 'menu.hr', 'menu.payroll',
+                'menu.attendance', 'menu.analytics', 'menu.reports', 'menu.notifications',
+                'hr.view', 'hr.crew', 'hr.payroll',
+                'hor.view', 'hor.manage',
                 'documents.view', 'documents.upload', 'documents.update', 'documents.submit',
-                'voyages.view',
-                'finance.view',
-                'inventory.view',
-                'hr.view', 'hor.view',
                 'reports.view', 'reports.export',
-                'audit.view',
-                'settings.view', 'settings.users', 'settings.templates', 'settings.rbac',
                 'sync.offline', 'sync.conflicts',
             ],
 
-            // Operasional: Fleet, Voyage, Operations, dokumen operasional.
-            'operasional' => [
+            // Inventory: stok gudang & kapal, BBM POS, dokumen pengadaan, laporan inventory.
+            'inventory' => [
+                'menu.dashboard', 'menu.fleet', 'menu.documents', 'menu.inventory',
+                'menu.analytics', 'menu.reports', 'menu.notifications',
+                'fleet.view',
+                'inventory.view', 'inventory.manage',
+                'documents.view', 'documents.upload', 'documents.update', 'documents.submit',
+                'reports.view', 'reports.export',
+                'sync.offline', 'sync.conflicts',
+            ],
+
+            // Kepala Operasional: armada, voyage, operasional pelayaran, monitoring inventory.
+            'kepala_operasional' => [
                 'menu.dashboard', 'menu.fleet', 'menu.documents', 'menu.voyages',
-                'menu.operations', 'menu.inventory', 'menu.reports', 'menu.notifications',
+                'menu.operations', 'menu.inventory', 'menu.analytics', 'menu.reports',
+                'menu.notifications',
                 'fleet.view', 'fleet.create', 'fleet.update',
                 'documents.view', 'documents.upload', 'documents.update', 'documents.submit',
                 'voyages.view', 'voyages.create', 'voyages.update', 'voyages.transition',
                 'operations.manage',
-                'inventory.view', 'inventory.manage',
-                'reports.view', 'reports.export',
-                'sync.offline', 'sync.conflicts', 'hor.view',
-            ],
-
-            // Finance: keuangan, invoice, piutang, hutang, kas, bank, laporan keuangan.
-            'finance' => [
-                'menu.dashboard', 'menu.finance', 'menu.documents', 'menu.reports', 'menu.notifications',
-                'finance.view', 'finance.manage', 'finance.view-balances',
-                'finance.invoice', 'finance.payment', 'finance.journal',
-                'documents.view', 'documents.generate', 'documents.upload', 'documents.update', 'documents.submit',
                 'inventory.view',
                 'reports.view', 'reports.export',
                 'hor.view',
                 'sync.offline', 'sync.conflicts',
             ],
 
-            // HR / Inventory: SDM, karyawan, payroll, inventory.
-            'hr_inventory' => [
-                'menu.dashboard', 'menu.hr', 'menu.payroll', 'menu.attendance',
-                'menu.inventory', 'menu.documents', 'menu.reports', 'menu.notifications',
-                'hr.view', 'hr.crew', 'hr.payroll',
-                'hor.view', 'hor.manage',
-                'inventory.view', 'inventory.manage',
-                'documents.view', 'documents.upload', 'documents.update', 'documents.submit',
+            // Finance: keuangan, invoice, piutang, hutang, kas, bank, jurnal, analitik keuangan.
+            'finance' => [
+                'menu.dashboard', 'menu.finance', 'menu.documents', 'menu.analytics',
+                'menu.reports', 'menu.notifications',
+                'finance.view', 'finance.manage', 'finance.view-balances',
+                'finance.invoice', 'finance.payment', 'finance.journal',
+                'documents.view', 'documents.generate', 'documents.upload', 'documents.update', 'documents.submit',
                 'reports.view', 'reports.export',
                 'sync.offline', 'sync.conflicts',
             ],

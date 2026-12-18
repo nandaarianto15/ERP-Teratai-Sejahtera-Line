@@ -12,21 +12,29 @@ php artisan serve              # http://127.0.0.1:8000
 npm run dev                    # Vite dev (terminal kedua)
 npm run build                  # tsc && vite build (wajib sebelum selesai)
 php artisan test               # test suite (MySQL test DB teratai_sejahtera_lines_test)
-php artisan migrate:fresh --seed
+php artisan migrate --seed       # hanya AccountSeeder (role, izin, 7 akun; tanpa data demo)
+php artisan tsl:sync-accounts    # sinkronkan 7 role & akun awal (idempoten, aman untuk data lama)
 ```
 
 ## Aturan penting
 
-- **6 akun awal**: `direktur@tsl.com` (Direktur), `administrator@tsl.com`, `operasional@tsl.com`, `finance@tsl.com`, `hrinventory@tsl.com`, dan `devtsl@alenkosa.com` (Developer, password awal `alenkosa123`). Password awal 5 akun perusahaan adalah `password` (panel Akun awal di halaman login hanya menampilkan 5 akun ini; akun Developer tidak ditampilkan).
-- Tidak ada fitur paksa ganti kata sandi saat login pertama. Login langsung ke dasbor; pengguna dapat mengganti kata sandi sendiri via menu Profil. Middleware `EnsureActiveAccount` hanya menolak akun nonaktif.
-- Tidak ada role `super_admin`. Role: `direktur`, `administrator`, `operasional`, `finance`, `hr_inventory`, `developer`.
+- **7 role**: `direktur`, `administrator`, `hr`, `inventory`, `kepala_operasional`, `finance`, `developer`. Tidak ada role `super_admin` / `hr_inventory` / `operasional`.
+- **7 akun awal** (6 perusahaan + 1 Developer):
+  - `direktur@tsl.com` (Direktur, nama tampilan "Direktur"), `administrator@tsl.com`, `hr@tsl.com`, `inventory@tsl.com`, `operasional@tsl.com` (Kepala Operasional), `finance@tsl.com` — password awal default `terataisejahteraline26`.
+  - Developer: `tsldev@tsl.com` / `tsldev123` (panel `/developer`, hanya aktif bila `DEV_MODE=true`).
+- **Password default**: seluruh akun perusahaan memakai `terataisejahteraline26`; akun Developer `tsldev123`. Password selalu di-hash. **Tidak ada fitur paksa ganti sandi saat login pertama** (`must_change_password=false`; route `/ganti-password` dan middleware `EnsurePasswordChanged` sudah dihapus). Pengguna tetap dapat mengganti sandi sendiri via Profil. Tidak ada pendaftaran publik (`/register` 404).
+- **Akses Administrator = Direktur** (seluruh modul bisnis & tindakan, termasuk persetujuan dokumen/voyage dan Pengaturan), tanpa izin batch Developer.
+- **Fitur Pengaturan Direktur & Administrator sama**: melihat daftar akun/role serta **mengajukan** penambahan/perubahan (nama/email/role/status)/penghapusan akun (`account_change_requests`, tipe `create|update|delete` + payload) dan perubahan hak akses role (`role_change_requests`) kepada Developer. Keduanya tidak dapat menerapkan langsung atau memutuskan pengajuan.
+- **Hanya Developer yang dapat mengelola akun & role langsung di Pengaturan** (`storeUser`, `updateUser`, `deleteUser`, `updateRolePermissions` menerapkan langsung bila aktor Developer aktif) dan menyetujui/menolak pengajuan melalui `/developer?tab=persetujuan` atau tombol review di Pengaturan. Akun baru dari pengajuan/dibuat Developer memakai password default ter-hash.
+- Profil pengguna hanya untuk ganti password; ubah nama/email/hapus akun ditolak di backend.
 - **Batch export/download HANYA Developer**: `documents.batch_download`, `reports.batch_export`; endpoint `/dokumen/export/zip`, `/laporan/export/batch`, `/analytics/export/batch`. Ditolak `403` untuk role lain (frontend + backend). Dicatat di `batch_export_logs` dan `dev_activity_logs`.
-- **Tidak ada pratinjau PDF** di seluruh aplikasi (tidak ada route `/dokumen/{id}/preview`, tidak ada iframe/modal PDF). Hanya gambar JPG/PNG (`/dokumen/{id}/gambar`) yang boleh inline. Dokumen PDF diunduh (attachment).
-- **Upload dokumen**: hanya PDF maks 5 MB (`5120 KB`) dan JPG/PNG maks 2 MB (`2048 KB`), validasi ekstensi + MIME + magic bytes di backend dan ekstensi/ukuran di frontend (halaman Create & versi baru di Show).
-- **Tepat 18 kategori dokumen** (A1–G2) di seeder; jangan menambah tanpa memperbarui test.
-- **Tepat 2 kapal** di seeder: `TB Syukur 01` (tugboat) + `BG Syukur 03` (tongkang). Semua data turunan mengikuti keduanya.
-- **Akun governance**: perubahan email/role/status oleh Administrator berupa `account_change_requests` (pending) dan hanya berlaku setelah disetujui Direktur (`/persetujuan/perubahan-akun/{id}/approve|reject`). Nama boleh langsung; password via Profil.
-- **Approval satu tingkat oleh Direktur** untuk dokumen (verify/revisi/tolak) dan voyage internal.
+- **Tidak ada pratinjau PDF** di seluruh aplikasi. Hanya gambar JPG/PNG (`/dokumen/{id}/gambar`) yang boleh inline. Dokumen PDF diunduh (attachment).
+- **Upload dokumen**: hanya PDF maks 5 MB (`5120 KB`) dan JPG/PNG maks 2 MB (`2048 KB`), validasi ekstensi + MIME + magic bytes di backend dan ekstensi/ukuran di frontend.
+- **Seeder hanya `AccountSeeder`** (dipanggil `DatabaseSeeder`): 7 role, katalog izin + hak akses default, dan 7 akun. **Tidak ada seeder data demo**; database produksi mulai bersih dan master data diisi lewat UI.
+- **Approval satu tingkat oleh Direktur/Administrator** untuk dokumen (verify/revisi/tolak) dan voyage internal. Approvals tidak lagi memuat pengajuan akun.
+- **Dashboard berbeda per role** (`DashboardController` → `Pages/Dashboard.tsx` + `Pages/Dashboard/*Dashboard.tsx`), payload hanya berisi data yang boleh diakses role tersebut. Dashboard **Direktur & Administrator fokus keuangan terlebih dahulu** (KPI kas/piutang/hutang/pendapatan/biaya/laba, grafik, rekening, aging, daftar piutang/hutang), lalu operasional/persetujuan/tata kelola; role lain mendapat dashboard eksekutif sesuai bidangnya.
+- **Universal Search** (`/search?q=`) mengembalikan grup data sesuai izin `menu.*` + view; topbar notifikasi maksimal 5 terbaru + "Lihat Semua"; **footer sidebar menampilkan blok Notifikasi** (Belum Dibaca, Reminder Dokumen, Workflow & Operasional, Lihat semua notifikasi).
+- **Laporan & Analytics dibatasi per role** melalui `ModuleAccessService` (tab, label export, dan payload data yang tidak diizinkan tidak dikirim).
 - RBAC: katalog `app/Services/PermissionCatalog.php`; `Gate::before` → developer aktif bypass, izin batch selalu ditolak untuk non-developer, selain itu `checkPermission`. Route modul memakai middleware `can:menu.*`.
 - PDF/Excel generator tetap memakai `DocumentGeneratorService` + blade `resources/views/pdf/`; kop membaca `Company`.
 - Jurnal ganda hanya lewat `JournalService`.
@@ -34,18 +42,21 @@ php artisan migrate:fresh --seed
 
 ## Struktur utama
 
-- `app/Http/Controllers/` — Dashboard, Document, Fleet, Voyage, Operations, Approvals, Finance, Inventory, Hr, Payroll, Attendance, Analytics, Reports, AuditTrail, Settings, Developer.
-- `app/Services/` — DocumentFileService (metadata berkas), DocumentArchiveService, DocumentCompletenessService, NumberingService, VoyageWorkflowService, CrewComplianceService, JournalService, PayrollService, ReminderService, PermissionCatalog, BatchExportLogger.
+- `app/Http/Controllers/` — Dashboard, Search, Document, Fleet, Voyage, Operations, Approvals, Finance, Inventory, Hr, Payroll, Attendance, Analytics, Reports, AuditTrail, Settings, Developer.
+- `app/Services/` — PermissionCatalog, AccountProvisioningService, ModuleAccessService, DocumentFileService, DocumentArchiveService, DocumentCompletenessService, NumberingService, VoyageWorkflowService, CrewComplianceService, JournalService, PayrollService, ReminderService, BatchExportLogger.
 - `app/Http/Middleware/` — HandleInertiaRequests, EnsureActiveAccount, EnsureDeveloper.
-- `database/seeders/TerataiDataSeeder.php` + `RbacPermissionSeeder.php`.
+- `database/seeders/AccountSeeder.php` + `DatabaseSeeder.php` (satu-satunya seeder).
+- Deployment server: `DEPLOYMENT.md`, `.env.production.example`, `deploy/nginx.conf.example`, `deploy/supervisor-queue.conf.example`, `deploy/reverb.pm2.json`.
 - Test utama: `tests/Feature/TerataiSejahteraLinesTest.php`.
 
 ## Jebakan
 
-- **JANGAN pasang `AddLinkHeadersForPreloadedAssets`** di grup middleware `web`. Di build produksi middleware itu menulis header `Link` berisi puluhan asset (halaman dashboard ±4,4 KB, 47 entri) sehingga total header > `fastcgi_buffer_size` nginx (4 KB) dan nginx membalas **502 Bad Gateway** untuk semua halaman terautentikasi. Preload sudah ditangani tag `<link rel="modulepreload">` dari `@vite`.
+- **JANGAN pasang `AddLinkHeadersForPreloadedAssets`** di grup middleware `web` (header `Link` > buffer nginx → 502).
 - `Relation::morphMap` wajib (`voyage`, `document`).
 - `AuditService::log()` return union `AuditLog|DevActivityLog`.
-- PowerShell `Set-Content -Encoding UTF8` menulis BOM → fatal PHP; gunakan `[System.IO.File]::WriteAllText(..., UTF8Encoding($false))`.
+- PowerShell `Set-Content -Encoding UTF8` di PS5 menulis BOM → fatal PHP; gunakan `[System.IO.File]::WriteAllText(..., UTF8Encoding($false))`.
 - Test memakai MySQL test DB dari `phpunit.xml`; pastikan `teratai_sejahtera_lines_test` ada.
-- `Role::permissionCodes()` di-cache 10 menit; `RbacPermissionSeeder` melakukan `Cache::forget` per role.
-- Seeder menulis ringkasan kredensial lokal ke `.credentials.local.json` (gitignored); password awal akun perusahaan selalu `password`, Developer `alenkosa123`.
+- `Role::permissionCodes()` di-cache 10 menit; `AccountSeeder` memanggil `syncPermissionCodes` (otomatis `Cache::forget` per role).
+- Service worker PWA didaftarkan di `/sw.js` (route `ServiceWorkerController` menyajikan `public/build/sw.js` dengan header `Service-Worker-Allowed: /`).
+- Seeder tidak menulis file kredensial plaintext ke disk; kredensial awal hanya didokumentasikan di README/DEPLOYMENT.md.
+- Route `/` dan `/sw.js` memakai controller (bukan closure) agar `php artisan route:cache` / `optimize` berhasil.

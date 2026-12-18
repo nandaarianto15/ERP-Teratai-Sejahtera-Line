@@ -24,7 +24,7 @@ class PayrollController extends Controller
 
     public function index(Request $request): Response
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.payroll');
 
         $month = $request->string('month')->toString();
         if (! preg_match('/^\d{4}-\d{2}$/', $month)) {
@@ -112,8 +112,8 @@ class PayrollController extends Controller
             'config' => $this->payroll->config(),
             'configKeys' => PayrollService::SETTING_MAP,
             'cashAccounts' => \App\Models\CashAccount::orderBy('name')->get(['id', 'name', 'type']),
-            'canManage' => Gate::allows('menu.hr'),
-            'canApprove' => Gate::allows('menu.hr'),
+            'canManage' => Gate::allows('hr.payroll'),
+            'canApprove' => Gate::allows('hr.payroll'),
             'canPay' => Gate::allows('finance.manage'),
         ]);
     }
@@ -169,7 +169,7 @@ class PayrollController extends Controller
 
     public function generate(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.payroll');
         $data = $request->validate([
             'month' => ['required', 'date_format:Y-m'],
             'type' => ['nullable', 'in:Gaji,THR'],
@@ -189,7 +189,7 @@ class PayrollController extends Controller
 
     public function storeBonus(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.payroll');
         $data = $request->validate([
             'month' => ['required', 'date_format:Y-m'],
             'employee_type' => ['required', 'in:abk,karyawan'],
@@ -213,7 +213,7 @@ class PayrollController extends Controller
 
     public function updateEntry(Request $request, PayrollEntry $entry)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.payroll');
         if (! in_array($entry->status, ['draft', 'Draft', 'Dihitung'], true)) {
             return back()->with('error', 'Hanya slip berstatus Draft atau Dihitung yang dapat diubah.');
         }
@@ -287,7 +287,7 @@ class PayrollController extends Controller
         if ($to === 'Dibayar') {
             Gate::authorize('finance.manage');
         } else {
-            Gate::authorize('menu.hr');
+            Gate::authorize('hr.payroll');
         }
 
         $before = $entry->only(['status', 'paid_at']);
@@ -314,7 +314,7 @@ class PayrollController extends Controller
         if ($data['to'] === 'Dibayar') {
             Gate::authorize('finance.manage');
         } else {
-            Gate::authorize('menu.hr');
+            Gate::authorize('hr.payroll');
         }
 
         $count = 0;
@@ -392,7 +392,7 @@ class PayrollController extends Controller
 
     public function deleteEntry(PayrollEntry $entry)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.payroll');
         if (! in_array($entry->status, ['draft', 'Draft', 'Dihitung'], true)) {
             return back()->with('error', 'Hanya slip Draft atau Dihitung yang dapat dihapus.');
         }
@@ -405,7 +405,7 @@ class PayrollController extends Controller
 
     public function storeAdvance(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.payroll');
         $data = $request->validate([
             'employee_type' => ['required', 'in:abk,karyawan'],
             'employee_id' => ['required', 'integer'],
@@ -427,7 +427,7 @@ class PayrollController extends Controller
 
     public function deleteAdvance(EmployeeAdvance $advance)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.payroll');
         if ((float) $advance->remaining < (float) $advance->amount && ! empty($advance->history)) {
             AuditService::log('deleted', 'employee_advance', $advance->id, $advance->toArray(), null, 'Kasbon dengan riwayat cicilan dihapus');
         } else {
@@ -440,7 +440,7 @@ class PayrollController extends Controller
 
     public function markSlipReceived(Request $request, PayrollEntry $entry)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.payroll');
         $data = $request->validate([
             'received' => ['required', 'boolean'],
             'date' => ['nullable', 'required_if:received,true', 'date'],
@@ -455,7 +455,7 @@ class PayrollController extends Controller
 
     public function updateSettings(Request $request)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.payroll');
         $data = $request->validate([
             'config' => ['required', 'array'],
             ...collect(array_keys(\App\Services\PayrollService::SETTING_MAP))
@@ -480,7 +480,7 @@ class PayrollController extends Controller
 
     public function export(Request $request): StreamedResponse
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.payroll');
         $month = $request->string('month')->toString() ?: now()->format('Y-m');
         $period = PayrollPeriod::where('year_month', $month)->first();
         $jenis = $request->string('jenis')->toString() ?: 'rekap';
@@ -556,7 +556,7 @@ class PayrollController extends Controller
 
     public function slip(Request $request, PayrollEntry $entry)
     {
-        Gate::authorize('menu.hr');
+        Gate::authorize('hr.payroll');
         $entry->loadMissing('period');
         $person = $entry->employee();
         $company = \App\Models\Company::first();

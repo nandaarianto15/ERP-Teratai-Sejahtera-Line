@@ -14,7 +14,6 @@ import {
     RefreshCw,
     ShieldCheck,
     Terminal,
-    TriangleAlert,
     UserCog,
     Wifi,
 } from 'lucide-react';
@@ -133,11 +132,48 @@ interface LogTail {
     lines_requested: number;
 }
 
+interface AccountRequestRow {
+    id: number;
+    user_name: string | null;
+    user_email: string | null;
+    type: string;
+    type_label: string;
+    old_value: string | null;
+    new_value: string | null;
+    payload?: Record<string, any> | null;
+    reason: string;
+    status: string;
+    requested_by: string | null;
+    reviewed_by: string | null;
+    reviewed_at: string | null;
+    review_notes: string | null;
+    created_at: string | null;
+}
+
+interface RoleRequestRow {
+    id: number;
+    role_id: number;
+    role_slug: string | null;
+    role_name: string | null;
+    permissions: string[];
+    permission_labels: string[];
+    reason: string;
+    status: string;
+    requested_by: string | null;
+    reviewed_by: string | null;
+    reviewed_at: string | null;
+    review_notes: string | null;
+    created_at: string | null;
+}
+
 interface Props {
     tab: string;
     tabs: string[];
     system: SystemInfo;
     users: DevUser[];
+    accountRequests?: AccountRequestRow[];
+    roleRequests?: RoleRequestRow[];
+    pendingCounts?: { accounts: number; roles: number };
     devLogs: DevLog[];
     devices: DevDevice[];
     conflicts: DevConflict[];
@@ -151,6 +187,7 @@ interface Props {
 const TAB_LABELS: Record<string, string> = {
     ringkasan: 'Ringkasan',
     akses: 'Masuk Sebagai',
+    persetujuan: 'Persetujuan',
     maintenance: 'Maintenance',
     data: 'Data',
     sinkronisasi: 'Sinkronisasi',
@@ -215,6 +252,9 @@ export default function DeveloperIndex({
     tabs,
     system,
     users,
+    accountRequests = [],
+    roleRequests = [],
+    pendingCounts = { accounts: 0, roles: 0 },
     devLogs,
     devices,
     conflicts,
@@ -276,6 +316,13 @@ export default function DeveloperIndex({
                             }`}
                         >
                             {TAB_LABELS[key] ?? key}
+                            {key === 'persetujuan' && pendingCounts.accounts + pendingCounts.roles > 0 && (
+                                <span className={`ml-2 inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                                    tab === key ? 'bg-white/20 text-white' : 'bg-[#BA0C2F] text-white'
+                                }`}>
+                                    {pendingCounts.accounts + pendingCounts.roles}
+                                </span>
+                            )}
                         </Link>
                     ))}
                 </nav>
@@ -283,6 +330,7 @@ export default function DeveloperIndex({
                 <div className="min-w-0 space-y-4">
                     {tab === 'ringkasan' && <OverviewTab system={system} devLogs={devLogs} />}
                     {tab === 'akses' && <AccessTab users={users} />}
+                    {tab === 'persetujuan' && <ApprovalTab accountRequests={accountRequests} roleRequests={roleRequests} />}
                     {tab === 'maintenance' && <MaintenanceTab />}
                     {tab === 'data' && <DataTab />}
                     {tab === 'sinkronisasi' && <SyncTab devices={devices} conflicts={conflicts} />}
@@ -394,6 +442,228 @@ function DevLogTable({ rows }: { rows: DevLog[] }) {
                     ))}
                 </tbody>
             </table>
+        </div>
+    );
+}
+
+/* ------------------------------------------------------------------ */
+/* Persetujuan perubahan akun & role                                  */
+/* ------------------------------------------------------------------ */
+
+const REQUEST_TONES: Record<string, string> = {
+    pending: 'bg-[#B45309]/10 text-[#B45309]',
+    approved: 'bg-[#15803D]/10 text-[#15803D]',
+    rejected: 'bg-[#BA0C2F]/10 text-[#BA0C2F]',
+};
+
+const REQUEST_LABELS: Record<string, string> = {
+    pending: 'Menunggu',
+    approved: 'Disetujui',
+    rejected: 'Ditolak',
+};
+
+function ApprovalTab({
+    accountRequests,
+    roleRequests,
+}: {
+    accountRequests: AccountRequestRow[];
+    roleRequests: RoleRequestRow[];
+}) {
+    const [review, setReview] = useState<{ kind: 'account' | 'role'; id: number; decision: 'approve' | 'reject'; label: string } | null>(null);
+    const [notes, setNotes] = useState('');
+    const [busy, setBusy] = useState(false);
+
+    const submit = () => {
+        if (!review) return;
+        setBusy(true);
+        const url = review.kind === 'account'
+            ? `/developer/pengajuan/akun/${review.id}/${review.decision}`
+            : `/developer/pengajuan/role/${review.id}/${review.decision}`;
+        router.post(url, { review_notes: notes }, {
+            preserveScroll: true,
+            onFinish: () => {
+                setBusy(false);
+                setReview(null);
+                setNotes('');
+            },
+        });
+    };
+
+    const accountDetail = (r: AccountRequestRow) => {
+        if (r.type === 'update') {
+            const p = r.payload ?? {};
+            return `${p.name ?? '-'} · ${p.email ?? '-'} · role ${p.role ?? '-'} · ${p.status ?? '-'}`;
+        }
+        if (r.type === 'create') {
+            const p = r.payload ?? {};
+            return `${p.name ?? '-'} · ${p.email ?? '-'} · role ${p.role ?? '-'}`;
+        }
+        if (r.type === 'delete') return r.old_value ?? r.user_email ?? '-';
+        return `${r.old_value ?? '-'} → ${r.new_value ?? '-'}`;
+    };
+
+    return (
+        <div className="space-y-4">
+            <div className="rounded-2xl border border-[#F3D2D9] bg-[#FDF1F3] px-4 py-3 text-[12px] leading-relaxed text-[#8E0924]">
+                Perubahan akun dan hak akses role hanya berlaku setelah disetujui Developer. Akun baru dibuat dengan kata sandi awal default (di-hash) dan wajib diganti saat login pertama.
+            </div>
+
+            <Card
+                title="Pengajuan Perubahan Akun"
+                description="Penambahan, perubahan (nama/email/role/status), dan penghapusan akun yang diajukan Administrator."
+                icon={<UserCog size={15} />}
+            >
+                {accountRequests.length === 0 ? (
+                    <p className="text-[12px] text-[#5B6474]">Belum ada pengajuan perubahan akun.</p>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[820px] text-left">
+                            <thead>
+                                <tr className="border-b border-[#E3E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                                    <th className="py-2 pr-3">Akun / Jenis</th>
+                                    <th className="py-2 pr-3">Detail Perubahan</th>
+                                    <th className="py-2 pr-3">Alasan</th>
+                                    <th className="py-2 pr-3">Diajukan</th>
+                                    <th className="py-2 pr-3">Status</th>
+                                    <th className="py-2 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {accountRequests.map((r) => (
+                                    <tr key={r.id} className="border-b border-[#F1F4F8] align-top">
+                                        <td className="py-2.5 pr-3">
+                                            <p className="text-[12.5px] font-medium text-[#111827]">{r.user_name ?? '-'}</p>
+                                            <p className="font-mono text-[10.5px] text-[#5B6474]">{r.user_email ?? '-'}</p>
+                                            <span className="mt-1 inline-block rounded-md bg-[#F5F7FA] px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wide text-[#5B6474]">{r.type_label}</span>
+                                        </td>
+                                        <td className="max-w-[15rem] break-words py-2.5 pr-3 text-[11.5px] text-[#111827]">{accountDetail(r)}</td>
+                                        <td className="max-w-[13rem] py-2.5 pr-3 text-[11.5px] text-[#5B6474]">{r.reason}</td>
+                                        <td className="py-2.5 pr-3 text-[11px] text-[#5B6474]">
+                                            {r.requested_by ?? '-'}
+                                            <br />{r.created_at ? new Date(r.created_at.replace(' ', 'T')).toLocaleString('id-ID') : '-'}
+                                        </td>
+                                        <td className="py-2.5 pr-3">
+                                            <span className={`inline-flex rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${REQUEST_TONES[r.status] ?? ''}`}>
+                                                {REQUEST_LABELS[r.status] ?? r.status}
+                                            </span>
+                                            {r.reviewed_by && (
+                                                <p className="mt-1 text-[10px] text-[#5B6474]">{r.reviewed_by}</p>
+                                            )}
+                                        </td>
+                                        <td className="py-2.5 text-right">
+                                            {r.status === 'pending' ? (
+                                                <div className="flex justify-end gap-1.5">
+                                                    <button type="button" onClick={() => setReview({ kind: 'account', id: r.id, decision: 'approve', label: `Setujui ${r.type_label}: ${r.user_name ?? r.user_email}` })} className="rounded-lg bg-[#15803D] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#116230]">
+                                                        Setujui
+                                                    </button>
+                                                    <button type="button" onClick={() => setReview({ kind: 'account', id: r.id, decision: 'reject', label: `Tolak ${r.type_label}: ${r.user_name ?? r.user_email}` })} className={BTN_GHOST}>
+                                                        Tolak
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <span className="text-[11px] text-[#5B6474]">{r.review_notes || '-'}</span>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </Card>
+
+            <Card
+                title="Pengajuan Perubahan Role & Hak Akses"
+                description="Perubahan matriks izin role yang diajukan Administrator melalui Pengaturan → Hak Akses (RBAC)."
+                icon={<ShieldCheck size={15} />}
+            >
+                {roleRequests.length === 0 ? (
+                    <p className="text-[12px] text-[#5B6474]">Belum ada pengajuan perubahan role.</p>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[760px] text-left">
+                            <thead>
+                                <tr className="border-b border-[#E3E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                                    <th className="py-2 pr-3">Role</th>
+                                    <th className="py-2 pr-3">Izin Diusulkan</th>
+                                    <th className="py-2 pr-3">Alasan</th>
+                                    <th className="py-2 pr-3">Diajukan</th>
+                                    <th className="py-2 pr-3">Status</th>
+                                    <th className="py-2 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {roleRequests.map((r) => (
+                                    <tr key={r.id} className="border-b border-[#F1F4F8] align-top">
+                                        <td className="py-2.5 pr-3 text-[12.5px] font-semibold text-[#111827]">{r.role_name ?? '-'}</td>
+                                        <td className="max-w-[18rem] py-2.5 pr-3">
+                                            <p className="text-[11px] text-[#5B6474]">{r.permission_labels.length} izin</p>
+                                            <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-[#111827]" title={r.permission_labels.join(', ')}>
+                                                {r.permission_labels.slice(0, 6).join(', ')}{r.permission_labels.length > 6 ? `, +${r.permission_labels.length - 6} lainnya` : ''}
+                                            </p>
+                                        </td>
+                                        <td className="max-w-[13rem] py-2.5 pr-3 text-[11.5px] text-[#5B6474]">{r.reason}</td>
+                                        <td className="py-2.5 pr-3 text-[11px] text-[#5B6474]">
+                                            {r.requested_by ?? '-'}
+                                            <br />{r.created_at ? new Date(r.created_at.replace(' ', 'T')).toLocaleString('id-ID') : '-'}
+                                        </td>
+                                        <td className="py-2.5 pr-3">
+                                            <span className={`inline-flex rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${REQUEST_TONES[r.status] ?? ''}`}>
+                                                {REQUEST_LABELS[r.status] ?? r.status}
+                                            </span>
+                                            {r.reviewed_by && <p className="mt-1 text-[10px] text-[#5B6474]">{r.reviewed_by}</p>}
+                                        </td>
+                                        <td className="py-2.5 text-right">
+                                            {r.status === 'pending' ? (
+                                                <div className="flex justify-end gap-1.5">
+                                                    <button type="button" onClick={() => setReview({ kind: 'role', id: r.id, decision: 'approve', label: `Setujui perubahan hak akses role ${r.role_name}` })} className="rounded-lg bg-[#15803D] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#116230]">
+                                                        Setujui
+                                                    </button>
+                                                    <button type="button" onClick={() => setReview({ kind: 'role', id: r.id, decision: 'reject', label: `Tolak perubahan hak akses role ${r.role_name}` })} className={BTN_GHOST}>
+                                                        Tolak
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <span className="text-[11px] text-[#5B6474]">{r.review_notes || '-'}</span>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </Card>
+
+            {review && (
+                <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#111827]/55 p-4 backdrop-blur-[1px]" onClick={() => !busy && setReview(null)}>
+                    <div className="w-full max-w-md rounded-2xl border border-[#E3E8F0] bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                        <h3 className="text-base font-semibold text-[#111827]">
+                            {review.decision === 'approve' ? 'Konfirmasi Persetujuan' : 'Konfirmasi Penolakan'}
+                        </h3>
+                        <p className="mt-1 text-sm text-[#5B6474]">{review.label}</p>
+                        <label className="mt-4 block text-xs font-medium text-[#111827]">Catatan review (opsional)</label>
+                        <textarea
+                            rows={3}
+                            value={notes}
+                            onChange={(e) => setNotes(e.target.value)}
+                            className={`${INPUT} mt-1`}
+                            placeholder={review.decision === 'approve' ? 'mis. Disetujui untuk kebutuhan operasional' : 'mis. Belum sesuai kebutuhan jabatan'}
+                        />
+                        <div className="mt-4 flex justify-end gap-2">
+                            <button type="button" disabled={busy} onClick={() => { setReview(null); setNotes(''); }} className={BTN_GHOST}>Batal</button>
+                            <button
+                                type="button"
+                                disabled={busy}
+                                onClick={submit}
+                                className={review.decision === 'approve' ? 'inline-flex items-center justify-center gap-2 rounded-lg bg-[#15803D] px-3.5 py-2 text-[12px] font-semibold text-white transition hover:bg-[#116230] disabled:opacity-50' : BTN}
+                            >
+                                {busy ? 'Memproses…' : review.decision === 'approve' ? 'Ya, Setujui' : 'Ya, Tolak'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
@@ -511,14 +781,13 @@ function MaintenanceTab() {
 /* ------------------------------------------------------------------ */
 
 function DataTab() {
-    const [confirm, setConfirm] = useState('');
     const [busy, setBusy] = useState<string | null>(null);
 
     const run = (action: string) => {
         setBusy(action);
         router.post(
             '/developer/data',
-            { action, confirm },
+            { action },
             { preserveScroll: true, onFinish: () => setBusy(null) },
         );
     };
@@ -534,36 +803,6 @@ function DataTab() {
                     <RefreshCw size={13} className={busy === 'reminder_sync' ? 'animate-spin' : ''} />
                     Jalankan sekarang
                 </button>
-            </Card>
-
-            <Card
-                title="Seed ulang data demo"
-                description="Menjalankan DemoDataSeeder (idempoten). Data transaksi bisa bertambah bila seeder tidak idempoten untuk tabel tertentu."
-                icon={<TriangleAlert size={15} />}
-                tone="danger"
-            >
-                <label className="block text-[11.5px] font-medium text-[#5B6474]">
-                    Ketik <code className="font-mono text-[#BA0C2F]">RESEED</code> untuk mengaktifkan tombol.
-                </label>
-                <div className="mt-2 flex flex-wrap gap-2">
-                    <input
-                        value={confirm}
-                        onChange={(event) => setConfirm(event.target.value)}
-                        placeholder="RESEED"
-                        className={`${INPUT} max-w-[200px] font-mono uppercase`}
-                    />
-                    <button
-                        type="button"
-                        disabled={confirm !== 'RESEED' || busy !== null}
-                        onClick={() => run('reseed_demo')}
-                        className={BTN}
-                    >
-                        <Database size={13} /> Seed demo
-                    </button>
-                </div>
-                <p className="mt-2 text-[11px] text-[#5B6474]">
-                    Butuh ±45 detik. Jangan tutup tab sampai selesai.
-                </p>
             </Card>
         </div>
     );

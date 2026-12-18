@@ -25,39 +25,19 @@ class ProfileController extends Controller
     }
 
     /**
-     * Update the user's profile information.
+     * Perubahan nama/email akun wajib melalui pengajuan kepada Developer.
+     * Profil hanya digunakan untuk mengganti kata sandi sendiri.
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
-
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
-        }
-
-        $request->user()->save();
-
-        return Redirect::route('profile.edit');
+        return Redirect::route('profile.edit')->with('error', 'Perubahan nama atau email akun harus diajukan kepada Developer melalui Administrator.');
     }
 
     /**
-     * Delete the user's account.
+     * Penghapusan akun wajib melalui pengajuan kepada Developer.
      */
     public function destroy(Request $request): RedirectResponse
     {
-        $request->validate([
-            'password' => ['required', 'current_password'],
-        ]);
-
-        $user = $request->user();
-
-        Auth::logout();
-
-        $user->delete();
-
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return Redirect::to('/');
+        abort(403, 'Penghapusan akun harus diajukan kepada Developer melalui Administrator.');
     }
 }

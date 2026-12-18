@@ -33,7 +33,7 @@ class DocumentPolicy
             return $perm;
         }
 
-        return $user->hasAnyRole(['operasional', 'administrator', 'direktur']);
+        return $user->hasAnyRole(['kepala_operasional', 'administrator', 'direktur']);
     }
 
     public function update(User $user, Document $document): bool
@@ -49,7 +49,7 @@ class DocumentPolicy
             return false;
         }
 
-        return $perm ?? $user->hasAnyRole(['operasional', 'administrator', 'direktur']);
+        return $perm ?? $user->hasAnyRole(['kepala_operasional', 'administrator', 'direktur']);
     }
 
     /** Kirim untuk pemeriksaan. */
@@ -60,7 +60,7 @@ class DocumentPolicy
             return $perm && ! $user->isReadOnly();
         }
 
-        return ! $user->isReadOnly() && $user->hasAnyRole(['operasional', 'administrator', 'direktur']);
+        return ! $user->isReadOnly() && $user->hasAnyRole(['kepala_operasional', 'administrator', 'direktur']);
     }
 
     /** Approve / minta revisi / tolak - Direktur (approval satu tingkat). */
@@ -71,7 +71,7 @@ class DocumentPolicy
             return $perm && ! $user->isReadOnly();
         }
 
-        return $user->hasAnyRole(['direktur']);
+        return $user->hasAnyRole(['direktur', 'administrator']);
     }
 
     public function download(User $user, Document $document): bool

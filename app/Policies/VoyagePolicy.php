@@ -33,7 +33,7 @@ class VoyagePolicy
             return $perm;
         }
 
-        return $user->hasAnyRole(['operasional', 'direktur']);
+        return $user->hasAnyRole(['kepala_operasional', 'direktur']);
     }
 
     public function update(User $user, Voyage $voyage): bool
@@ -49,7 +49,7 @@ class VoyagePolicy
             return false;
         }
 
-        return $perm ?? $user->hasAnyRole(['operasional', 'direktur']);
+        return $perm ?? $user->hasAnyRole(['kepala_operasional', 'direktur']);
     }
 
     /** Persetujuan internal / konfirmasi eksternal. */
@@ -60,6 +60,6 @@ class VoyagePolicy
             return $perm && ! $user->isReadOnly();
         }
 
-        return $user->hasAnyRole(['direktur']);
+        return $user->hasAnyRole(['direktur', 'administrator']);
     }
 }

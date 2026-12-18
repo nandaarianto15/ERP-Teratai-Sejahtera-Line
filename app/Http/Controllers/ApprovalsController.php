@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AccountChangeRequest;
 use App\Models\Approval;
 use App\Models\Document;
 use App\Models\Voyage;
@@ -21,7 +20,8 @@ class ApprovalsController extends Controller
             ->orderByDesc('decision_timestamp')
             ->orderByDesc('id');
 
-        // Pending = dokumen under_review + voyage internal_review + pengajuan perubahan akun
+        // Pending = dokumen under_review + voyage internal_review.
+        // Perubahan akun/role tidak lagi di sini: diajukan & disetujui Developer di panel Developer.
         $pendingDocuments = Document::where('verification_status', 'under_review')
             ->with('category')
             ->latest()
@@ -59,24 +59,6 @@ class ApprovalsController extends Controller
                 'action_url' => null,
             ]);
 
-        $pendingAccountChanges = AccountChangeRequest::where('status', 'pending')
-            ->with(['user', 'requester'])
-            ->latest()
-            ->limit(50)
-            ->get()
-            ->map(fn ($r) => [
-                'type' => 'account_change',
-                'id' => $r->id,
-                'code' => 'ACC-'.str_pad((string) $r->id, 4, '0', STR_PAD_LEFT),
-                'name' => ($r->user?->name ?? '-').': '.$r->typeLabel().' '.($r->old_value ?? '-').' -> '.($r->new_value ?? '-'),
-                'owner' => 'Diajukan oleh '.($r->requester?->name ?? '-'),
-                'status' => 'Menunggu Persetujuan Direktur',
-                'reason' => $r->reason,
-                'updated_at' => $r->created_at,
-                'link' => '/pengaturan?tab=users',
-                'action_url' => '/persetujuan/perubahan-akun/'.$r->id,
-            ]);
-
         $history = $tab === 'pending'
             ? collect()
             : ($baseQuery()->limit(60)->get())->map(fn ($a) => [
@@ -95,40 +77,19 @@ class ApprovalsController extends Controller
                     : '/dokumen/'.$a->approvable_id,
             ]);
 
-        $accountHistory = $tab === 'pending'
-            ? collect()
-            : AccountChangeRequest::where('status', '!=', 'pending')
-                ->with(['user', 'requester', 'reviewer'])
-                ->latest('reviewed_at')
-                ->limit(40)
-                ->get()
-                ->map(fn ($r) => [
-                    'type' => 'account_change',
-                    'id' => $r->id,
-                    'name' => ($r->user?->name ?? '-').': '.$r->typeLabel().' '.($r->old_value ?? '-').' -> '.($r->new_value ?? '-'),
-                    'scope' => 'perubahan akun',
-                    'status' => $r->status,
-                    'approver' => $r->reviewer?->name,
-                    'comments' => $r->review_notes ?: $r->reason,
-                    'decision_timestamp' => $r->reviewed_at,
-                    'link' => '/pengaturan?tab=users',
-                ]);
-
         return Inertia::render('Approvals/Index', [
             'tab' => $tab,
             'pending' => $tab === 'pending'
-                ? $pendingAccountChanges->concat($pendingVoyages)->concat($pendingDocuments)->values()
+                ? $pendingVoyages->concat($pendingDocuments)->values()
                 : collect(),
-            'history' => $tab === 'pending'
-                ? collect()
-                : $history->concat($accountHistory)->sortByDesc('decision_timestamp')->values(),
+            'history' => $tab === 'pending' ? collect() : $history,
             'counts' => [
-                'pending' => $pendingVoyages->count() + $pendingDocuments->count() + $pendingAccountChanges->count(),
-                'approved' => Approval::where('approval_status', 'approved')->count() + AccountChangeRequest::where('status', 'approved')->count(),
+                'pending' => $pendingVoyages->count() + $pendingDocuments->count(),
+                'approved' => Approval::where('approval_status', 'approved')->count(),
                 'revision' => Approval::where('approval_status', 'revision_required')->count(),
-                'rejected' => Approval::where('approval_status', 'rejected')->count() + AccountChangeRequest::where('status', 'rejected')->count(),
+                'rejected' => Approval::where('approval_status', 'rejected')->count(),
             ],
-            'canApprove' => $user?->isDirektur() ?? false,
+            'canApprove' => ($user?->isDirektur() ?? false) || ($user?->isAdministrator() ?? false) || ($user?->isActiveDeveloper() ?? false),
         ]);
     }
 }

@@ -41,7 +41,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Fallback Gate lama (hanya berlaku bila RBAC belum di-seed).
         Gate::define('menu.approvals', fn ($user) => $user->hasAnyRole([
-            RoleSlug::Direktur->value,
+            RoleSlug::Direktur->value, RoleSlug::Administrator->value,
         ]));
 
         Gate::define('menu.finance', fn ($user) => $user->hasAnyRole([
@@ -49,16 +49,16 @@ class AppServiceProvider extends ServiceProvider
         ]));
 
         Gate::define('menu.inventory', fn ($user) => $user->hasAnyRole([
-            RoleSlug::Direktur->value, RoleSlug::Operasional->value,
-            RoleSlug::HrInventory->value,
+            RoleSlug::Direktur->value, RoleSlug::KepalaOperasional->value,
+            RoleSlug::Inventory->value,
         ]));
 
         Gate::define('menu.hr', fn ($user) => $user->hasAnyRole([
-            RoleSlug::Direktur->value, RoleSlug::HrInventory->value,
+            RoleSlug::Direktur->value, RoleSlug::Hr->value,
         ]));
 
         Gate::define('menu.audit', fn ($user) => $user->hasAnyRole([
-            RoleSlug::Direktur->value,
+            RoleSlug::Direktur->value, RoleSlug::Administrator->value,
         ]));
 
         Gate::define('menu.settings', fn ($user) => $user->hasAnyRole([
@@ -66,19 +66,19 @@ class AppServiceProvider extends ServiceProvider
         ]));
 
         Gate::define('operations.manage', fn ($user) => $user->hasAnyRole([
-            RoleSlug::Operasional->value, RoleSlug::Direktur->value,
+            RoleSlug::KepalaOperasional->value, RoleSlug::Direktur->value, RoleSlug::Administrator->value,
         ]));
 
         Gate::define('finance.manage', fn ($user) => $user->hasAnyRole([
-            RoleSlug::Finance->value, RoleSlug::Direktur->value,
+            RoleSlug::Finance->value, RoleSlug::Direktur->value, RoleSlug::Administrator->value,
         ]));
 
         Gate::define('verify-documents', fn ($user) => $user->hasAnyRole([
-            RoleSlug::Direktur->value,
+            RoleSlug::Direktur->value, RoleSlug::Administrator->value,
         ]));
 
         Gate::define('finance.view-balances', fn ($user) => $user->hasAnyRole([
-            RoleSlug::Direktur->value, RoleSlug::Finance->value,
+            RoleSlug::Direktur->value, RoleSlug::Administrator->value, RoleSlug::Finance->value,
         ]));
 
         $this->registerRealtimeObservers();

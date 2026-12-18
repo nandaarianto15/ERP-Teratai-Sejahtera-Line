@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\RoleSlug;
+use App\Services\PermissionCatalog;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -56,7 +57,7 @@ class User extends Authenticatable
         return false;
     }
 
-    /** Direktur perusahaan: akses seluruh modul bisnis, TANPA hak batch developer. */
+    /** Direktur perusahaan: akses seluruh modul bisnis, TANPA hak batch developer & tanpa kelola akun. */
     public function isDirektur(): bool
     {
         return $this->hasRole(RoleSlug::Direktur->value);
@@ -65,6 +66,26 @@ class User extends Authenticatable
     public function isAdministrator(): bool
     {
         return $this->hasRole(RoleSlug::Administrator->value);
+    }
+
+    public function isKepalaOperasional(): bool
+    {
+        return $this->hasRole(RoleSlug::KepalaOperasional->value);
+    }
+
+    public function isFinance(): bool
+    {
+        return $this->hasRole(RoleSlug::Finance->value);
+    }
+
+    public function isHr(): bool
+    {
+        return $this->hasRole(RoleSlug::Hr->value);
+    }
+
+    public function isInventory(): bool
+    {
+        return $this->hasRole(RoleSlug::Inventory->value);
     }
 
     /** Kompatibilitas penamaan lama: tidak ada lagi role Super Admin; dipetakan ke Direktur. */
@@ -97,8 +118,8 @@ class User extends Authenticatable
      */
     public function checkPermission(string $ability): ?bool
     {
-        if (! \App\Services\PermissionCatalog::isManaged($ability)
-            || ! \App\Services\PermissionCatalog::isInitialized()) {
+        if (! PermissionCatalog::isManaged($ability)
+            || ! PermissionCatalog::isInitialized()) {
             return null;
         }
 
@@ -107,6 +128,10 @@ class User extends Authenticatable
 
     public function hasPermission(string $code): bool
     {
+        if ($this->isActiveDeveloper()) {
+            return true;
+        }
+
         foreach ($this->roles as $role) {
             if (in_array($code, $role->permissionCodes(), true)) {
                 return true;
@@ -119,6 +144,10 @@ class User extends Authenticatable
     /** @return list<string> Semua kode izin dari semua role user. */
     public function permissionCodes(): array
     {
+        if ($this->isActiveDeveloper()) {
+            return array_column(PermissionCatalog::all(), 'code');
+        }
+
         $codes = [];
         foreach ($this->roles as $role) {
             foreach ($role->permissionCodes() as $code) {
@@ -127,6 +156,16 @@ class User extends Authenticatable
         }
 
         return array_keys($codes);
+    }
+
+    /** @return list<string> Izin efektif (tanpa izin khusus developer untuk role perusahaan). */
+    public function effectivePermissionCodes(): array
+    {
+        if ($this->isActiveDeveloper()) {
+            return array_column(PermissionCatalog::all(), 'code');
+        }
+
+        return array_values(array_diff($this->permissionCodes(), PermissionCatalog::DEVELOPER_ONLY));
     }
 
     /** Apakah user boleh melakukan batch export/download (hanya Developer aktif). */

@@ -13,6 +13,7 @@ class AccountChangeRequest extends Model
 
     protected $casts = [
         'reviewed_at' => 'datetime',
+        'payload' => 'array',
     ];
 
     public function user(): BelongsTo
@@ -36,6 +37,9 @@ class AccountChangeRequest extends Model
             'email' => 'Email',
             'role' => 'Role',
             'status' => 'Status Akun',
+            'create' => 'Penambahan Akun',
+            'update' => 'Perubahan Akun',
+            'delete' => 'Penghapusan Akun',
             default => ucfirst((string) $this->type),
         };
     }
