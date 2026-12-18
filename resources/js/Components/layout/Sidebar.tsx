@@ -89,7 +89,8 @@ export default function Sidebar({
     }, [flatItems, currentUrl]);
 
     const notifBlock = (
-        <div className="px-2.5 pb-3">
+        // Kompensasi overlap panel konten di desktop (12px) agar jarak kiri-kanan kartu sama (12px).
+        <div className="px-3 pb-3 lg:pr-6">
             <div
                 className="rounded-2xl border border-[#F5D9DF] p-2.5 shadow-[0_10px_24px_-18px_rgba(186,12,47,0.55)]"
                 style={{ background: 'linear-gradient(180deg, #FDF1F3 0%, #FCEFF1 55%, #FCF8F9 100%)' }}
