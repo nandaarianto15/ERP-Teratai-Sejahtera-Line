@@ -35,13 +35,30 @@ File pendukung:
 
 ## Seeder
 
-Seeder yang tersedia **hanya `AccountSeeder`** (dipanggil oleh `DatabaseSeeder`):
-- 7 role: Direktur, Administrator, HR, Inventory, Kepala Operasional, Finance, Developer
-- Katalog izin + hak akses default tiap role
-- 7 akun awal (6 akun perusahaan + 1 akun Developer terpisah)
+Seeder modular yang saling berkaitan (semua idempoten, aman dijalankan ulang):
 
-Tidak ada seeder data demo. Database produksi mulai bersih; master data diisi melalui aplikasi setelah login.
-Sinkronisasi akun/role pada database yang sudah ada: `php artisan tsl:sync-accounts`.
+| Seeder | Isi |
+|---|---|
+| `AccountSeeder` | 7 role, katalog izin + hak akses default, 7 akun awal |
+| `CompanyMasterSeeder` | Profil perusahaan, pengaturan, 18 kategori & requirement dokumen, COA, kas/bank, katalog jasa, template dokumen, customer & supplier |
+| `FleetSeeder` | 2 kapal (TB Syukur 01 & BG Syukur 03) + aset tetap |
+| `HrSeeder` | 13 awak + sertifikat/penempatan, 8 karyawan kantor, training, cuti, absensi, kasbon, hours of rest, sijil |
+| `InventorySeeder` | 18 item katalog, saldo stok kantor/kapal, batch kedaluwarsa |
+| `BbmSeeder` | Produk BBM (Solar/MDO) + transaksi POS penjualan/pembelian, stok konsisten |
+| `DocumentSeeder` | Dokumen perusahaan & kapal + approval dokumen terverifikasi |
+| `VoyageSeeder` | 15 voyage (13 status), relasi tugboat-tongkang, muatan, checklist, dokumen voyage, approval, safety check |
+| `OperationalSeeder` | Posisi kapal, kondisi, servis, fuel log + analisis BBM, pemakaian sparepart, mutasi stok, PO |
+| `FinanceSeeder` | Jurnal, invoice + pembayaran, bill + pembayaran, RAB, tutup buku, payroll, penyusutan aset, pajak |
+| `GovernanceSeeder` | Riwayat login, log batch export, audit trail |
+| `TerataiDataSeeder` | Orkestrator yang memanggil seluruh seeder di atas sesuai urutan dependensi |
+
+Perintah:
+- `php artisan migrate --seed` / `php artisan db:seed --force` → menjalankan seluruh seeder (`DatabaseSeeder` → `TerataiDataSeeder`).
+- `php artisan db:seed --class=AccountSeeder --force` → hanya role, izin, dan akun awal (tanpa data bisnis).
+- `php artisan db:seed --class=TerataiDataSeeder --force` → data lengkap yang saling terkait.
+- Sinkronisasi akun/role pada database yang sudah ada: `php artisan tsl:sync-accounts --keep-passwords`.
+
+Seeder tidak menulis file kredensial plaintext ke disk.
 
 ## Role & akun awal (tepat 7 akun)
 
@@ -80,7 +97,8 @@ Role: **Direktur, Administrator, HR, Inventory, Kepala Operasional, Finance, Dev
 - **Batch export/download khusus Developer**: `/dokumen/export/zip`, `/laporan/export/batch`, `/analytics/export/batch`; role lain ditolak `403`.
 - **Approval satu tingkat oleh Direktur/Administrator**: dokumen (submit → under_review → verify/revisi/tolak) dan voyage internal.
 - **Voyage**: 13 status dengan validasi transisi & gate checklist/awak di server. Tombol pembaruan status di detail voyage berlabel **Perbarui Status Perjalanan**.
-- **Urutan sidebar** mengikuti alur kerja: Dashboard → Persiapan & Kepatuhan (Fleet, Document Center) → SDM & Payroll → Operasional Pelayaran (Voyage, Operations, Inventory dengan tab BBM di sebelah Katalog, Approvals) → Keuangan & Analitik → Administrasi Sistem.
+- **Urutan sidebar** mengikuti alur kerja: Dashboard → Persiapan & Kepatuhan (Fleet, Document Center) → SDM & Payroll → Operasional Pelayaran (Voyage, Operations, Inventory, BBM, Approvals) → Keuangan & Analitik → Administrasi Sistem.
+- **BBM adalah modul tersendiri** (`/bbm`, izin `menu.bbm` + `bbm.view`/`bbm.manage`), dipisahkan dari tab Inventory. Role Inventory dapat mengelola BBM, Kepala Operasional hanya melihat, Direktur/Administrator akses penuh.
 
 ## Modul
 
@@ -90,7 +108,8 @@ Role: **Direktur, Administrator, HR, Inventory, Kepala Operasional, Finance, Dev
 4. SDM & Karyawan, Absensi, Payroll
 5. Voyage Management
 6. Operations
-7. Inventory & BBM POS
+7. Inventory
+7a. BBM (modul tersendiri: POS penjualan/pembelian, produk & harga, laporan/export CSV)
 8. Approvals (dokumen & voyage)
 9. Keuangan
 10. Analytics (lintas modul, dibatasi per role)

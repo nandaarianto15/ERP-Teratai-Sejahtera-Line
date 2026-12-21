@@ -7,6 +7,7 @@ import {
     ClipboardCheck,
     Cog,
     FileStack,
+    Fuel,
     Gauge,
     Landmark,
     LayoutDashboard,
@@ -48,6 +49,7 @@ export const NAV_ITEMS: NavItem[] = [
     { href: '/perjalanan', label: 'Voyage Management', icon: Anchor, permission: 'menu.voyages' },
     { href: '/operasional', label: 'Operations', icon: Gauge, permission: 'menu.operations' },
     { href: '/inventory', label: 'Inventory', icon: Boxes, permission: 'menu.inventory' },
+    { href: '/bbm', label: 'BBM', icon: Fuel, permission: 'menu.bbm' },
     { href: '/persetujuan', label: 'Approvals', icon: ClipboardCheck, permission: 'menu.approvals' },
 
     // Keuangan & analitik
@@ -66,6 +68,7 @@ export const ROLE_LABELS: Record<string, string> = {
     administrator: 'Administrator',
     hr: 'HR',
     inventory: 'Inventory',
+    bbm: 'BBM',
     kepala_operasional: 'Kepala Operasional',
     finance: 'Finance',
     developer: 'Developer',
@@ -94,7 +97,7 @@ export const NAV_GROUP_DEFS: Array<{ key: string; label: string; hrefs: string[]
     { key: 'utama', label: 'Utama', hrefs: ['/dashboard'] },
     { key: 'persiapan', label: 'Persiapan & Kepatuhan', hrefs: ['/armada', '/dokumen'] },
     { key: 'sdm', label: 'SDM & Payroll', hrefs: ['/sdm', '/absensi', '/payroll'] },
-    { key: 'operasional', label: 'Operasional Pelayaran', hrefs: ['/perjalanan', '/operasional', '/inventory', '/persetujuan'] },
+    { key: 'operasional', label: 'Operasional Pelayaran', hrefs: ['/perjalanan', '/operasional', '/inventory', '/bbm', '/persetujuan'] },
     { key: 'keuangan', label: 'Keuangan & Analitik', hrefs: ['/keuangan', '/analytics', '/laporan'] },
     { key: 'sistem', label: 'Administrasi Sistem', hrefs: ['/audit', '/pengaturan', '/developer'] },
 ];

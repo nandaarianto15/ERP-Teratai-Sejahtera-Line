@@ -183,25 +183,25 @@ class TerataiSejahteraLinesTest extends TestCase
 
     public function test_role_menu_access_matrix_and_direct_urls_are_enforced_by_backend(): void
     {
-        $allCompanyModules = ['/dashboard', '/dokumen', '/armada', '/perjalanan', '/operasional', '/persetujuan', '/keuangan', '/inventory', '/sdm', '/payroll', '/absensi', '/analytics', '/laporan', '/audit', '/pengaturan', '/pengaturan?tab=rbac', '/notifikasi'];
+        $allCompanyModules = ['/dashboard', '/dokumen', '/armada', '/perjalanan', '/operasional', '/persetujuan', '/keuangan', '/inventory', '/bbm', '/sdm', '/payroll', '/absensi', '/analytics', '/laporan', '/audit', '/pengaturan', '/pengaturan?tab=rbac', '/notifikasi'];
         $matrix = [
             'direktur' => [$allCompanyModules, ['/developer']],
             'administrator' => [$allCompanyModules, ['/developer']],
             'hr' => [
                 ['/dashboard', '/dokumen', '/sdm', '/payroll', '/absensi', '/analytics', '/laporan', '/notifikasi'],
-                ['/armada', '/perjalanan', '/operasional', '/persetujuan', '/keuangan', '/inventory', '/audit', '/pengaturan', '/developer'],
+                ['/armada', '/perjalanan', '/operasional', '/persetujuan', '/keuangan', '/inventory', '/bbm', '/audit', '/pengaturan', '/developer'],
             ],
             'inventory' => [
-                ['/dashboard', '/armada', '/dokumen', '/inventory', '/analytics', '/laporan', '/notifikasi'],
+                ['/dashboard', '/armada', '/dokumen', '/inventory', '/bbm', '/analytics', '/laporan', '/notifikasi'],
                 ['/perjalanan', '/operasional', '/persetujuan', '/keuangan', '/sdm', '/payroll', '/absensi', '/audit', '/pengaturan', '/developer'],
             ],
             'kepala_operasional' => [
-                ['/dashboard', '/armada', '/dokumen', '/perjalanan', '/operasional', '/inventory', '/analytics', '/laporan', '/notifikasi'],
+                ['/dashboard', '/armada', '/dokumen', '/perjalanan', '/operasional', '/inventory', '/bbm', '/analytics', '/laporan', '/notifikasi'],
                 ['/persetujuan', '/keuangan', '/sdm', '/payroll', '/absensi', '/audit', '/pengaturan', '/developer'],
             ],
             'finance' => [
                 ['/dashboard', '/keuangan', '/dokumen', '/analytics', '/laporan', '/notifikasi'],
-                ['/armada', '/perjalanan', '/operasional', '/inventory', '/sdm', '/payroll', '/absensi', '/persetujuan', '/audit', '/pengaturan', '/developer'],
+                ['/armada', '/perjalanan', '/operasional', '/inventory', '/bbm', '/sdm', '/payroll', '/absensi', '/persetujuan', '/audit', '/pengaturan', '/developer'],
             ],
         ];
 
@@ -232,6 +232,109 @@ class TerataiSejahteraLinesTest extends TestCase
         $this->actingAs($this->user('kepala_operasional'));
         $this->get('/inventory')->assertOk();
         $this->post('/inventory/items', [])->assertForbidden();
+    }
+
+    public function test_full_data_seeders_are_related_complete_and_idempotent(): void
+    {
+        $this->seed(\Database\Seeders\TerataiDataSeeder::class);
+
+        $mainTables = [
+            'users' => 7,
+            'companies' => 1,
+            'document_categories' => 18,
+            'vessels' => 2,
+            'assets' => 5,
+            'crews' => 13,
+            'office_employees' => 8,
+            'inventory_items' => 18,
+            'bbm_products' => 2,
+            'bbm_transactions' => 6,
+            'customers' => 5,
+            'suppliers' => 6,
+            'cash_accounts' => 3,
+            'accounts' => 23,
+            'service_catalog' => 9,
+            'document_templates' => 16,
+            'voyages' => 15,
+            'vessel_relationships' => 15,
+            'voyage_cargo' => 15,
+            'invoices' => 14,
+            'bills' => 8,
+            'purchase_orders' => 2,
+            'fuel_logs' => 12,
+            'attendances' => 8,
+        ];
+
+        $counts = [];
+        foreach ($mainTables as $table => $minimum) {
+            $count = \Illuminate\Support\Facades\DB::table($table)->count();
+            $counts[$table] = $count;
+            $this->assertGreaterThanOrEqual($minimum, $count, "Tabel {$table} kurang dari {$minimum}.");
+        }
+
+        // Relasi antar modul tidak ada yang menggantung.
+        $this->assertSame(0, \App\Models\BbmTransaction::whereNotIn('bbm_product_id', \App\Models\BbmProduct::pluck('id'))->count());
+        $this->assertSame(0, \App\Models\Voyage::whereNotIn('vessel_id', Vessel::pluck('id'))->count());
+        $this->assertSame(0, \App\Models\Invoice::whereNotIn('customer_id', \App\Models\Customer::pluck('id'))->count());
+        $this->assertSame(0, \App\Models\CrewAssignment::whereNotIn('vessel_id', Vessel::pluck('id'))->count());
+        $this->assertSame(0, \App\Models\Document::whereNotIn('category_id', \App\Models\DocumentCategory::pluck('id'))->count());
+        $this->assertSame(0, \App\Models\InventoryBalance::whereNotIn('item_id', InventoryItem::pluck('id'))->count());
+
+        // Seeder aman dijalankan ulang (idempoten, tidak menggandakan data).
+        $this->seed(\Database\Seeders\TerataiDataSeeder::class);
+        foreach ($counts as $table => $count) {
+            $this->assertSame($count, \Illuminate\Support\Facades\DB::table($table)->count(), "Seeder ulang menggandakan tabel {$table}.");
+        }
+
+        // Halaman utama tetap bisa dibuka dengan data hasil seeder.
+        $this->actingAs($this->user('direktur'));
+        $this->get('/dashboard')->assertOk();
+        $this->get('/armada')->assertOk();
+        $this->get('/inventory')->assertOk();
+        $this->get('/bbm')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Bbm/Index')
+            ->has('bbm.products', 2)
+            ->has('bbm.transactions', 6));
+        $this->get('/keuangan')->assertOk();
+    }
+
+    public function test_bbm_is_separate_module_with_its_own_permissions_and_inventory_no_longer_embeds_it(): void
+    {
+        // Direktur & Administrator: akses penuh modul BBM.
+        $this->actingAs($this->user('direktur'));
+        $this->get('/inventory')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Inventory/Index')
+            ->missing('bbm'));
+        $this->get('/bbm')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Bbm/Index')
+            ->has('bbm.products')
+            ->has('bbm.transactions')
+            ->has('bbm.summary')
+            ->where('canManage', true));
+        $this->post('/bbm/products', [])->assertSessionHasErrors();
+
+        // Role Inventory: kelola BBM (manage).
+        $this->actingAs($this->user('inventory'));
+        $this->get('/bbm')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('canManage', true));
+        $this->post('/bbm/transactions', [])->assertSessionHasErrors();
+        $this->post('/inventory/items', [])->assertSessionHasErrors();
+
+        // Kepala Operasional: hanya lihat BBM (view).
+        $this->actingAs($this->user('kepala_operasional'));
+        $this->get('/bbm')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('canManage', false));
+        $this->post('/bbm/products', [])->assertForbidden();
+        $this->post('/bbm/transactions', [])->assertForbidden();
+        $this->get('/bbm/export')->assertOk();
+
+        // Role lain tidak memiliki akses BBM.
+        $this->actingAs($this->user('hr'));
+        $this->get('/bbm')->assertForbidden();
+        $this->actingAs($this->user('finance'));
+        $this->get('/bbm')->assertForbidden();
+
+        // Route lama BBM di bawah inventory sudah tidak dipakai.
+        $this->actingAs($this->user('direktur'));
+        $this->get('/inventory/bbm/export')->assertNotFound();
     }
 
     public function test_account_and_role_governance_is_requested_to_developer_and_approved_only_by_developer(): void

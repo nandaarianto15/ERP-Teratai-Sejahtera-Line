@@ -55,6 +55,7 @@ class PermissionCatalog
             $menu('menu.approvals', 'Menu Approvals'),
             $menu('menu.finance', 'Menu Keuangan'),
             $menu('menu.inventory', 'Menu Inventory'),
+            $menu('menu.bbm', 'Menu BBM'),
             $menu('menu.hr', 'Menu SDM & Karyawan'),
             $menu('menu.payroll', 'Menu Payroll'),
             $menu('menu.attendance', 'Menu Absensi'),
@@ -99,7 +100,11 @@ class PermissionCatalog
 
             // --- Inventaris ---
             ['inventory.view', 'Inventaris: lihat', 'inventory', 'view', 'Melihat stok & aset'],
-            ['inventory.manage', 'Inventaris: kelola', 'inventory', 'manage', 'Katalog, stok opname, mutasi, BBM POS'],
+            ['inventory.manage', 'Inventaris: kelola', 'inventory', 'manage', 'Katalog, stok opname, mutasi stok'],
+
+            // --- BBM (modul tersendiri) ---
+            ['bbm.view', 'BBM: lihat', 'bbm', 'view', 'Melihat produk, stok, dan laporan transaksi BBM'],
+            ['bbm.manage', 'BBM: kelola', 'bbm', 'manage', 'Kelola produk BBM, POS penjualan/pembelian, dan pembatalan transaksi'],
 
             // --- SDM / Karyawan ---
             ['hr.view', 'SDM: lihat', 'hr', 'view', 'Melihat modul SDM'],
@@ -194,27 +199,28 @@ class PermissionCatalog
                 'sync.offline', 'sync.conflicts',
             ],
 
-            // Inventory: stok gudang & kapal, BBM POS, dokumen pengadaan, laporan inventory.
+            // Inventory: stok gudang & kapal, dokumen pengadaan, laporan inventory, serta modul BBM.
             'inventory' => [
-                'menu.dashboard', 'menu.fleet', 'menu.documents', 'menu.inventory',
+                'menu.dashboard', 'menu.fleet', 'menu.documents', 'menu.inventory', 'menu.bbm',
                 'menu.analytics', 'menu.reports', 'menu.notifications',
                 'fleet.view',
                 'inventory.view', 'inventory.manage',
+                'bbm.view', 'bbm.manage',
                 'documents.view', 'documents.upload', 'documents.update', 'documents.submit',
                 'reports.view', 'reports.export',
                 'sync.offline', 'sync.conflicts',
             ],
 
-            // Kepala Operasional: armada, voyage, operasional pelayaran, monitoring inventory.
+            // Kepala Operasional: armada, voyage, operasional pelayaran, monitoring inventory & BBM.
             'kepala_operasional' => [
                 'menu.dashboard', 'menu.fleet', 'menu.documents', 'menu.voyages',
-                'menu.operations', 'menu.inventory', 'menu.analytics', 'menu.reports',
+                'menu.operations', 'menu.inventory', 'menu.bbm', 'menu.analytics', 'menu.reports',
                 'menu.notifications',
                 'fleet.view', 'fleet.create', 'fleet.update',
                 'documents.view', 'documents.upload', 'documents.update', 'documents.submit',
                 'voyages.view', 'voyages.create', 'voyages.update', 'voyages.transition',
                 'operations.manage',
-                'inventory.view',
+                'inventory.view', 'bbm.view',
                 'reports.view', 'reports.export',
                 'hor.view',
                 'sync.offline', 'sync.conflicts',

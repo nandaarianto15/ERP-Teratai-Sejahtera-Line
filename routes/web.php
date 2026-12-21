@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\ApprovalsController;
+use App\Http\Controllers\BbmController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuditTrailController;
 use App\Http\Controllers\PayrollController;
@@ -180,12 +181,16 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/inventory/batches', [InventoryController::class, 'storeBatch'])->name('inventory.batches');
         Route::put('/inventory/batches/{batch}', [InventoryController::class, 'updateBatch'])->name('inventory.batches.update');
         Route::delete('/inventory/batches/{batch}', [InventoryController::class, 'deleteBatch'])->name('inventory.batches.delete');
-        // BBM POS
-        Route::post('/inventory/bbm/products', [InventoryController::class, 'saveBbmProduct'])->name('inventory.bbm.products');
-        Route::put('/inventory/bbm/products/{product}', [InventoryController::class, 'saveBbmProduct'])->name('inventory.bbm.products.update');
-        Route::post('/inventory/bbm/transactions', [InventoryController::class, 'storeBbmTransaction'])->name('inventory.bbm.transactions');
-        Route::delete('/inventory/bbm/transactions/{transaction}', [InventoryController::class, 'deleteBbmTransaction'])->name('inventory.bbm.transactions.delete');
-        Route::get('/inventory/bbm/export', [InventoryController::class, 'exportBbm'])->name('inventory.bbm.export');
+    });
+
+    // BBM (modul tersendiri, dipisahkan dari Inventory)
+    Route::middleware('can:menu.bbm')->group(function () {
+        Route::get('/bbm', [BbmController::class, 'index'])->name('bbm.index');
+        Route::post('/bbm/products', [BbmController::class, 'saveBbmProduct'])->name('bbm.products');
+        Route::put('/bbm/products/{product}', [BbmController::class, 'saveBbmProduct'])->name('bbm.products.update');
+        Route::post('/bbm/transactions', [BbmController::class, 'storeBbmTransaction'])->name('bbm.transactions');
+        Route::delete('/bbm/transactions/{transaction}', [BbmController::class, 'deleteBbmTransaction'])->name('bbm.transactions.delete');
+        Route::get('/bbm/export', [BbmController::class, 'exportBbm'])->name('bbm.export');
     });
 
     // Payroll & Absensi (terintegrasi dengan SDM dan Keuangan)

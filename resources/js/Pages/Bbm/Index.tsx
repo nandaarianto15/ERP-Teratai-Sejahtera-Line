@@ -1,0 +1,686 @@
+import Badge, { type BadgeTone } from '@/Components/ui/Badge';
+import Card from '@/Components/ui/Card';
+import ConfirmModal from '@/Components/ui/ConfirmModal';
+import FormErrors from '@/Components/FormErrors';
+import Modal from '@/Components/Modal';
+import PageHeader from '@/Components/ui/PageHeader';
+import PriceInput from '@/Components/PriceInput';
+import PrimaryButton from '@/Components/PrimaryButton';
+import SecondaryButton from '@/Components/SecondaryButton';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import { formatDate, formatRupiah } from '@/lib/format';
+import { type PageProps } from '@/types';
+import { Head, router, useForm } from '@inertiajs/react';
+import { Button, Input, Select as AntSelect, Table } from 'antd';
+import {
+    ArrowDownToLine,
+    ArrowUpFromLine,
+    Download,
+    Fuel,
+    Pencil,
+    Plus,
+    Trash2,
+} from 'lucide-react';
+import { FormEvent, useState } from 'react';
+
+const BBM_TONES: Record<string, BadgeTone> = { sale: 'success', purchase: 'info' };
+
+/** Tampilkan kuantitas tanpa desimal nol yang tidak perlu (5,00 -> 5; 1,50 -> 1,5). */
+function formatQty(value: unknown, unit?: string): string {
+    const n = Number(value ?? 0);
+    const safe = Number.isFinite(n) ? n : 0;
+    const formatted = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(safe);
+    return unit ? `${formatted} ${unit}` : formatted;
+}
+
+export default function BbmIndex({
+    bbm = { products: [], transactions: [], summary: {} },
+    canManage = false,
+}: PageProps<{
+    bbm?: {
+        products: Array<Record<string, any>>;
+        transactions: Array<Record<string, any>>;
+        summary: Record<string, any>;
+        filters?: Record<string, string>;
+    };
+    canManage?: boolean;
+}>) {
+    const [modal, setModal] = useState<null | 'bbmProduct'>(null);
+    const [editProduct, setEditProduct] = useState<any>(null);
+    const [confirm, setConfirm] = useState<{ url: string; label: string; note?: string } | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [bbmType, setBbmType] = useState<'sale' | 'purchase'>('sale');
+    const [bbmFilter, setBbmFilter] = useState({
+        from: String(bbm.filters?.from ?? ''),
+        to: String(bbm.filters?.to ?? ''),
+        type: String(bbm.filters?.type ?? ''),
+        product_id: String(bbm.filters?.product_id ?? ''),
+    });
+    const bbmQueryString = new URLSearchParams(
+        Object.entries(bbmFilter).filter(([, v]) => v) as [string, string][],
+    ).toString();
+
+    const bbmProductForm = useForm({
+        code: '',
+        name: '',
+        unit: 'Liter',
+        price_per_liter: '',
+        cost_per_liter: '',
+        stock_liters: '',
+        min_stock: '',
+        is_active: true,
+    });
+    const bbmTxForm = useForm({
+        bbm_product_id: '',
+        date: new Date().toISOString().slice(0, 10),
+        qty_liters: '',
+        price_per_liter: '',
+        party_name: '',
+        payment_method: 'cash',
+        notes: '',
+    });
+
+    const applyBbmFilter = () => {
+        router.get(
+            '/bbm',
+            {
+                ...(bbmFilter.from ? { from: bbmFilter.from } : {}),
+                ...(bbmFilter.to ? { to: bbmFilter.to } : {}),
+                ...(bbmFilter.type ? { type: bbmFilter.type } : {}),
+                ...(bbmFilter.product_id ? { product_id: bbmFilter.product_id } : {}),
+            },
+            { preserveState: true, preserveScroll: true },
+        );
+    };
+
+    const submitBbmProduct = (e: FormEvent) => {
+        e.preventDefault();
+        const opts = {
+            preserveScroll: true,
+            onSuccess: () => {
+                setModal(null);
+                setEditProduct(null);
+                bbmProductForm.reset();
+            },
+        };
+        if (editProduct) bbmProductForm.put(`/bbm/products/${editProduct.id}`, opts);
+        else bbmProductForm.post('/bbm/products', opts);
+    };
+
+    const submitBbmTx = (e: FormEvent) => {
+        e.preventDefault();
+        bbmTxForm.transform((data) => ({ ...data, type: bbmType }));
+        bbmTxForm.post('/bbm/transactions', {
+            preserveScroll: true,
+            onSuccess: () => {
+                bbmTxForm.reset('qty_liters', 'party_name', 'notes');
+            },
+        });
+    };
+
+    const openProduct = (product?: any) => {
+        setEditProduct(product ?? null);
+        bbmProductForm.setData(
+            product
+                ? {
+                      code: product.code ?? '',
+                      name: product.name ?? '',
+                      unit: product.unit ?? 'Liter',
+                      price_per_liter: String(product.price_per_liter ?? ''),
+                      cost_per_liter: String(product.cost_per_liter ?? ''),
+                      stock_liters: String(product.stock_liters ?? ''),
+                      min_stock: String(product.min_stock ?? ''),
+                      is_active: Boolean(product.is_active),
+                  }
+                : {
+                      code: '',
+                      name: '',
+                      unit: 'Liter',
+                      price_per_liter: '',
+                      cost_per_liter: '',
+                      stock_liters: '',
+                      min_stock: '',
+                      is_active: true,
+                  },
+        );
+        bbmProductForm.clearErrors();
+        setModal('bbmProduct');
+    };
+
+    const selectBbmProduct = (id: string) => {
+        const p = bbm.products.find((x) => String(x.id) === String(id));
+        bbmTxForm.setData({
+            ...bbmTxForm.data,
+            bbm_product_id: id,
+            price_per_liter: String(bbmType === 'sale' ? (p?.price_per_liter ?? '') : (p?.cost_per_liter ?? '')),
+        });
+    };
+
+    const selectedProduct = bbm.products.find((p) => String(p.id) === String(bbmTxForm.data.bbm_product_id));
+    const bbmTotal = Number(bbmTxForm.data.qty_liters || 0) * Number(bbmTxForm.data.price_per_liter || 0);
+
+    return (
+        <AuthenticatedLayout>
+            <Head title="BBM" />
+
+            <PageHeader
+                eyebrow="BBM & Energi"
+                title="BBM"
+                description="POS penjualan & pembelian BBM, stok liter per produk, harga jual/beli, serta riwayat dan ekspor laporan transaksi."
+                metrics={[
+                    {
+                        label: 'Penjualan Bulan Ini',
+                        value: formatRupiah(bbm.summary.sales_month ?? 0),
+                        sub: `${formatQty(bbm.summary.sales_liters_month ?? 0)} liter terjual`,
+                        tone: 'success',
+                    },
+                    {
+                        label: 'Pembelian Bulan Ini',
+                        value: formatRupiah(bbm.summary.purchase_month ?? 0),
+                        sub: `${formatQty(bbm.summary.purchase_liters_month ?? 0)} liter masuk`,
+                        tone: 'navy',
+                    },
+                    {
+                        label: 'Stok BBM',
+                        value: `${formatQty(bbm.summary.stock_liters ?? 0)} L`,
+                        sub: `Nilai ${formatRupiah(bbm.summary.stock_value ?? 0)}`,
+                        tone: 'neutral',
+                    },
+                    {
+                        label: 'Stok Menipis',
+                        value: bbm.summary.low_stock ?? 0,
+                        sub: 'produk di bawah minimum',
+                        tone: (bbm.summary.low_stock ?? 0) > 0 ? 'warning' : 'success',
+                    },
+                ]}
+                actions={
+                    canManage ? (
+                        <PrimaryButton onClick={() => openProduct()} icon={<Plus size={15} />}>
+                            Produk BBM
+                        </PrimaryButton>
+                    ) : undefined
+                }
+            />
+
+            <div className="space-y-5">
+                <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+                    <Card
+                        title="POS BBM"
+                        description="Pilih produk, masukkan volume liter, lalu catat penjualan atau pembelian. Stok dan harga diperbarui otomatis."
+                        className="xl:col-span-5"
+                    >
+                        {canManage ? (
+                            <form onSubmit={submitBbmTx} className="space-y-4">
+                                <FormErrors errors={bbmTxForm.errors} />
+                                <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F5F7FA] p-1">
+                                    {[
+                                        { key: 'sale' as const, label: 'Jual BBM', icon: ArrowUpFromLine },
+                                        { key: 'purchase' as const, label: 'Beli / Terima', icon: ArrowDownToLine },
+                                    ].map((opt) => {
+                                        const Icon = opt.icon;
+                                        const active = bbmType === opt.key;
+                                        return (
+                                            <button
+                                                key={opt.key}
+                                                type="button"
+                                                onClick={() => {
+                                                    setBbmType(opt.key);
+                                                    const p = selectedProduct;
+                                                    bbmTxForm.setData(
+                                                        'price_per_liter',
+                                                        String(opt.key === 'sale' ? (p?.price_per_liter ?? '') : (p?.cost_per_liter ?? '')),
+                                                    );
+                                                }}
+                                                className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${active ? 'bg-white text-[#111827] shadow-sm ring-1 ring-[#E3E8F0]' : 'text-[#5B6474] hover:text-[#111827]'}`}
+                                            >
+                                                <Icon size={14} /> {opt.label}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                <div>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Produk BBM *</label>
+                                    <AntSelect
+                                        className="w-full"
+                                        value={bbmTxForm.data.bbm_product_id || undefined}
+                                        onChange={selectBbmProduct}
+                                        placeholder="Pilih produk"
+                                        options={bbm.products
+                                            .filter((p) => p.is_active)
+                                            .map((p) => ({ value: String(p.id), label: `${p.name} · stok ${formatQty(p.stock_liters)} L` }))}
+                                    />
+                                    {selectedProduct && (
+                                        <p className="mt-1 text-xs text-[#5B6474]">
+                                            Stok tersedia: <strong className="text-[#111827]">{formatQty(selectedProduct.stock_liters)} liter</strong>
+                                        </p>
+                                    )}
+                                </div>
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                                        <Input type="date" value={bbmTxForm.data.date} onChange={(e) => bbmTxForm.setData('date', e.target.value)} />
+                                    </div>
+                                    <div>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Volume (Liter) *</label>
+                                        <Input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            value={bbmTxForm.data.qty_liters}
+                                            onChange={(e) => bbmTxForm.setData('qty_liters', e.target.value)}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Harga / Liter *</label>
+                                        <PriceInput
+                                            value={bbmTxForm.data.price_per_liter}
+                                            onChange={(e) => bbmTxForm.setData('price_per_liter', e.target.value)}
+                                            className="block w-full"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Pembayaran</label>
+                                        <AntSelect
+                                            className="w-full"
+                                            value={bbmTxForm.data.payment_method}
+                                            onChange={(v) => bbmTxForm.setData('payment_method', v)}
+                                            options={['cash', 'transfer', 'kredit'].map((v) => ({
+                                                value: v,
+                                                label: v === 'cash' ? 'Tunai' : v === 'transfer' ? 'Transfer' : 'Kredit',
+                                            }))}
+                                        />
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">
+                                        {bbmType === 'sale' ? 'Pembeli' : 'Supplier'}
+                                    </label>
+                                    <Input
+                                        value={bbmTxForm.data.party_name}
+                                        onChange={(e) => bbmTxForm.setData('party_name', e.target.value)}
+                                        placeholder={bbmType === 'sale' ? 'Nama pembeli / kapal' : 'Nama supplier'}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Catatan</label>
+                                    <Input
+                                        value={bbmTxForm.data.notes}
+                                        onChange={(e) => bbmTxForm.setData('notes', e.target.value)}
+                                        placeholder="Opsional"
+                                    />
+                                </div>
+                                <div className="flex items-center justify-between rounded-xl bg-[#F5F7FA] px-3 py-2.5">
+                                    <span className="text-xs font-medium text-[#5B6474]">Total transaksi</span>
+                                    <span className="font-mono text-lg font-semibold tabular-nums text-[#111827]">{formatRupiah(bbmTotal)}</span>
+                                </div>
+                                <PrimaryButton type="submit" disabled={bbmTxForm.processing} icon={<Fuel size={15} />}>
+                                    Catat {bbmType === 'sale' ? 'Penjualan' : 'Pembelian'}
+                                </PrimaryButton>
+                            </form>
+                        ) : (
+                            <p className="text-sm text-[#5B6474]">Anda hanya dapat melihat laporan BBM.</p>
+                        )}
+                    </Card>
+
+                    <div className="space-y-5 xl:col-span-7">
+                        <Card
+                            title="Produk & Harga BBM"
+                            description="Kelola produk, harga jual, harga beli, dan stok liter."
+                            actions={
+                                <div className="flex gap-2">
+                                    <a href="/bbm/export">
+                                        <Button size="small" icon={<Download size={13} />}>
+                                            Export CSV
+                                        </Button>
+                                    </a>
+                                    {canManage && (
+                                        <PrimaryButton onClick={() => openProduct()} icon={<Plus size={14} />}>
+                                            Produk BBM
+                                        </PrimaryButton>
+                                    )}
+                                </div>
+                            }
+                        >
+                            {bbm.products.length === 0 ? (
+                                <p className="text-sm text-[#5B6474]">Belum ada produk BBM. Tambahkan produk terlebih dahulu.</p>
+                            ) : (
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    {bbm.products.map((p) => {
+                                        const low = Number(p.stock_liters) <= Number(p.min_stock);
+                                        return (
+                                            <div
+                                                key={p.id}
+                                                className={`rounded-xl border p-3.5 ${low ? 'border-[#B45309]/40 bg-[#FEF7EC]' : 'border-[#E3E8F0] bg-white'}`}
+                                            >
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <div className="min-w-0">
+                                                        <p className="truncate text-sm font-semibold text-[#111827]">{p.name}</p>
+                                                        <p className="mt-0.5 font-mono text-[11px] text-[#5B6474]">
+                                                            {p.code} · {p.unit}
+                                                        </p>
+                                                    </div>
+                                                    {canManage && (
+                                                        <Button size="small" icon={<Pencil size={12} />} onClick={() => openProduct(p)} />
+                                                    )}
+                                                </div>
+                                                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                                                    <div>
+                                                        <p className="text-[#5B6474]">Harga jual</p>
+                                                        <p className="font-mono font-semibold tabular-nums text-[#111827]">
+                                                            {formatRupiah(p.price_per_liter)}/L
+                                                        </p>
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-[#5B6474]">Harga beli</p>
+                                                        <p className="font-mono font-semibold tabular-nums text-[#111827]">
+                                                            {formatRupiah(p.cost_per_liter)}/L
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="mt-3 flex items-end justify-between border-t border-[#E3E8F0] pt-3">
+                                                    <div>
+                                                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Stok</p>
+                                                        <p
+                                                            className={`font-mono text-lg font-semibold tabular-nums ${low ? 'text-[#B45309]' : 'text-[#111827]'}`}
+                                                        >
+                                                            {formatQty(p.stock_liters)} L
+                                                        </p>
+                                                    </div>
+                                                    {low && <Badge tone="warning">Stok Menipis</Badge>}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </Card>
+
+                        <Card
+                            title="Riwayat & Laporan Transaksi BBM"
+                            description="Filter transaksi penjualan/pembelian untuk laporan; ekspor CSV mengikuti filter aktif."
+                            actions={
+                                <a href={`/bbm/export${bbmQueryString ? `?${bbmQueryString}` : ''}`}>
+                                    <Button size="small" icon={<Download size={13} />}>
+                                        Export CSV
+                                    </Button>
+                                </a>
+                            }
+                        >
+                            <div className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                                <div>
+                                    <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Dari Tanggal</label>
+                                    <Input
+                                        type="date"
+                                        value={bbmFilter.from}
+                                        onChange={(e) => setBbmFilter({ ...bbmFilter, from: e.target.value })}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Sampai Tanggal</label>
+                                    <Input
+                                        type="date"
+                                        value={bbmFilter.to}
+                                        onChange={(e) => setBbmFilter({ ...bbmFilter, to: e.target.value })}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Jenis</label>
+                                    <AntSelect
+                                        className="w-36"
+                                        value={bbmFilter.type || 'all'}
+                                        onChange={(v) => setBbmFilter({ ...bbmFilter, type: v === 'all' ? '' : v })}
+                                        options={[
+                                            { value: 'all', label: 'Semua' },
+                                            { value: 'sale', label: 'Penjualan' },
+                                            { value: 'purchase', label: 'Pembelian' },
+                                        ]}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Produk</label>
+                                    <AntSelect
+                                        className="w-44"
+                                        value={bbmFilter.product_id || 'all'}
+                                        onChange={(v) => setBbmFilter({ ...bbmFilter, product_id: v === 'all' ? '' : v })}
+                                        options={[
+                                            { value: 'all', label: 'Semua Produk' },
+                                            ...bbm.products.map((p) => ({ value: String(p.id), label: p.name })),
+                                        ]}
+                                    />
+                                </div>
+                                <Button type="primary" onClick={applyBbmFilter}>
+                                    Terapkan
+                                </Button>
+                                <Button
+                                    onClick={() => {
+                                        setBbmFilter({ from: '', to: '', type: '', product_id: '' });
+                                        router.get('/bbm', {}, { preserveState: true, preserveScroll: true });
+                                    }}
+                                >
+                                    Reset
+                                </Button>
+                            </div>
+                            <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                <div className="rounded-lg border border-[#E3E8F0] px-3 py-2">
+                                    <p className="text-[11px] text-[#5B6474]">Total Penjualan (filter)</p>
+                                    <p className="font-mono text-sm font-semibold tabular-nums text-[#15803D]">
+                                        {formatRupiah(bbm.summary.filter_sales_total ?? 0)}
+                                    </p>
+                                    <p className="text-[11px] text-[#5B6474]">{formatQty(bbm.summary.filter_sales_liters ?? 0)} liter</p>
+                                </div>
+                                <div className="rounded-lg border border-[#E3E8F0] px-3 py-2">
+                                    <p className="text-[11px] text-[#5B6474]">Total Pembelian (filter)</p>
+                                    <p className="font-mono text-sm font-semibold tabular-nums text-[#00205B]">
+                                        {formatRupiah(bbm.summary.filter_purchase_total ?? 0)}
+                                    </p>
+                                    <p className="text-[11px] text-[#5B6474]">{formatQty(bbm.summary.filter_purchase_liters ?? 0)} liter</p>
+                                </div>
+                                <div className="rounded-lg border border-[#E3E8F0] px-3 py-2">
+                                    <p className="text-[11px] text-[#5B6474]">Margin Kotor (filter)</p>
+                                    <p className="font-mono text-sm font-semibold tabular-nums text-[#111827]">
+                                        {formatRupiah(
+                                            Number(bbm.summary.filter_sales_total ?? 0) - Number(bbm.summary.filter_purchase_total ?? 0),
+                                        )}
+                                    </p>
+                                    <p className="text-[11px] text-[#5B6474]">Penjualan − pembelian</p>
+                                </div>
+                            </div>
+                            <div className="overflow-x-auto">
+                                <Table
+                                    columns={[
+                                        {
+                                            title: 'Tanggal',
+                                            dataIndex: 'date',
+                                            key: 'date',
+                                            render: (v: string) => <span className="whitespace-nowrap">{formatDate(v)}</span>,
+                                        },
+                                        {
+                                            title: 'Jenis',
+                                            dataIndex: 'type',
+                                            key: 'type',
+                                            render: (v: string) => (
+                                                <Badge tone={BBM_TONES[v] ?? 'neutral'}>{v === 'sale' ? 'Penjualan' : 'Pembelian'}</Badge>
+                                            ),
+                                        },
+                                        {
+                                            title: 'Produk',
+                                            dataIndex: 'product_name',
+                                            key: 'product_name',
+                                            render: (v: string) => <span className="font-medium text-[#111827]">{v}</span>,
+                                        },
+                                        {
+                                            title: 'Volume',
+                                            dataIndex: 'qty_liters',
+                                            key: 'qty_liters',
+                                            align: 'right' as const,
+                                            render: (v: number) => <span className="font-mono tabular-nums">{formatQty(v)} L</span>,
+                                        },
+                                        {
+                                            title: 'Harga/L',
+                                            dataIndex: 'price_per_liter',
+                                            key: 'price_per_liter',
+                                            align: 'right' as const,
+                                            render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span>,
+                                        },
+                                        {
+                                            title: 'Total',
+                                            dataIndex: 'total',
+                                            key: 'total',
+                                            align: 'right' as const,
+                                            render: (v: number) => <span className="font-semibold tabular-nums">{formatRupiah(v)}</span>,
+                                        },
+                                        {
+                                            title: 'Pihak',
+                                            dataIndex: 'party_name',
+                                            key: 'party_name',
+                                            render: (v: string) => <span className="text-[#5B6474]">{v || '-'}</span>,
+                                        },
+                                        {
+                                            title: 'Bayar',
+                                            dataIndex: 'payment_method',
+                                            key: 'payment_method',
+                                            render: (v: string) => <span className="text-xs capitalize text-[#5B6474]">{v || '-'}</span>,
+                                        },
+                                        ...(canManage
+                                            ? [
+                                                  {
+                                                      title: 'Aksi',
+                                                      key: 'actions',
+                                                      align: 'right' as const,
+                                                      render: (_: any, r: any) => (
+                                                          <Button
+                                                              size="small"
+                                                              danger
+                                                              icon={<Trash2 size={12} />}
+                                                              onClick={() =>
+                                                                  setConfirm({
+                                                                      url: `/bbm/transactions/${r.id}`,
+                                                                      label: `${r.type === 'sale' ? 'penjualan' : 'pembelian'} BBM ${r.product_name} ${formatQty(r.qty_liters)} L`,
+                                                                  })
+                                                              }
+                                                          />
+                                                      ),
+                                                  },
+                                              ]
+                                            : []),
+                                    ]}
+                                    dataSource={bbm.transactions}
+                                    rowKey="id"
+                                    pagination={bbm.transactions.length > 10 ? { pageSize: 10, showSizeChanger: false } : false}
+                                    scroll={{ x: 860 }}
+                                    size="small"
+                                    locale={{ emptyText: 'Belum ada transaksi BBM.' }}
+                                />
+                            </div>
+                        </Card>
+                    </div>
+                </div>
+            </div>
+
+            <Modal
+                show={modal === 'bbmProduct'}
+                onClose={() => {
+                    setModal(null);
+                    setEditProduct(null);
+                }}
+                maxWidth="xl"
+                title={editProduct ? `Edit Produk BBM - ${editProduct.name}` : 'Produk BBM Baru'}
+                description="Harga jual dipakai untuk POS penjualan, harga beli untuk penerimaan stok."
+                footer={
+                    <>
+                        <SecondaryButton
+                            onClick={() => {
+                                setModal(null);
+                                setEditProduct(null);
+                            }}
+                        >
+                            Batal
+                        </SecondaryButton>
+                        <PrimaryButton type="submit" form="bbm-product-form" loading={bbmProductForm.processing}>
+                            Simpan Produk
+                        </PrimaryButton>
+                    </>
+                }
+            >
+                <form id="bbm-product-form" onSubmit={submitBbmProduct} className="space-y-4 p-4 sm:p-6">
+                    <FormErrors errors={bbmProductForm.errors} />
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Kode *</label>
+                            <Input
+                                value={bbmProductForm.data.code}
+                                onChange={(e) => bbmProductForm.setData('code', e.target.value)}
+                                placeholder="mis. SOLAR-B35"
+                            />
+                        </div>
+                        <div>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Nama Produk *</label>
+                            <Input
+                                value={bbmProductForm.data.name}
+                                onChange={(e) => bbmProductForm.setData('name', e.target.value)}
+                                placeholder="mis. Solar B35"
+                            />
+                        </div>
+                        <div>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Harga Jual / Liter *</label>
+                            <PriceInput
+                                value={bbmProductForm.data.price_per_liter}
+                                onChange={(e) => bbmProductForm.setData('price_per_liter', e.target.value)}
+                                className="block w-full"
+                            />
+                        </div>
+                        <div>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Harga Beli / Liter</label>
+                            <PriceInput
+                                value={bbmProductForm.data.cost_per_liter}
+                                onChange={(e) => bbmProductForm.setData('cost_per_liter', e.target.value)}
+                                className="block w-full"
+                            />
+                        </div>
+                        {!editProduct && (
+                            <div>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Stok Awal (Liter)</label>
+                                <Input
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={bbmProductForm.data.stock_liters}
+                                    onChange={(e) => bbmProductForm.setData('stock_liters', e.target.value)}
+                                />
+                            </div>
+                        )}
+                        <div>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Stok Minimum (Liter)</label>
+                            <Input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={bbmProductForm.data.min_stock}
+                                onChange={(e) => bbmProductForm.setData('min_stock', e.target.value)}
+                            />
+                        </div>
+                    </div>
+                </form>
+            </Modal>
+
+            <ConfirmModal
+                show={Boolean(confirm)}
+                title="Hapus data ini?"
+                message={confirm ? `${confirm.label} akan dihapus. ${confirm.note ?? 'Tindakan tercatat di audit trail.'}` : ''}
+                processing={busy}
+                onClose={() => setConfirm(null)}
+                onConfirm={() => {
+                    if (!confirm) return;
+                    setBusy(true);
+                    router.delete(confirm.url, {
+                        preserveScroll: true,
+                        onFinish: () => {
+                            setBusy(false);
+                            setConfirm(null);
+                        },
+                    });
+                }}
+            />
+        </AuthenticatedLayout>
+    );
+}

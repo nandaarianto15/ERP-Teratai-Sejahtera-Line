@@ -43,7 +43,7 @@ export default function InventoryDashboard({ data, user }: { data: any; user: an
                         <Link href="/inventory?tab=katalog" className="inline-flex items-center gap-1.5 rounded-lg bg-[#BA0C2F] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#8E0924]">
                             <Boxes size={14} /> Katalog
                         </Link>
-                        <Link href="/inventory?tab=bbm" className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/40">
+                        <Link href="/bbm" className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/40">
                             <Fuel size={14} /> BBM POS
                         </Link>
                     </div>
@@ -54,8 +54,8 @@ export default function InventoryDashboard({ data, user }: { data: any; user: an
                 <StatCard label="Jenis Barang" value={num(s.items_total)} sub={`${num(s.items_qty, 1)} unit total stok`} icon={Boxes} tone="navy" href="/inventory?tab=katalog" />
                 <StatCard label="Nilai Stok" value={compactMoney(s.stock_value)} sub="Harga satuan × stok saat ini" icon={ReceiptText} tone="success" href="/inventory?tab=gudang" />
                 <StatCard label="Stok Menipis" value={num(s.low_stock)} sub="Qty ≤ stok minimum" icon={AlertTriangle} tone={s.low_stock > 0 ? 'danger' : 'success'} href="/inventory?tab=gudang" />
-                <StatCard label="Stok BBM" value={`${num(s.bbm_stock_liters, 0)} L`} sub={`${num(s.bbm_low_stock)} produk di bawah minimum`} icon={Fuel} tone={s.bbm_low_stock > 0 ? 'warning' : 'navy'} href="/inventory?tab=bbm" />
-                <StatCard label="Penjualan BBM Bulan Ini" value={compactMoney(s.bbm_sales_month)} sub={`${num(s.bbm_liters_month, 0)} liter tersalurkan`} icon={ArrowRightLeft} tone="primary" href="/inventory?tab=bbm" />
+                <StatCard label="Stok BBM" value={`${num(s.bbm_stock_liters, 0)} L`} sub={`${num(s.bbm_low_stock)} produk di bawah minimum`} icon={Fuel} tone={s.bbm_low_stock > 0 ? 'warning' : 'navy'} href="/bbm" />
+                <StatCard label="Penjualan BBM Bulan Ini" value={compactMoney(s.bbm_sales_month)} sub={`${num(s.bbm_liters_month, 0)} liter tersalurkan`} icon={ArrowRightLeft} tone="primary" href="/bbm" />
                 <StatCard label="Mutasi Bulan Ini" value={num(s.movements_month)} sub={`${num(s.expiring_batches)} batch segera kedaluwarsa`} icon={Truck} tone="warning" href="/inventory?tab=pergerakan" />
             </div>
 
@@ -92,7 +92,7 @@ export default function InventoryDashboard({ data, user }: { data: any; user: an
                     )}
                 </Panel>
 
-                <Panel title="Stok BBM per Produk" description="Stok saat ini dibanding stok minimum" action={<SeeAll href="/inventory?tab=bbm" />}>
+                <Panel title="Stok BBM per Produk" description="Stok saat ini dibanding stok minimum" action={<SeeAll href="/bbm" />}>
                     <div className="space-y-3">
                         {(data.bbmProducts ?? []).map((p: any) => {
                             const low = p.stock_liters <= p.min_stock;
@@ -140,7 +140,7 @@ export default function InventoryDashboard({ data, user }: { data: any; user: an
                         })}
                     </div>
                 </Panel>
-                <Panel title="Ringkasan BBM POS" description="Stok, penjualan, dan pembelian bulan berjalan" action={<SeeAll href="/inventory?tab=bbm" />}>
+                <Panel title="Ringkasan BBM POS" description="Stok, penjualan, dan pembelian bulan berjalan" action={<SeeAll href="/bbm" />}>
                     <div className="grid grid-cols-2 gap-3">
                         <div className="rounded-xl bg-[#F8FAFC] p-3">
                             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Stok BBM</p>
@@ -186,7 +186,7 @@ export default function InventoryDashboard({ data, user }: { data: any; user: an
                     )}
                 </Panel>
 
-                <Panel title="Transaksi BBM Terbaru" description="Penjualan & pembelian BBM POS" action={<SeeAll href="/inventory?tab=bbm" />}>
+                <Panel title="Transaksi BBM Terbaru" description="Penjualan & pembelian BBM POS" action={<SeeAll href="/bbm" />}>
                     {(data.bbmTransactions ?? []).length ? (
                         <ul className="divide-y divide-[#F1F4F8]">
                             {data.bbmTransactions.map((t: any) => (
@@ -213,7 +213,7 @@ export default function InventoryDashboard({ data, user }: { data: any; user: an
             <Panel title="Akses Cepat" description="Shortcut tanggung jawab Inventory">
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
                     <Shortcut href="/inventory?tab=katalog" label="Katalog Barang" description="Master item & stok minimum" icon={Boxes} tone="primary" />
-                    <Shortcut href="/inventory?tab=bbm" label="BBM POS" description="Stok & transaksi BBM" icon={Fuel} tone="warning" />
+                    <Shortcut href="/bbm" label="BBM POS" description="Stok & transaksi BBM" icon={Fuel} tone="warning" />
                     <Shortcut href="/inventory?tab=terima_keluar" label="Terima & Keluar" description="Barang masuk/keluar" icon={Truck} tone="success" />
                     <Shortcut href="/inventory?tab=gudang" label="Stok per Gudang" description="Kantor & kapal" icon={Warehouse} tone="navy" />
                     <Shortcut href="/inventory?tab=pergerakan" label="Pergerakan" description="Riwayat mutasi stok" icon={ReceiptText} tone="neutral" />

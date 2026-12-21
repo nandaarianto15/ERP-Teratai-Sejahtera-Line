@@ -8,6 +8,7 @@ import {
     Gauge,
     MapPin,
     Ship,
+    Warehouse,
     Wrench,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -244,7 +245,8 @@ export default function OperationsDashboard({ data, user }: { data: any; user: a
                     <Shortcut href="/armada" label="Fleet Management" description="Armada & dokumen kapal" icon={Ship} tone="navy" />
                     <Shortcut href="/perjalanan" label="Voyage Management" description="Rencana & status voyage" icon={Anchor} tone="primary" />
                     <Shortcut href="/operasional" label="Operations" description="Posisi, checklist, log" icon={Gauge} tone="success" />
-                    <Shortcut href="/inventory" label="Inventory" description="Lihat stok & BBM" icon={Fuel} tone="warning" />
+                    <Shortcut href="/inventory" label="Inventory" description="Lihat stok gudang & kapal" icon={Warehouse} tone="warning" />
+                    <Shortcut href="/bbm" label="BBM" description="POS, stok & transaksi BBM" icon={Fuel} tone="primary" />
                     <Shortcut href="/dokumen" label="Document Center" description="Dokumen operasional" icon={FileStack} tone="neutral" />
                     <Shortcut href="/laporan" label="Laporan" description="Laporan operasional" icon={AlertTriangle} tone="primary" />
                     <Shortcut href="/analytics" label="Analytics Operasional" description="Analisis armada & BBM" icon={Gauge} tone="navy" />

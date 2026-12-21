@@ -4,7 +4,9 @@ Panduan ini untuk server produksi **Ubuntu 22.04/24.04 + Nginx + PHP-FPM 8.3 + M
 
 Asumsi lokasi project di server: `/srv/www/production/TerataiSejahteraLines` (sesuaikan bila berbeda).
 
-> **Penting:** Seeder yang tersedia hanya **`AccountSeeder`** (role, katalog izin, hak akses default, dan 7 akun awal). **Tidak ada data demo** yang di-seed. Database produksi mulai bersih; master data diisi melalui aplikasi setelah login.
+> **Penting:** Tersedia dua jalur seeder:
+> - **`AccountSeeder`** — role, katalog izin + hak akses default (termasuk izin modul BBM `menu.bbm`, `bbm.view`, `bbm.manage`), dan 7 akun awal. Jalankan ini jika ingin database produksi bersih tanpa data bisnis.
+> - **`TerataiDataSeeder`** — seluruh seeder modular yang saling terkait (perusahaan, armada, SDM, inventory, BBM, dokumen, voyage, operasional, keuangan, audit). Idempoten, aman dijalankan ulang. `DatabaseSeeder`/`php artisan db:seed` menjalankan jalur ini.
 
 ---
 
@@ -128,30 +130,44 @@ sudo chown -R www-data:www-data /srv/www/production/TerataiSejahteraLines
 sudo chmod -R 775 storage bootstrap/cache
 ```
 
-Pastikan folder berikut dapat ditulis `www-data`:
-- `storage/`
+Pastikan folder berikut ada dan dapat ditulis `www-data`:
+
+```bash
+cd /srv/www/production/TerataiSejahteraLines
+mkdir -p storage/app/private/documents storage/framework/cache/data storage/framework/sessions storage/framework/views storage/framework/testing storage/logs bootstrap/cache
+sudo chown -R www-data:www-data storage bootstrap/cache
+sudo chmod -R 775 storage bootstrap/cache
+```
+
+- `storage/` (termasuk `storage/framework/views`, `cache`, `sessions`)
 - `bootstrap/cache/`
 
 ---
 
-## 7. Migrasi database & seeder akun
+## 7. Migrasi database & seeder
 
 ```bash
 php artisan migrate --force
-php artisan db:seed --force
+
+# Pilih salah satu:
+php artisan db:seed --class=AccountSeeder --force    # HANYA role, izin (termasuk izin BBM), 7 akun awal
+php artisan db:seed --class=TerataiDataSeeder --force # data lengkap lintas modul yang saling terkait (idempoten)
+# atau php artisan db:seed --force (sama dengan TerataiDataSeeder)
 ```
 
-Perintah `db:seed` hanya menjalankan **`AccountSeeder`**:
+`AccountSeeder` membuat:
 - 7 role: Direktur, Administrator, HR, Inventory, Kepala Operasional, Finance, Developer
-- Katalog izin + hak akses default tiap role
+- Katalog izin + hak akses default tiap role (termasuk modul BBM tersendiri: `menu.bbm`, `bbm.view`, `bbm.manage`)
 - 7 akun awal (6 akun perusahaan + 1 akun Developer terpisah)
 
-**Tidak ada data demo** (tidak ada kapal, dokumen, kategori, invoice, inventory, dsb).
+`TerataiDataSeeder` memanggil berurutan:
+`AccountSeeder` → `CompanyMasterSeeder` → `FleetSeeder` → `HrSeeder` → `InventorySeeder` → `BbmSeeder` → `DocumentSeeder` → `VoyageSeeder` → `OperationalSeeder` → `FinanceSeeder` → `GovernanceSeeder`.
+Relasi antar tabel selalu memakai data yang sudah dibuat seeder sebelumnya; tidak ada foreign key yang menggantung. Jalankan ulang aman (idempoten).
 
 Jika database sudah pernah berisi akun dan hanya ingin menyinkronkan role/akun tanpa menghapus data:
 
 ```bash
-php artisan tsl:sync-accounts
+php artisan tsl:sync-accounts --keep-passwords
 ```
 
 > Jangan menjalankan `migrate:fresh` di produksi karena menghapus seluruh data.
@@ -285,8 +301,9 @@ Lakukan berurutan melalui aplikasi:
 4. **Pengaturan → Master Data / Keuangan → Akun (COA)**: siapkan akun akuntansi, kas/bank, customer, supplier.
 5. **Fleet Management**: tambahkan kapal.
 6. **SDM & Karyawan**: tambahkan ABK/karyawan.
-7. **Inventory**: tambahkan item & produk BBM.
-8. Baru lanjut ke Voyage, Document Center, Keuangan, dan modul lainnya.
+7. **Inventory**: tambahkan item katalog & stok.
+8. **BBM** (menu tersendiri `/bbm`): tambahkan produk BBM, harga jual/beli, stok, lalu catat transaksi POS.
+9. Baru lanjut ke Voyage, Document Center, Keuangan, dan modul lainnya.
 
 ---
 
@@ -297,11 +314,19 @@ cd /srv/www/production/TerataiSejahteraLines
 php artisan down --retry=60
 
 git pull origin main
+
+# Pastikan folder runtime ada (mencegah error "Please provide a valid cache path")
+mkdir -p storage/app/private/documents storage/framework/cache/data storage/framework/sessions storage/framework/views storage/framework/testing storage/logs bootstrap/cache
+
 composer install --no-dev --optimize-autoloader
 npm ci && npm run build
 rm -f public/hot
 
+# Sinkronkan katalog izin & role (termasuk izin menu BBM), tanpa reset password akun lama
+php artisan db:seed --class=AccountSeeder --force
 php artisan migrate --force
+
+php artisan optimize:clear
 php artisan optimize
 
 sudo chown -R www-data:www-data storage bootstrap/cache
@@ -339,7 +364,7 @@ php artisan optimize:clear
 php artisan optimize
 ```
 
-**Opsi A — Database produksi masih berisi data seed/demo lama dan boleh dikosongkan total (belum ada data nyata):**
+**Opsi A — Database boleh dikosongkan total (belum ada data nyata) dan ingin data lengkap hasil seeder:**
 
 ```bash
 php artisan migrate:fresh --seed --force
@@ -347,23 +372,33 @@ php artisan optimize:clear
 php artisan optimize
 ```
 
-Hasil: seluruh tabel dibuat ulang dan **hanya** `AccountSeeder` yang dijalankan (7 role, katalog izin, hak akses default, 7 akun awal). Tidak ada data demo.
+Hasil: seluruh tabel dibuat ulang lalu seluruh seeder modular (`TerataiDataSeeder`) dijalankan sehingga data perusahaan, armada, SDM, inventory, BBM, dokumen, voyage, operasional, keuangan, dan audit saling terkait.
+
+Jika ingin database bersih **tanpa data bisnis** (hanya akun & izin):
+
+```bash
+php artisan migrate:fresh --force
+php artisan db:seed --class=AccountSeeder --force
+php artisan optimize:clear
+php artisan optimize
+```
 
 > Jika `migrate:fresh` dijalankan saat ada session lama, pengguna akan diminta login ulang. Pastikan queue worker di-restart.
 >
-> `php artisan db:seed --force` pada database yang sudah berisi akun tidak mereset password akun lama; gunakan `php artisan tsl:sync-accounts` hanya bila ingin reset ke password default.
+> `php artisan db:seed --class=AccountSeeder --force` pada database yang sudah berisi akun tidak mereset password akun lama (hanya mengisi password untuk akun yang belum ada), tetapi menyinkronkan katalog izin & hak akses default role.
 
 **Opsi B — Database produksi sudah berisi data nyata (jangan reset):**
 
 ```bash
-# Sinkronkan role/akun tanpa menghapus data & tanpa mengubah password yang sudah ada
+# Wajib: tambahkan izin modul BBM (menu.bbm, bbm.view, bbm.manage) & sinkronkan default role
+php artisan db:seed --class=AccountSeeder --force
+
+# Opsional: isi data lengkap yang belum ada (idempoten, tidak menggandakan data yang sudah ada)
+php artisan db:seed --class=TerataiDataSeeder --force
+
+# Atau hanya sinkronkan akun tanpa mengubah password yang sudah ada
 php artisan tsl:sync-accounts --keep-passwords
-
-# Atau reset password akun awal ke default terataisejahteraline26 (hanya jika disengaja)
-# php artisan tsl:sync-accounts
 ```
-
-Catatan: menghapus file seeder dari repository **tidak** menghapus baris data lama yang sudah tersimpan di database. Jika data demo lama ingin dibersihkan tetapi data nyata dipertahankan, lakukan pembersihan tabel tertentu secara manual setelah backup (atau buat database baru lalu migrasi + seed akun).
 
 **Restart layanan & cek:**
 

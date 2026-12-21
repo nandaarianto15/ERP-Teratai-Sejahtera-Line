@@ -165,7 +165,7 @@ class SearchController extends Controller
             $this->pushGroup($groups, 'finance', 'Keuangan', $items);
         }
 
-        // --- Inventory & BBM ---
+        // --- Inventory ---
         if ($this->allow($user, 'menu.inventory', 'inventory.view')) {
             $itemsCollect = InventoryItem::query()
                 ->where(fn ($w) => $w->where('name', 'like', $like)
@@ -179,17 +179,22 @@ class SearchController extends Controller
                     'meta' => $i->category,
                     'url' => '/inventory?tab=katalog',
                 ]);
+            $this->pushGroup($groups, 'inventory', 'Inventory', $itemsCollect->take(self::MAX_PER_GROUP)->values()->all());
+        }
+
+        // --- BBM (modul tersendiri) ---
+        if ($this->allow($user, 'menu.bbm', 'bbm.view')) {
             $bbm = BbmProduct::query()
                 ->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('code', 'like', $like))
-                ->orderBy('name')->limit(3)->get()
+                ->orderBy('name')->limit(4)->get()
                 ->map(fn (BbmProduct $p) => [
                     'id' => 'bbm-'.$p->id,
                     'title' => $p->name,
-                    'subtitle' => 'BBM POS · '.$p->code.' · stok '.number_format((float) $p->stock_liters, 0, ',', '.').' L',
+                    'subtitle' => 'BBM · '.$p->code.' · stok '.number_format((float) $p->stock_liters, 0, ',', '.').' L',
                     'meta' => 'BBM',
-                    'url' => '/inventory?tab=bbm',
+                    'url' => '/bbm',
                 ]);
-            $this->pushGroup($groups, 'inventory', 'Inventory & BBM', $itemsCollect->concat($bbm)->take(self::MAX_PER_GROUP)->values()->all());
+            $this->pushGroup($groups, 'bbm', 'BBM', $bbm->take(self::MAX_PER_GROUP)->values()->all());
         }
 
         // --- SDM & Karyawan ---

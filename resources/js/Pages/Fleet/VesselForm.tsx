@@ -178,8 +178,10 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
     return (
         <form onSubmit={submit} className="grid grid-cols-1 items-start gap-5 xl:grid-cols-3">
             <div className="min-w-0 space-y-5 xl:col-span-2">
+                <Form form={form} layout="vertical" component={false}>
+                <div className="space-y-5">
                 <Card title={<><span className="inline-flex h-9 w-9 items-center justify-center rounded-lg font-mono text-xs font-semibold" style={{ background: '#F5F7FA', color: '#BA0C2F' }}>01</span> Identitas Kapal</>} className="rounded-2xl border border-[#E3E8F0] shadow-sm">
-                    <Form form={form} layout="vertical" className="space-y-5">
+                    <div className="space-y-5">
                         <Form.Item label="Nama Kapal" name="vessel_name" required rules={[{ required: true, message: 'Nama kapal wajib diisi' }]}>
                             <Input
                                 value={data.vessel_name}
@@ -365,13 +367,13 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                 </Form.Item>
                             </Col>
                         </Row>
-                    </Form>
+                    </div>
                 </Card>
 
                 <Card title={<><span className="inline-flex h-9 w-9 items-center justify-center rounded-lg font-mono text-xs font-semibold" style={{ background: '#F5F7FA', color: '#BA0C2F' }}>02</span> Spesifikasi & Kapasitas</>} className="rounded-2xl border border-[#E3E8F0] shadow-sm">
-                    <Form form={form} layout="vertical">
+                    <div className="min-w-0">
                         <Row gutter={[16, 16]}>
-                            <Col xs={24} md={12} xl={6}>
+                            <Col xs={24} sm={12}>
                                 <Form.Item label="Panjang (LOA)" name="length_m">
                                     <div className="relative">
                                         <NumericInput
@@ -379,13 +381,13 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                             value={data.length_m}
                                             onChange={(e) => setData('length_m', e.target.value)}
                                             placeholder="mis. 32.5"
-                                            className="pe-9"
+                                            className="w-full pe-9"
                                         />
                                         <span aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[11px] font-medium" style={{ color: '#5B6474' }}>m</span>
                                     </div>
                                 </Form.Item>
                             </Col>
-                            <Col xs={24} md={12} xl={6}>
+                            <Col xs={24} sm={12}>
                                 <Form.Item label="Lebar (Beam)" name="beam_m">
                                     <div className="relative">
                                         <NumericInput
@@ -393,23 +395,24 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                             value={data.beam_m}
                                             onChange={(e) => setData('beam_m', e.target.value)}
                                             placeholder="mis. 9.8"
-                                            className="pe-9"
+                                            className="w-full pe-9"
                                         />
                                         <span aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[11px] font-medium" style={{ color: '#5B6474' }}>m</span>
                                     </div>
                                 </Form.Item>
                             </Col>
-                            <Col xs={24} md={12} xl={6}>
+                            <Col xs={24} sm={12}>
                                 <Form.Item label="GT (Gross Tonnage)" name="gt">
                                     <NumericInput
                                         decimalPlaces={2}
                                         value={data.gt}
                                         onChange={(e) => setData('gt', e.target.value)}
                                         placeholder="mis. 148"
+                                        className="w-full"
                                     />
                                 </Form.Item>
                             </Col>
-                            <Col xs={24} md={12} xl={6}>
+                            <Col xs={24} sm={12}>
                                 <Form.Item label="DWT (Deadweight)" name="dwt">
                                     <div className="relative">
                                         <NumericInput
@@ -417,13 +420,13 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                             value={data.dwt}
                                             onChange={(e) => setData('dwt', e.target.value)}
                                             placeholder="mis. 220"
-                                            className="pe-11"
+                                            className="w-full pe-11"
                                         />
                                         <span aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[11px] font-medium" style={{ color: '#5B6474' }}>ton</span>
                                     </div>
                                 </Form.Item>
                             </Col>
-                            <Col xs={24} md={12} xl={12}>
+                            <Col xs={24} sm={12}>
                                 <Form.Item label="Kapasitas Angkut" name="capacity_value">
                                     <div className="flex gap-2">
                                         <NumericInput
@@ -449,7 +452,7 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                     </div>
                                 </Form.Item>
                             </Col>
-                            <Col xs={24} md={12} xl={6}>
+                            <Col xs={24} sm={12}>
                                 <Form.Item label="Mesin" name="engine_spec">
                                     <Input
                                         value={data.engine_spec}
@@ -458,7 +461,7 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                     />
                                 </Form.Item>
                             </Col>
-                            <Col xs={24} md={12} xl={6}>
+                            <Col xs={24} sm={12}>
                                 <Form.Item label="Jenis BBM" name="fuel_spec">
                                     <Input
                                         value={data.fuel_spec}
@@ -467,7 +470,7 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                     />
                                 </Form.Item>
                             </Col>
-                            <Col xs={24} md={12} xl={12}>
+                            <Col xs={24} sm={12}>
                                 <Form.Item label="Baseline BBM" name="fuel_baseline_lph">
                                     <div className="relative">
                                         <NumericInput
@@ -475,7 +478,7 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                             value={data.fuel_baseline_lph}
                                             onChange={(e) => setData('fuel_baseline_lph', e.target.value)}
                                             placeholder="mis. 85"
-                                            className="pe-14"
+                                            className="w-full pe-14"
                                         />
                                         <span aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[11px] font-medium" style={{ color: '#5B6474' }}>L/jam</span>
                                     </div>
@@ -486,11 +489,11 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                 </div>
                             </Col>
                         </Row>
-                    </Form>
+                    </div>
                 </Card>
 
                 <Card title={<><span className="inline-flex h-9 w-9 items-center justify-center rounded-lg font-mono text-xs font-semibold" style={{ background: '#F5F7FA', color: '#BA0C2F' }}>03</span> Kepemilikan & Pangkalan</>} className="rounded-2xl border border-[#E3E8F0] shadow-sm">
-                    <Form form={form} layout="vertical">
+                    <div className="min-w-0">
                         <Row gutter={[16, 16]}>
                             <Col xs={24} md={12}>
                                 <Form.Item label="Pemilik" name="owner">
@@ -522,8 +525,10 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                 </Form.Item>
                             </Col>
                         </Row>
-                    </Form>
+                    </div>
                 </Card>
+                </div>
+                </Form>
 
                 <div className="flex flex-col gap-4 rounded-2xl border bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between" style={{ borderColor: '#E3E8F0' }}>
                     <div className="min-w-0">
