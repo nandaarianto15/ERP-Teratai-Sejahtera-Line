@@ -37,7 +37,7 @@ export default function HrDashboard({ data, user }: { data: any; user: any }) {
         <>
             <DashHero
                 eyebrow="Dashboard HR"
-                title={`Selamat datang, ${user?.name ?? 'HR'}`}
+                title="Ringkasan SDM & Payroll"
                 subtitle="Pantau kehadiran, cuti, sertifikat awak, dan siklus payroll. Kelola data ABK, karyawan kantor, training, serta Hours of Rest dari satu tempat."
                 icon={Users}
                 accent="#0B4A8F"
@@ -174,7 +174,7 @@ export default function HrDashboard({ data, user }: { data: any; user: any }) {
                     )}
                 </Panel>
 
-                <Panel title="Aktivitas SDM Terbaru" description="Jejak audit modul SDM & payroll">
+                <Panel title="Aktivitas SDM Terbaru" description="4 terlihat, scroll hingga 8 aktivitas terbaru">
                     <ActivityList items={data.recentActivities ?? []} empty="Belum ada aktivitas SDM." />
                 </Panel>
             </div>

@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -149,7 +150,11 @@ class BbmController extends Controller
                 : ($data['type'] === 'sale' ? (float) $product->price_per_liter : (float) $product->cost_per_liter);
 
             if ($data['type'] === 'sale' && (float) $product->stock_liters < $qty) {
-                abort(422, 'Stok BBM tidak mencukupi. Sisa stok: '.number_format((float) $product->stock_liters, 2, ',', '.').' liter.');
+                throw ValidationException::withMessages([
+                    'qty_liters' => 'Stok '.$product->name.' tidak mencukupi. Tersedia '
+                        .number_format((float) $product->stock_liters, 2, ',', '.').' liter, diminta '
+                        .number_format($qty, 2, ',', '.').' liter.',
+                ]);
             }
 
             if ($data['type'] === 'purchase') {

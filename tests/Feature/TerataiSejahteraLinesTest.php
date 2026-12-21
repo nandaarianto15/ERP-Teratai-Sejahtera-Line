@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AccountChangeRequest;
+use App\Models\BbmProduct;
 use App\Models\Document;
 use App\Models\DocumentCategory;
 use App\Models\InventoryItem;
@@ -335,6 +336,90 @@ class TerataiSejahteraLinesTest extends TestCase
         // Route lama BBM di bawah inventory sudah tidak dipakai.
         $this->actingAs($this->user('direktur'));
         $this->get('/inventory/bbm/export')->assertNotFound();
+    }
+
+    public function test_bbm_pos_rejects_sale_volume_above_available_stock(): void
+    {
+        $product = BbmProduct::create([
+            'code' => 'SOLAR-TEST',
+            'name' => 'Solar Test',
+            'unit' => 'Liter',
+            'price_per_liter' => 13500,
+            'cost_per_liter' => 12500,
+            'stock_liters' => 2000,
+            'min_stock' => 500,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($this->user('inventory'));
+        $basePayload = [
+            'bbm_product_id' => $product->id,
+            'type' => 'sale',
+            'date' => now()->toDateString(),
+            'price_per_liter' => 13500,
+            'party_name' => 'Kapal Uji',
+        ];
+
+        $this->post('/bbm/transactions', [...$basePayload, 'qty_liters' => 3000])
+            ->assertSessionHasErrors('qty_liters');
+        $this->assertDatabaseCount('bbm_transactions', 0);
+        $this->assertSame(2000.0, (float) $product->fresh()->stock_liters);
+
+        $this->post('/bbm/transactions', [...$basePayload, 'qty_liters' => 500])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('bbm_transactions', 1);
+        $this->assertSame(1500.0, (float) $product->fresh()->stock_liters);
+
+        // Pembelian tetap boleh menambah stok melebihi stok saat ini.
+        $this->post('/bbm/transactions', [...$basePayload, 'type' => 'purchase', 'qty_liters' => 3000])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(4500.0, (float) $product->fresh()->stock_liters);
+    }
+
+    public function test_operations_exposes_latest_voyage_status_and_history_for_vessel(): void
+    {
+        $vessel = Vessel::create([
+            'vessel_name' => 'TB Uji Operasi',
+            'vessel_type' => 'tugboat',
+            'navigation_type' => 'laut',
+            'operational_status' => 'aktif',
+            'last_lat' => -0.502,
+            'last_lng' => 117.153,
+            'last_position_at' => now(),
+        ]);
+        $voyage = Voyage::create([
+            'voyage_code' => 'VYG-TEST-0001',
+            'vessel_id' => $vessel->id,
+            'route_type' => 'kombinasi',
+            'origin' => 'Samarinda',
+            'destination' => 'Bontang',
+            'planned_departure' => now()->addDay(),
+            'voyage_status' => 'in_transit',
+        ]);
+        \App\Models\VoyageEvent::create([
+            'voyage_id' => $voyage->id,
+            'event_type' => 'status_changed',
+            'occurred_at' => now()->subHour(),
+            'description' => 'Perubahan status: Berangkat ke Dalam Pelayaran',
+            'payload' => [
+                'from' => 'departed',
+                'to' => 'in_transit',
+                'from_label' => 'Berangkat',
+                'to_label' => 'Dalam Pelayaran',
+                'user_name' => 'Kepala Operasional',
+            ],
+        ]);
+
+        $this->actingAs($this->user('kepala_operasional'));
+        $this->get('/operasional?tab=posisi')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Operations/Index')
+            ->where('vessels.0.vessel_name', 'TB Uji Operasi')
+            ->where('vessels.0.voyage.voyage_status', 'in_transit'));
+
+        $this->getJson("/operasional/kapal/{$vessel->id}/riwayat")->assertOk()
+            ->assertJsonPath('currentVoyage.voyage_code', 'VYG-TEST-0001')
+            ->assertJsonPath('currentVoyage.voyage_status', 'in_transit')
+            ->assertJsonPath('voyageEvents.0.to_status', 'in_transit');
     }
 
     public function test_account_and_role_governance_is_requested_to_developer_and_approved_only_by_developer(): void

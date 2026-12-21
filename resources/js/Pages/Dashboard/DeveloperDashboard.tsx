@@ -33,7 +33,7 @@ export default function DeveloperDashboard({ data, user }: { data: any; user: an
         <>
             <DashHero
                 eyebrow="Dashboard Developer"
-                title={`Selamat datang, ${user?.name ?? 'Developer'}`}
+                title="Ringkasan Developer"
                 subtitle="Pusat kendali teknis: tinjau pengajuan perubahan akun & role, pantau kesehatan sistem, aktivitas developer, dan riwayat batch export."
                 icon={Terminal}
                 accent="#111827"
@@ -145,7 +145,7 @@ export default function DeveloperDashboard({ data, user }: { data: any; user: an
             </div>
 
             <div className="mb-5">
-                <Panel title="Aktivitas Klien Terbaru" description="Jejak audit operasional pengguna perusahaan" action={<SeeAll href="/audit" />}>
+                <Panel title="Aktivitas Klien Terbaru" description="4 terlihat, scroll hingga 8 aktivitas terbaru" action={<SeeAll href="/audit" />}>
                     <ActivityList items={data.recentActivities ?? []} />
                 </Panel>
             </div>

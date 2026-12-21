@@ -34,7 +34,7 @@ export default function InventoryDashboard({ data, user }: { data: any; user: an
         <>
             <DashHero
                 eyebrow="Dashboard Inventory"
-                title={`Selamat datang, ${user?.name ?? 'Inventory'}`}
+                title="Ringkasan Inventory & BBM"
                 subtitle="Pantau stok gudang kantor & kapal, pergerakan barang, serta stok dan transaksi BBM POS. Pastikan stok minimum selalu terpantau."
                 icon={Boxes}
                 accent="#B45309"
@@ -205,7 +205,7 @@ export default function InventoryDashboard({ data, user }: { data: any; user: an
                     )}
                 </Panel>
 
-                <Panel title="Aktivitas Inventory Terbaru" description="Jejak audit modul inventory & BBM">
+                <Panel title="Aktivitas Inventory Terbaru" description="4 terlihat, scroll hingga 8 aktivitas terbaru">
                     <ActivityList items={data.recentActivities ?? []} empty="Belum ada aktivitas inventory." />
                 </Panel>
             </div>

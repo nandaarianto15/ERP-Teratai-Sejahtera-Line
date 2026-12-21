@@ -53,7 +53,7 @@ export default function OperationsDashboard({ data, user }: { data: any; user: a
         <>
             <DashHero
                 eyebrow="Dashboard Kepala Operasional"
-                title={`Selamat datang, ${user?.name ?? 'Kepala Operasional'}`}
+                title="Ringkasan Operasional"
                 subtitle="Pantau kesiapan armada, perjalanan aktif, checklist, posisi kapal, konsumsi BBM, dan dokumen operasional yang perlu tindak lanjut."
                 icon={Ship}
                 accent="#00205B"
@@ -79,7 +79,7 @@ export default function OperationsDashboard({ data, user }: { data: any; user: a
             </div>
 
             <div className="mb-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
-                <Panel className="xl:col-span-2" title="Perjalanan Aktif" description="Voyage berjalan beserta progres checklist keberangkatan" action={<SeeAll href="/perjalanan" />}>
+                <Panel className="h-full xl:col-span-2" title="Perjalanan Aktif" description="Maksimal 5 voyage berjalan beserta progres checklist keberangkatan" action={<SeeAll href="/perjalanan" />}>
                     {(data.activeVoyages ?? []).length ? (
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[680px] text-left">
@@ -122,7 +122,7 @@ export default function OperationsDashboard({ data, user }: { data: any; user: a
                     )}
                 </Panel>
 
-                <Panel title="Kesiapan Armada & Posisi" description="Kelengkapan dokumen dan posisi terakhir" action={<SeeAll href="/armada" />}>
+                <Panel title="Kesiapan Armada & Posisi" description="Kelengkapan dokumen dan posisi terakhir" action={<SeeAll href="/armada" />} className="h-full">
                     <div className="space-y-3">
                         {(data.vessels ?? []).map((v: any) => (
                             <div key={v.id} className="rounded-xl border border-[#E3E8F0] p-3">
@@ -235,8 +235,8 @@ export default function OperationsDashboard({ data, user }: { data: any; user: a
                     </div>
                 </Panel>
 
-                <Panel title="Aktivitas Operasional" description="Jejak audit terbaru">
-                    <ActivityList items={(data.recentActivities ?? []).slice(0, 5)} empty="Belum ada aktivitas." />
+                <Panel title="Aktivitas Operasional" description="4 terlihat, scroll hingga 8 aktivitas terbaru" className="h-full">
+                    <ActivityList items={data.recentActivities ?? []} empty="Belum ada aktivitas." />
                 </Panel>
             </div>
 

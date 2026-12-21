@@ -42,7 +42,7 @@ export default function AdministratorDashboard({ data, user }: { data: any; user
         <>
             <DashHero
                 eyebrow="Dashboard Administrator"
-                title={`Selamat datang, ${user?.name ?? 'Administrator'}`}
+                title="Ringkasan Administrasi"
                 subtitle="Akses setara Direktur: fokus utama kinerja keuangan perusahaan, dilengkapi persetujuan, armada, serta tata kelola pengguna, role, dan audit sistem."
                 icon={UserCog}
                 accent="#00205B"
@@ -80,7 +80,7 @@ export default function AdministratorDashboard({ data, user }: { data: any; user
 
             <div className="mb-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
                 <Panel
-                    className="xl:col-span-2"
+                    className="h-full xl:col-span-2"
                     title="Antrean Persetujuan"
                     description="Dokumen under review dan voyage internal review yang menunggu keputusan Direktur/Administrator."
                     action={<SeeAll href="/persetujuan" />}
@@ -92,7 +92,7 @@ export default function AdministratorDashboard({ data, user }: { data: any; user
                                 <StatusPill tone={(approvals.documents?.length ?? 0) > 0 ? 'warning' : 'success'}>{approvals.documents?.length ?? 0} menunggu</StatusPill>
                             </div>
                             {approvals.documents?.length ? (
-                                <ul className="space-y-2">
+                                <ul className="max-h-[240px] space-y-2 overflow-y-auto pr-1 [scrollbar-width:thin]">
                                     {approvals.documents.map((d: any) => (
                                         <li key={d.id}>
                                             <Link href={d.url} className="block rounded-xl border border-[#E3E8F0] p-3 transition-colors hover:border-[#BA0C2F]/35 hover:bg-[#FDF9FA]">
@@ -112,7 +112,7 @@ export default function AdministratorDashboard({ data, user }: { data: any; user
                                 <StatusPill tone={(approvals.voyages?.length ?? 0) > 0 ? 'warning' : 'success'}>{approvals.voyages?.length ?? 0} menunggu</StatusPill>
                             </div>
                             {approvals.voyages?.length ? (
-                                <ul className="space-y-2">
+                                <ul className="max-h-[240px] space-y-2 overflow-y-auto pr-1 [scrollbar-width:thin]">
                                     {approvals.voyages.map((v: any) => (
                                         <li key={v.id}>
                                             <Link href={v.url} className="block rounded-xl border border-[#E3E8F0] p-3 transition-colors hover:border-[#BA0C2F]/35 hover:bg-[#FDF9FA]">
@@ -129,7 +129,7 @@ export default function AdministratorDashboard({ data, user }: { data: any; user
                     </div>
                 </Panel>
 
-                <Panel title="Pengajuan Menunggu Developer" description="Pengajuan akun & role dari Administrator/Direktur" action={<SeeAll href="/pengaturan?tab=users" label="Kelola" />}>
+                <Panel title="Pengajuan Menunggu Developer" description="Pengajuan akun & role dari Administrator/Direktur" action={<SeeAll href="/pengaturan?tab=users" label="Kelola" />} className="h-full">
                     {(data.pendingRequests ?? []).length ? (
                         <ul className="divide-y divide-[#F1F4F8]">
                             {data.pendingRequests.slice(0, 6).map((r: any) => (
@@ -153,8 +153,8 @@ export default function AdministratorDashboard({ data, user }: { data: any; user
             </div>
 
             <div className="mb-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
-                <Panel title="Kesiapan Armada" description="Kelengkapan dokumen & status operasional" action={<SeeAll href="/armada" />}>
-                    <div className="space-y-4">
+                <Panel title="Kesiapan Armada" description="Kelengkapan dokumen & status operasional" action={<SeeAll href="/armada" />} className="h-full">
+                    <div className="max-h-[340px] space-y-4 overflow-y-auto pr-1 [scrollbar-width:thin]">
                         {(data.vessels ?? []).map((v: any) => (
                             <Link key={v.id} href={`/armada/${v.id}`} className="block rounded-xl border border-[#E3E8F0] p-3 transition-colors hover:border-[#BA0C2F]/35">
                                 <div className="flex items-start justify-between gap-2">
@@ -175,7 +175,7 @@ export default function AdministratorDashboard({ data, user }: { data: any; user
                     </div>
                 </Panel>
 
-                <Panel title="Komposisi Akun per Role" description="Jumlah pengguna perusahaan per role">
+                <Panel title="Komposisi Akun per Role" description="Jumlah pengguna perusahaan per role" className="h-full">
                     <RingkasList
                         items={(data.roleCounts ?? []).map((r: any) => ({
                             key: r.role,
@@ -187,10 +187,10 @@ export default function AdministratorDashboard({ data, user }: { data: any; user
                     />
                 </Panel>
 
-                <Panel title="Perjalanan Aktif" description="Voyage berjalan" action={<SeeAll href="/perjalanan" />}>
+                <Panel title="Perjalanan Aktif" description="Maksimal 5 voyage terkini" action={<SeeAll href="/perjalanan" />} className="h-full">
                     {(data.activeVoyages ?? []).length ? (
                         <ul className="space-y-3">
-                            {data.activeVoyages.slice(0, 4).map((v: any) => (
+                            {data.activeVoyages.slice(0, 5).map((v: any) => (
                                 <li key={v.id}>
                                     <Link href={`/perjalanan/${v.id}`} className="block rounded-xl border border-[#E3E8F0] p-3 transition-colors hover:border-[#BA0C2F]/35">
                                         <div className="flex items-start justify-between gap-2">
@@ -212,10 +212,10 @@ export default function AdministratorDashboard({ data, user }: { data: any; user
             </div>
 
             <div className="mb-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
-                <Panel className="xl:col-span-2" title="Aktivitas Audit Terbaru" description="Perubahan data & konfigurasi terakhir" action={<SeeAll href="/audit" />}>
+                <Panel className="h-full xl:col-span-2" title="Aktivitas Audit Terbaru" description="4 terlihat, scroll hingga 8 aktivitas terbaru" action={<SeeAll href="/audit" />}>
                     <ActivityList items={data.recentActivities ?? []} />
                 </Panel>
-                <Panel title="Riwayat Login Terbaru" description="Aktivitas masuk pengguna" action={<SeeAll href="/audit?tab=login" />}>
+                <Panel title="Riwayat Login Terbaru" description="Aktivitas masuk pengguna" action={<SeeAll href="/audit?tab=login" />} className="h-full">
                     {(data.recentLogins ?? []).length ? (
                         <ul className="divide-y divide-[#F1F4F8]">
                             {data.recentLogins.map((h: any) => (

@@ -318,7 +318,7 @@ class DashboardController extends Controller
             'topReceivables' => $topReceivables,
             'topPayables' => $topPayables,
             'series' => $series,
-            'recentActivities' => $this->recentAudit([], 7),
+            'recentActivities' => $this->recentAudit([], 8),
         ];
     }
 
@@ -463,7 +463,7 @@ class DashboardController extends Controller
             'payroll' => $payroll,
             'leaveRequests' => $leaves,
             'certificates' => $certs,
-            'recentActivities' => $this->recentAudit(['crew', 'crew_certificate', 'office_employee', 'leave_request', 'training', 'payroll_entry', 'payroll_period', 'attendance', 'employee_letter'], 7),
+            'recentActivities' => $this->recentAudit(['crew', 'crew_certificate', 'office_employee', 'leave_request', 'training', 'payroll_entry', 'payroll_period', 'attendance', 'employee_letter'], 8),
         ];
     }
 
@@ -550,7 +550,7 @@ class DashboardController extends Controller
             ])->values()->all(),
             'movements' => $movements,
             'bbmTransactions' => $transactions,
-            'recentActivities' => $this->recentAudit(['inventory_item', 'inventory_movement', 'inventory_batch', 'bbm_product', 'bbm_transaction', 'purchase_order'], 7),
+            'recentActivities' => $this->recentAudit(['inventory_item', 'inventory_movement', 'inventory_batch', 'bbm_product', 'bbm_transaction', 'purchase_order'], 8),
         ];
     }
 
@@ -588,7 +588,7 @@ class DashboardController extends Controller
         })->values()->all();
 
         $activeVoyages = Voyage::with('vessel:id,vessel_name')->whereIn('voyage_status', $activeStatuses)
-            ->orderByDesc('planned_departure')->limit(6)->get()
+            ->orderByDesc('planned_departure')->limit(5)->get()
             ->map(function (Voyage $v) {
                 $total = VoyageChecklist::where('voyage_id', $v->id)->count();
                 $done = VoyageChecklist::where('voyage_id', $v->id)->where('completion_status', 'terpenuhi')->count();
@@ -653,7 +653,7 @@ class DashboardController extends Controller
             'expiringDocuments' => $expiringDocs,
             'fuel' => $fuel,
             'fuelSeries' => $fuelSeries,
-            'recentActivities' => $this->recentAudit(['voyage', 'vessel', 'fuel_log', 'vessel_condition', 'service', 'document', 'crew_assignment'], 7),
+            'recentActivities' => $this->recentAudit(['voyage', 'vessel', 'fuel_log', 'vessel_condition', 'service', 'document', 'crew_assignment'], 8),
         ];
     }
 
@@ -741,7 +741,7 @@ class DashboardController extends Controller
             'topReceivables' => $topReceivables,
             'topPayables' => $topPayables,
             'recentInvoices' => $recentInvoices,
-            'recentActivities' => $this->recentAudit(['invoice', 'bill', 'payment', 'bill_payment', 'journal_entry', 'cash_transaction', 'cash_account', 'purchase_order'], 7),
+            'recentActivities' => $this->recentAudit(['invoice', 'bill', 'payment', 'bill_payment', 'journal_entry', 'cash_transaction', 'cash_account', 'purchase_order'], 8),
         ];
     }
 
@@ -812,7 +812,7 @@ class DashboardController extends Controller
                 'storage_used' => $system['storage_used'] ?? null,
                 'server_time' => $system['server_time'] ?? null,
             ],
-            'recentActivities' => $this->recentAudit([], 6),
+            'recentActivities' => $this->recentAudit([], 8),
         ];
     }
 }

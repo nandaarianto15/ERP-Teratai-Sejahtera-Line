@@ -89,8 +89,8 @@ class OperationsController extends Controller
             'ready_for_departure', 'departed', 'in_transit', 'delayed',
         ];
         $vessels = Vessel::orderBy('vessel_name')->get([
-            'id', 'vessel_name', 'vessel_type', 'fuel_baseline_lph', 'last_lat', 'last_lng', 'last_position_at',
-            'operational_status', 'base_location',
+            'id', 'vessel_name', 'vessel_type', 'vessel_type_custom', 'mmsi', 'imo', 'fuel_baseline_lph',
+            'last_lat', 'last_lng', 'last_position_at', 'operational_status', 'base_location',
         ]);
         $vesselIds = $vessels->modelKeys();
         $conditionsByVessel = VesselCondition::whereIn('vessel_id', $vesselIds)
@@ -111,8 +111,10 @@ class OperationsController extends Controller
                     ->orderByDesc('latest.id')
                     ->limit(1);
             })->get()->keyBy('vessel_id');
-        $activeVoyages = Voyage::with('relationships')
-            ->whereIn('voyage_status', $activeStatuses)
+        // Perjalanan terkini per kapal: utamakan voyage yang masih aktif, lalu
+        // fallback ke voyage terakhir (mis. selesai/dibatalkan) bila tidak ada yang aktif.
+        $activePlaceholders = implode(',', array_fill(0, count($activeStatuses), '?'));
+        $relevantVoyages = Voyage::with('relationships')
             ->where(function ($query) use ($vesselIds) {
                 $query->whereIn('vessel_id', $vesselIds)
                     ->orWhereHas('relationships', function ($relationshipQuery) use ($vesselIds) {
@@ -120,9 +122,10 @@ class OperationsController extends Controller
                             ->orWhereIn('barge_id', $vesselIds);
                     });
             })
+            ->orderByRaw("CASE WHEN voyage_status IN ({$activePlaceholders}) THEN 0 ELSE 1 END", $activeStatuses)
             ->orderByDesc('planned_departure')->orderByDesc('id')->get();
         $voyagesByVessel = collect();
-        foreach ($activeVoyages as $voyage) {
+        foreach ($relevantVoyages as $voyage) {
             $relatedVesselIds = collect([$voyage->vessel_id])
                 ->merge($voyage->relationships->flatMap(fn ($relationship) => [
                     $relationship->tugboat_id,
@@ -142,6 +145,8 @@ class OperationsController extends Controller
             'vessel_name' => $vessel->vessel_name,
             'vessel_type' => $vessel->vessel_type,
             'vessel_type_custom' => $vessel->vessel_type_custom,
+            'mmsi' => $vessel->mmsi,
+            'imo' => $vessel->imo,
             'fuel_baseline_lph' => $vessel->fuel_baseline_lph,
             'last_lat' => $vessel->last_lat,
             'last_lng' => $vessel->last_lng,
@@ -155,6 +160,7 @@ class OperationsController extends Controller
             ]),
             'voyage' => $voyagesByVessel->get($vessel->id)?->only([
                 'id', 'voyage_code', 'voyage_status', 'origin', 'destination',
+                'planned_departure', 'estimated_arrival', 'actual_departure', 'actual_arrival', 'updated_at',
             ]),
         ]);
 
@@ -217,6 +223,23 @@ class OperationsController extends Controller
 
     public function vesselHistory(Vessel $vessel)
     {
+        $activeStatuses = [
+            'planned', 'document_preparation', 'internal_review', 'awaiting_external_approval',
+            'ready_for_departure', 'departed', 'in_transit', 'delayed',
+        ];
+        $activePlaceholders = implode(',', array_fill(0, count($activeStatuses), '?'));
+        $vesselVoyages = Voyage::where(function ($query) use ($vessel) {
+            $query->where('vessel_id', $vessel->id)
+                ->orWhereHas('relationships', function ($relationshipQuery) use ($vessel) {
+                    $relationshipQuery->where('tugboat_id', $vessel->id)
+                        ->orWhere('barge_id', $vessel->id);
+                });
+        })
+            ->orderByRaw("CASE WHEN voyage_status IN ({$activePlaceholders}) THEN 0 ELSE 1 END", $activeStatuses)
+            ->orderByDesc('planned_departure')->orderByDesc('id')
+            ->get();
+        $latestVoyage = $vesselVoyages->first();
+
         return response()->json([
             'conditions' => VesselCondition::with('user')
                 ->where('vessel_id', $vessel->id)
@@ -284,8 +307,45 @@ class OperationsController extends Controller
                     'stok_kantor' => InventoryBalance::where('item_id', $item->id)
                         ->where('location_type', 'kantor')->sum('qty'),
                 ]),
-            'voyages' => Voyage::where('vessel_id', $vessel->id)
-                ->orderByDesc('id')->get(['id', 'voyage_code', 'vessel_id']),
+            'voyages' => $vesselVoyages->map(fn ($voyage) => [
+                'id' => $voyage->id,
+                'voyage_code' => $voyage->voyage_code,
+                'vessel_id' => $voyage->vessel_id,
+                'voyage_status' => $voyage->voyage_status,
+                'origin' => $voyage->origin,
+                'destination' => $voyage->destination,
+            ])->values(),
+            'currentVoyage' => $latestVoyage ? [
+                'id' => $latestVoyage->id,
+                'voyage_code' => $latestVoyage->voyage_code,
+                'voyage_status' => $latestVoyage->voyage_status,
+                'origin' => $latestVoyage->origin,
+                'destination' => $latestVoyage->destination,
+                'activity_type' => $latestVoyage->activity_type,
+                'planned_departure' => $latestVoyage->planned_departure,
+                'estimated_arrival' => $latestVoyage->estimated_arrival,
+                'actual_departure' => $latestVoyage->actual_departure,
+                'actual_arrival' => $latestVoyage->actual_arrival,
+                'updated_at' => $latestVoyage->updated_at,
+            ] : null,
+            'voyageEvents' => $latestVoyage
+                ? $latestVoyage->events()->with('user')->orderBy('occurred_at')->orderBy('id')->get()
+                    ->map(fn ($event) => [
+                        'id' => $event->id,
+                        'event_type' => $event->event_type,
+                        'occurred_at' => $event->occurred_at,
+                        'user_name' => $event->user?->name ?? ($event->payload['user_name'] ?? null),
+                        'source' => $event->source,
+                        'description' => $event->description,
+                        'payload' => $event->payload,
+                        'from_status' => $event->payload['from'] ?? null,
+                        'to_status' => $event->payload['to'] ?? null,
+                        'from_label' => $event->payload['from_label'] ?? null,
+                        'to_label' => $event->payload['to_label'] ?? null,
+                        'reason' => $event->payload['reason'] ?? null,
+                        'is_backward' => (bool) ($event->payload['is_backward'] ?? false),
+                    ])->values()
+                : [],
         ]);
     }
 

@@ -67,7 +67,7 @@ export default function FinanceDashboard({ data, user }: { data: any; user: any 
         <>
             <DashHero
                 eyebrow="Dashboard Finance"
-                title={`Selamat datang, ${user?.name ?? 'Finance'}`}
+                title="Ringkasan Keuangan"
                 subtitle="Pantau saldo kas & bank, piutang, hutang, arus kas, aging, serta kinerja pendapatan dan biaya perusahaan."
                 icon={Landmark}
                 accent="#15803D"
@@ -201,7 +201,7 @@ export default function FinanceDashboard({ data, user }: { data: any; user: any 
             </div>
 
             <div className="mb-5">
-                <Panel title="Aktivitas Keuangan Terbaru" description="Jejak audit transaksi & jurnal">
+                <Panel title="Aktivitas Keuangan Terbaru" description="4 terlihat, scroll hingga 8 aktivitas terbaru">
                     <ActivityList items={data.recentActivities ?? []} empty="Belum ada aktivitas keuangan." />
                 </Panel>
             </div>

@@ -47,7 +47,7 @@ export default function DirekturDashboard({ data, user }: { data: any; user: any
         <>
             <DashHero
                 eyebrow="Dashboard Direktur"
-                title={`Selamat datang, ${user?.name ?? 'Direktur'}`}
+                title="Ringkasan Eksekutif"
                 subtitle="Ringkasan eksekutif perusahaan: fokus utama pada kinerja keuangan, kas & bank, piutang/hutang, dilengkapi persetujuan, armada, voyage, dan SDM."
                 icon={ShieldCheck}
                 right={
@@ -82,7 +82,7 @@ export default function DirekturDashboard({ data, user }: { data: any; user: any
 
             <div className="mb-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
                 <Panel
-                    className="xl:col-span-2"
+                    className="h-full xl:col-span-2"
                     title="Antrean Persetujuan"
                     description="Dokumen under review dan voyage internal review yang menunggu keputusan Direktur/Administrator."
                     action={<SeeAll href="/persetujuan" />}
@@ -94,7 +94,7 @@ export default function DirekturDashboard({ data, user }: { data: any; user: any
                                 <StatusPill tone={(approvals.documents?.length ?? 0) > 0 ? 'warning' : 'success'}>{approvals.documents?.length ?? 0} menunggu</StatusPill>
                             </div>
                             {approvals.documents?.length ? (
-                                <ul className="space-y-2">
+                                <ul className="max-h-[240px] space-y-2 overflow-y-auto pr-1 [scrollbar-width:thin]">
                                     {approvals.documents.map((d: any) => (
                                         <li key={d.id}>
                                             <Link href={d.url} className="block rounded-xl border border-[#E3E8F0] p-3 transition-colors hover:border-[#BA0C2F]/35 hover:bg-[#FDF9FA]">
@@ -114,7 +114,7 @@ export default function DirekturDashboard({ data, user }: { data: any; user: any
                                 <StatusPill tone={(approvals.voyages?.length ?? 0) > 0 ? 'warning' : 'success'}>{approvals.voyages?.length ?? 0} menunggu</StatusPill>
                             </div>
                             {approvals.voyages?.length ? (
-                                <ul className="space-y-2">
+                                <ul className="max-h-[240px] space-y-2 overflow-y-auto pr-1 [scrollbar-width:thin]">
                                     {approvals.voyages.map((v: any) => (
                                         <li key={v.id}>
                                             <Link href={v.url} className="block rounded-xl border border-[#E3E8F0] p-3 transition-colors hover:border-[#BA0C2F]/35 hover:bg-[#FDF9FA]">
@@ -131,8 +131,8 @@ export default function DirekturDashboard({ data, user }: { data: any; user: any
                     </div>
                 </Panel>
 
-                <Panel title="Kesiapan Armada" description="Kelengkapan dokumen & status operasional" action={<SeeAll href="/armada" />}>
-                    <div className="space-y-4">
+                <Panel title="Kesiapan Armada" description="Kelengkapan dokumen & status operasional" action={<SeeAll href="/armada" />} className="h-full">
+                    <div className="max-h-[340px] space-y-4 overflow-y-auto pr-1 [scrollbar-width:thin]">
                         {(data.vessels ?? []).map((v: any) => (
                             <Link key={v.id} href={`/armada/${v.id}`} className="block rounded-xl border border-[#E3E8F0] p-3 transition-colors hover:border-[#BA0C2F]/35">
                                 <div className="flex items-start justify-between gap-2">
@@ -155,7 +155,7 @@ export default function DirekturDashboard({ data, user }: { data: any; user: any
             </div>
 
             <div className="mb-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
-                <Panel className="xl:col-span-2" title="Perjalanan Aktif" description="Progres checklist voyage berjalan" action={<SeeAll href="/perjalanan" />}>
+                <Panel className="h-full xl:col-span-2" title="Perjalanan Aktif" description="Maksimal 5 voyage terkini" action={<SeeAll href="/perjalanan" />}>
                     {(data.activeVoyages ?? []).length ? (
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[620px] text-left">
@@ -191,7 +191,7 @@ export default function DirekturDashboard({ data, user }: { data: any; user: any
                     )}
                 </Panel>
 
-                <Panel title="Aktivitas Terbaru" description="Jejak audit lintas modul" action={<SeeAll href="/audit" />}>
+                <Panel title="Aktivitas Terbaru" description="4 terlihat, scroll hingga 8 aktivitas terbaru" action={<SeeAll href="/audit" />} className="h-full">
                     <ActivityList items={data.recentActivities ?? []} />
                 </Panel>
             </div>

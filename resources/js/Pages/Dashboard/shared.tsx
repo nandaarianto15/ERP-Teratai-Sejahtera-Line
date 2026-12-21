@@ -191,25 +191,49 @@ export interface ActivityRow {
     timestamp?: string | null;
 }
 
-export function ActivityList({ items, empty = 'Belum ada aktivitas.' }: { items: ActivityRow[]; empty?: string }) {
+export function ActivityList({
+    items,
+    empty = 'Belum ada aktivitas.',
+    visibleCount = 4,
+    maxItems = 8,
+}: {
+    items: ActivityRow[];
+    empty?: string;
+    /** Jumlah baris yang terlihat tanpa scroll. */
+    visibleCount?: number;
+    /** Batas maksimum data yang ditampilkan (sisanya dapat di-scroll). */
+    maxItems?: number;
+}) {
     if (!items || items.length === 0) return <EmptyLine>{empty}</EmptyLine>;
+    const rows = items.slice(0, maxItems);
+    const scrollable = rows.length > visibleCount;
+    const rowHeight = 92;
+
     return (
-        <ul className="divide-y divide-[#F1F4F8]">
-            {items.map((a) => (
-                <li key={a.id} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
-                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#BA0C2F]" />
-                    <div className="min-w-0 flex-1">
-                        <p className="text-[12.5px] leading-snug text-[#111827]">
-                            <span className="font-semibold">{a.user_name ?? 'Sistem'}</span>{' '}
-                            <span className="text-[#5B6474]">{a.action}</span>
-                            {a.entity_type ? <span className="text-[#5B6474]"> · {a.entity_type}</span> : null}
-                        </p>
-                        {a.summary && <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-relaxed text-[#5B6474]">{a.summary}</p>}
-                        <p className="mt-0.5 font-mono text-[10px] text-[#8A94A6]">{dateTime(a.timestamp)}</p>
-                    </div>
-                </li>
-            ))}
-        </ul>
+        <div
+            className={scrollable ? 'overflow-y-auto pr-1 [scrollbar-width:thin]' : ''}
+            style={scrollable ? { maxHeight: `${visibleCount * rowHeight}px` } : undefined}
+        >
+            <ul className="divide-y divide-[#F1F4F8]">
+                {rows.map((a) => (
+                    <li
+                        key={a.id}
+                        className={`flex items-start gap-3 overflow-hidden py-2.5 first:pt-0 last:pb-0 ${scrollable ? 'h-[92px]' : ''}`}
+                    >
+                        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#BA0C2F]" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-[12.5px] leading-snug text-[#111827]">
+                                <span className="font-semibold">{a.user_name ?? 'Sistem'}</span>{' '}
+                                <span className="text-[#5B6474]">{a.action}</span>
+                                {a.entity_type ? <span className="text-[#5B6474]"> · {a.entity_type}</span> : null}
+                            </p>
+                            {a.summary && <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-relaxed text-[#5B6474]">{a.summary}</p>}
+                            <p className="mt-0.5 font-mono text-[10px] text-[#8A94A6]">{dateTime(a.timestamp)}</p>
+                        </div>
+                    </li>
+                ))}
+            </ul>
+        </div>
     );
 }
 

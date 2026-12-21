@@ -40,7 +40,7 @@ import {
 } from 'lucide-react';
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react';
 import { divIcon } from 'leaflet';
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Button, Col, Divider, Input, InputNumber, Progress, Row, Select as AntSelect, Skeleton, Switch, Tag, Timeline, Tooltip, Typography } from 'antd';
 
@@ -302,6 +302,156 @@ const FUEL_TEXT: Record<string, string> = {
     tidak_normal: 'Tidak Normal',
 };
 
+const VOYAGE_STATUS_TONES: Record<string, BadgeTone> = {
+    draft: 'neutral',
+    planned: 'info',
+    document_preparation: 'warning',
+    internal_review: 'info',
+    awaiting_external_approval: 'warning',
+    ready_for_departure: 'success',
+    departed: 'info',
+    in_transit: 'info',
+    arrived: 'success',
+    voyage_closure: 'info',
+    completed: 'success',
+    delayed: 'danger',
+    cancelled: 'danger',
+};
+
+function voyageTone(status?: string | null): BadgeTone {
+    return VOYAGE_STATUS_TONES[String(status ?? '')] ?? 'neutral';
+}
+
+function voyageStatusLabel(status?: string | null): string {
+    if (!status) return 'Belum ada perjalanan';
+    return VOYAGE_STATUS_LABELS[status] ?? status;
+}
+
+function VesselPinIcon(color = '#BA0C2F') {
+    return divIcon({
+        className: 'fleet-vessel-pin',
+        html: `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 48 60" aria-hidden="true"><path d="M24 3 4 55 24 43 44 55Z" fill="${color}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>`,
+        iconSize: [26, 34],
+        iconAnchor: [13, 17],
+        popupAnchor: [0, -14],
+    });
+}
+
+/** Peta kecil: hanya menampilkan posisi kapal yang sedang dibuka. */
+function MiniVesselMap({
+    position,
+    vesselName,
+    statusLabel,
+    className = 'h-[230px]',
+}: {
+    position: [number, number] | null;
+    vesselName: string;
+    statusLabel?: string;
+    className?: string;
+}) {
+    if (!position) {
+        return (
+            <div className={`flex items-center justify-center rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] text-xs text-[#5B6474] ${className}`}>
+                Posisi kapal belum tercatat.
+            </div>
+        );
+    }
+
+    return (
+        <div className={`relative overflow-hidden rounded-xl border border-[#E3E8F0] ${className}`} style={{ isolation: 'isolate' }}>
+            <MapContainer
+                key={`mini-${vesselName}-${position[0]}-${position[1]}`}
+                center={position}
+                zoom={13}
+                style={{ height: '100%', width: '100%' }}
+                scrollWheelZoom={false}
+            >
+                <TileLayer
+                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                />
+                <MapResize trigger={`${position[0]},${position[1]}`} />
+                <Marker position={position} icon={VesselPinIcon()}>
+                    <Popup>
+                        <div className="min-w-[170px] text-xs">
+                            <strong className="text-[#111827]">{vesselName}</strong>
+                            <p className="mt-0.5 text-[11px] text-[#5B6474]">{statusLabel ?? 'Status perjalanan terkini'}</p>
+                            <p className="mt-1 font-mono text-[10px] text-[#5B6474]">
+                                {Number(position[0]).toFixed(5)}, {Number(position[1]).toFixed(5)}
+                            </p>
+                        </div>
+                    </Popup>
+                </Marker>
+            </MapContainer>
+        </div>
+    );
+}
+
+function PickerMapEvents({ onChange }: { onChange: (lat: number, lng: number) => void }) {
+    useMapEvents({
+        click(event) {
+            onChange(Number(event.latlng.lat.toFixed(6)), Number(event.latlng.lng.toFixed(6)));
+        },
+    });
+    return null;
+}
+
+function PickerMapSync({ position }: { position: [number, number] }) {
+    const map = useMap();
+    useEffect(() => {
+        const center = map.getCenter();
+        if (Math.abs(center.lat - position[0]) > 0.000002 || Math.abs(center.lng - position[1]) > 0.000002) {
+            map.panTo(position, { animate: true });
+        }
+    }, [map, position[0], position[1]]);
+    return null;
+}
+
+/** Peta interaktif untuk update posisi: klik peta atau geser pin. */
+function DraggablePositionMap({
+    position,
+    onChange,
+}: {
+    position: [number, number] | null;
+    onChange: (lat: number, lng: number) => void;
+}) {
+    const fallback: [number, number] = [-0.502, 117.153];
+    const center = position ?? fallback;
+
+    return (
+        <div className="relative h-[250px] overflow-hidden rounded-xl border border-[#E3E8F0]" style={{ isolation: 'isolate' }}>
+            <MapContainer
+                center={center}
+                zoom={13}
+                style={{ height: '100%', width: '100%' }}
+                scrollWheelZoom={false}
+            >
+                <TileLayer
+                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                />
+                <MapResize trigger={position ? `${position[0]},${position[1]}` : 'empty'} />
+                <PickerMapEvents onChange={onChange} />
+                <PickerMapSync position={center} />
+                <Marker
+                    position={center}
+                    draggable
+                    icon={VesselPinIcon('#00205B')}
+                    eventHandlers={{
+                        dragend: (event: any) => {
+                            const latLng = event.target.getLatLng();
+                            onChange(Number(latLng.lat.toFixed(6)), Number(latLng.lng.toFixed(6)));
+                        },
+                    }}
+                />
+            </MapContainer>
+            <div className="pointer-events-none absolute left-3 top-3 z-[500] rounded-md border border-[#E3E8F0] bg-white/95 px-2 py-1 text-[10px] font-medium text-[#5B6474] shadow-sm">
+                Klik peta atau geser pin
+            </div>
+        </div>
+    );
+}
+
 function MapFocus({ position }: { position: [number, number] | null }) {
     const map = useMap();
 
@@ -376,11 +526,12 @@ function FleetVesselMarker({
                                 ? vessel.vessel_type_custom
                                 : String(vessel.vessel_type).replaceAll('_', ' ')}
                             {' · '}
-                            {vessel.ais_data
-                                ? vessel.ais_data.estimated
-                                    ? 'AIS estimasi'
-                                    : 'AIS Sync'
-                                : 'Posisi manual'}                        </p>
+                            {vessel.source === 'fleet'
+                                ? voyageStatusLabel(vessel.voyage?.voyage_status)
+                                : vessel.ais_data
+                                  ? 'AIS External'
+                                  : 'Posisi manual'}
+                        </p>
                     </div>
 
                     <div className="border-y border-[#E3E8F0] py-2">
@@ -599,7 +750,9 @@ export default function OperationsIndex({
         conditions: Array<Record<string, any>>;
         services: Array<Record<string, any>>;
         logs: Array<Record<string, any>>;
-    }>({ conditions: [], services: [], logs: [] });
+        currentVoyage: Record<string, any> | null;
+        voyageEvents: Array<Record<string, any>>;
+    }>({ conditions: [], services: [], logs: [], currentVoyage: null, voyageEvents: [] });
     const [historyItems, setHistoryItems] = useState<Array<Record<string, any>>>([]);
     const [historyVoyages, setHistoryVoyages] = useState<Array<Record<string, any>>>([]);
     const [historyLoading, setHistoryLoading] = useState(false);
@@ -635,6 +788,21 @@ export default function OperationsIndex({
         selectedVessel?.last_lng !== null && selectedVessel?.last_lng !== undefined
             ? [Number(selectedVessel.last_lat), Number(selectedVessel.last_lng)]
             : null;
+    const activeVoyage = vesselHistory.currentVoyage ?? selectedVessel?.voyage ?? null;
+    const currentVoyageEvents = vesselHistory.voyageEvents ?? [];
+    let currentStatusEventIdx = -1;
+    currentVoyageEvents.forEach((event, index) => {
+        if (activeVoyage?.voyage_status && event.to_status === activeVoyage.voyage_status) currentStatusEventIdx = index;
+    });
+    if (currentStatusEventIdx < 0 && currentVoyageEvents.length > 0) currentStatusEventIdx = currentVoyageEvents.length - 1;
+    const parsedPositionLat = positionForm.lat !== '' ? Number(positionForm.lat) : NaN;
+    const parsedPositionLng = positionForm.lng !== '' ? Number(positionForm.lng) : NaN;
+    const positionPreview: [number, number] | null =
+        Number.isFinite(parsedPositionLat) && Number.isFinite(parsedPositionLng) &&
+        parsedPositionLat >= -90 && parsedPositionLat <= 90 &&
+        parsedPositionLng >= -180 && parsedPositionLng <= 180
+            ? [parsedPositionLat, parsedPositionLng]
+            : focusedPosition;
     
     // Data fusion: combine fleet vessels with AIS data
     const displayVessels: FleetVessel[] = useMemo(() => {
@@ -780,6 +948,8 @@ export default function OperationsIndex({
                     conditions: result.conditions ?? [],
                     services: result.services ?? [],
                     logs: result.logs ?? [],
+                    currentVoyage: result.currentVoyage ?? null,
+                    voyageEvents: result.voyageEvents ?? [],
                 });
                 setHistoryItems(result.items ?? []);
                 setHistoryVoyages(result.voyages ?? []);
@@ -908,6 +1078,7 @@ export default function OperationsIndex({
             lng: vessel.last_lng === null || vessel.last_lng === undefined ? '' : String(vessel.last_lng),
         });
         setPositionErrors({});
+        setVesselHistory({ conditions: [], services: [], logs: [], currentVoyage: null, voyageEvents: [] });
     };
 
     const submitPosition = (e: FormEvent) => {
@@ -1220,9 +1391,9 @@ export default function OperationsIndex({
                                                     {v.source === 'ais_external' && (
                                                         <Badge tone="info" className="shrink-0 !text-[10px]">AIS External</Badge>
                                                     )}
-                                                    {v.ais_data && v.source === 'fleet' && (
-                                                        <Badge tone={v.ais_data.estimated ? 'neutral' : 'success'} className="shrink-0 !text-[10px]">
-                                                            {v.ais_data.estimated ? 'AIS Estimasi' : 'AIS Sync'}
+                                                    {v.source === 'fleet' && (
+                                                        <Badge tone={voyageTone(v.voyage?.voyage_status)} className="shrink-0 !text-[10px]">
+                                                            {voyageStatusLabel(v.voyage?.voyage_status)}
                                                         </Badge>
                                                     )}
                                                 </div>
@@ -1232,16 +1403,15 @@ export default function OperationsIndex({
                                                         : (v.vessel_type === 'lainnya' && v.vessel_type_custom
                                                             ? v.vessel_type_custom
                                                             : String(v.vessel_type).replaceAll('_', ' '))}
-                                                    {v.ais_data ? (
-                                                        <>
-                                                            {' · '}{Number(v.ais_data.speed ?? 0).toFixed(1)} kn · {Math.round(Number(v.ais_data.course ?? 0))}°
-                                                            {v.ais_data.destination ? ` · ${v.ais_data.destination}` : ''}
-                                                        </>
-                                                    ) : v.voyage ? (
-                                                        ` · ${v.voyage.voyage_code} · ${v.voyage.origin} - ${v.voyage.destination}`
-                                                    ) : (
-                                                        ' · Tidak ada perjalanan aktif'
-                                                    )}
+                                                    {v.source === 'fleet' ? (
+                                                        v.voyage ? (
+                                                            ` · ${v.voyage.voyage_code} · ${v.voyage.origin} - ${v.voyage.destination}`
+                                                        ) : (
+                                                            ' · Belum ada perjalanan'
+                                                        )
+                                                    ) : v.ais_data?.destination ? (
+                                                        ` · ${v.ais_data.destination}`
+                                                    ) : null}
                                                 </div>
                                                 <div className="mt-1.5 flex min-w-0 items-center gap-2.5 text-[11px] text-[#5B6474]">
                                                     {v.source === 'fleet' && (
@@ -1249,9 +1419,9 @@ export default function OperationsIndex({
                                                             {String(v.operational_status ?? '-').replaceAll('_', ' ')}
                                                         </span>
                                                     )}
-                                                    {v.voyage?.voyage_status && (
+                                                    {v.voyage?.planned_departure && (
                                                         <span className="shrink-0 font-medium text-[#00205B]">
-                                                            {VOYAGE_STATUS_LABELS[v.voyage.voyage_status] ?? v.voyage.voyage_status}
+                                                            {formatDate(v.voyage.planned_departure)}
                                                         </span>
                                                     )}
                                                     <span className="truncate font-mono tabular-nums">
@@ -1298,11 +1468,11 @@ export default function OperationsIndex({
                             setSelectedVesselId(null);
                             setEntryModal(null);
                         }}
-                        fullScreen
+                        maxWidth="5xl"
                     >
                         {selectedVessel && (
                             <div className="min-h-full bg-[#F8FAFC]">
-                                <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+                                <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
                                     <div className="overflow-hidden rounded-3xl border border-[#E3E8F0] bg-white shadow-[0_18px_45px_-35px_rgba(17,24,39,0.45)]">
                                         <div className="relative p-5 sm:p-6">
                                             <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-[#BA0C2F]/5 blur-2xl" />
@@ -1327,13 +1497,15 @@ export default function OperationsIndex({
                                                             <Badge tone={selectedVessel.operational_status === 'aktif' ? 'success' : selectedVessel.operational_status === 'dalam_perbaikan' ? 'warning' : 'neutral'}>
                                                                 {String(selectedVessel.operational_status ?? '-').replaceAll('_', ' ')}
                                                             </Badge>
-                                                            {selectedDisplayVessel?.ais_data && (
-                                                                <Badge tone={selectedDisplayVessel.ais_data.estimated ? 'neutral' : 'success'}>
-                                                                    {selectedDisplayVessel.ais_data.estimated ? 'AIS Estimasi' : 'AIS Sync'}
+                                                            {activeVoyage ? (
+                                                                <Badge tone={voyageTone(activeVoyage.voyage_status)}>
+                                                                    {voyageStatusLabel(activeVoyage.voyage_status)}
                                                                 </Badge>
+                                                            ) : (
+                                                                <Badge tone="neutral">Belum ada perjalanan</Badge>
                                                             )}
-                                                            {selectedVessel.voyage && (
-                                                                <Badge tone="neutral">{selectedVessel.voyage.voyage_code}</Badge>
+                                                            {activeVoyage && (
+                                                                <Badge tone="neutral">{activeVoyage.voyage_code}</Badge>
                                                             )}
                                                         </div>
                                                     </div>
@@ -1406,10 +1578,16 @@ export default function OperationsIndex({
                                         />
                                         <VesselMetric
                                             icon={Navigation}
-                                            label="Status Navigasi"
-                                            value={selectedDisplayVessel ? navStatusFor(selectedDisplayVessel) : '-'}
-                                            sub="AIS / status perjalanan"
-                                            tone="navy"
+                                            label="Status Perjalanan"
+                                            value={voyageStatusLabel(activeVoyage?.voyage_status)}
+                                            sub={activeVoyage ? `${activeVoyage.voyage_code} · ${activeVoyage.origin} - ${activeVoyage.destination}` : 'Belum ada perjalanan'}
+                                            tone={
+                                                activeVoyage?.voyage_status === 'delayed' || activeVoyage?.voyage_status === 'cancelled'
+                                                    ? 'danger'
+                                                    : activeVoyage?.voyage_status === 'completed' || activeVoyage?.voyage_status === 'arrived'
+                                                      ? 'success'
+                                                      : 'navy'
+                                            }
                                         />
                                         <VesselMetric
                                             icon={Gauge}
@@ -1446,42 +1624,152 @@ export default function OperationsIndex({
                                         />
                                     </div>
 
-                                    <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-[#E3E8F0] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-                                        <div className="flex min-w-0 items-start gap-3">
-                                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00205B]/10 text-[#00205B]">
-                                                <Ship size={18} />
-                                            </span>
-                                            <div className="min-w-0">
-                                                <p className="font-mono text-[9.5px] font-medium uppercase tracking-[0.13em] text-[#5B6474]">
-                                                    Status Perjalanan
-                                                </p>
-                                                {selectedVessel.voyage ? (
-                                                    <>
-                                                        <p className="mt-0.5 truncate text-sm font-semibold text-[#111827]">
-                                                            {selectedVessel.voyage.voyage_code} · {selectedVessel.voyage.origin} - {selectedVessel.voyage.destination}
+                                    <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
+                                        <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)] xl:col-span-2">
+                                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                                <div className="flex min-w-0 items-start gap-3">
+                                                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00205B]/10 text-[#00205B]">
+                                                        <Ship size={18} />
+                                                    </span>
+                                                    <div className="min-w-0">
+                                                        <p className="font-mono text-[9.5px] font-medium uppercase tracking-[0.13em] text-[#5B6474]">
+                                                            Status Perjalanan Terkini
                                                         </p>
-                                                        <p className="mt-0.5 text-[11px] text-[#5B6474]">
-                                                            Status voyage: {VOYAGE_STATUS_LABELS[selectedVessel.voyage.voyage_status] ?? selectedVessel.voyage.voyage_status}
-                                                        </p>
-                                                    </>
+                                                        {activeVoyage ? (
+                                                            <>
+                                                                <p className="mt-0.5 truncate text-sm font-semibold text-[#111827]">
+                                                                    {activeVoyage.voyage_code} · {activeVoyage.origin} - {activeVoyage.destination}
+                                                                </p>
+                                                                <div className="mt-1 flex flex-wrap items-center gap-2">
+                                                                    <Badge tone={voyageTone(activeVoyage.voyage_status)}>
+                                                                        {voyageStatusLabel(activeVoyage.voyage_status)}
+                                                                    </Badge>
+                                                                    {activeVoyage.planned_departure && (
+                                                                        <span className="text-[11px] text-[#5B6474]">
+                                                                            Rencana berangkat: {formatDateTime(activeVoyage.planned_departure)}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            </>
+                                                        ) : (
+                                                            <p className="mt-0.5 text-sm font-semibold text-[#5B6474]">Belum ada perjalanan tercatat</p>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                                {activeVoyage && (
+                                                    <a
+                                                        href={`/perjalanan/${activeVoyage.id}`}
+                                                        className="btn btn-secondary btn-sm shrink-0"
+                                                    >
+                                                        Buka Voyage Management
+                                                    </a>
+                                                )}
+                                            </div>
+
+                                            <div className="mt-4 border-t border-[#E3E8F0] pt-3">
+                                                <div className="mb-2 flex items-center justify-between gap-2">
+                                                    <p className="text-xs font-semibold text-[#111827]">Riwayat Status Perjalanan</p>
+                                                    <span className="font-mono text-[10px] text-[#5B6474]">{currentVoyageEvents.length} kejadian</span>
+                                                </div>
+                                                {historyLoading ? (
+                                                    <Skeleton active paragraph={{ rows: 2 }} title={false} />
+                                                ) : currentVoyageEvents.length === 0 ? (
+                                                    <p className="rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] p-3 text-xs text-[#5B6474]">
+                                                        Belum ada riwayat perubahan status untuk perjalanan ini.
+                                                    </p>
                                                 ) : (
-                                                    <p className="mt-0.5 text-sm font-semibold text-[#5B6474]">Tidak ada perjalanan aktif</p>
+                                                    <div className="max-h-[270px] overflow-y-auto pr-1 [scrollbar-width:thin]">
+                                                        <Timeline
+                                                            items={currentVoyageEvents.map((event, index) => {
+                                                                const fromLabel = event.from_label || (event.from_status ? (VOYAGE_STATUS_LABELS[event.from_status] ?? event.from_status) : null);
+                                                                const toLabel = event.to_label || (event.to_status ? (VOYAGE_STATUS_LABELS[event.to_status] ?? event.to_status) : null);
+                                                                const hasStatusChange = Boolean(fromLabel && toLabel);
+                                                                const isBackward = Boolean(event.is_backward);
+                                                                const isCurrent = index === currentStatusEventIdx;
+                                                                const reason = event.reason || event.payload?.reason || null;
+                                                                return {
+                                                                    color: isCurrent ? '#BA0C2F' : isBackward ? '#B45309' : '#94A3B8',
+                                                                    children: (
+                                                                        <div
+                                                                            className={`rounded-xl border p-3 ${
+                                                                                isCurrent
+                                                                                    ? 'border-[#BA0C2F]/30 bg-[#FBEAEE]/50 shadow-[0_1px_2px_rgba(186,12,47,0.08)]'
+                                                                                    : 'border-transparent bg-transparent'
+                                                                            }`}
+                                                                        >
+                                                                            <div className="flex flex-wrap items-center gap-2">
+                                                                                <p className={`text-sm font-semibold ${isCurrent ? 'text-[#BA0C2F]' : 'text-[#111827]'}`}>
+                                                                                    {hasStatusChange ? (isBackward ? 'Status Dimundurkan' : 'Perubahan Status') : event.description}
+                                                                                </p>
+                                                                                {isCurrent && (
+                                                                                    <span className="rounded-full bg-[#BA0C2F] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+                                                                                        Status Terkini
+                                                                                    </span>
+                                                                                )}
+                                                                                {isBackward && !isCurrent && (
+                                                                                    <span className="rounded bg-[#B45309]/15 px-2 py-0.5 text-[11px] font-semibold text-[#B45309]">
+                                                                                        Status Mundur
+                                                                                    </span>
+                                                                                )}
+                                                                            </div>
+                                                                            {hasStatusChange && (
+                                                                                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                                                                                    <span className="text-[#5B6474]">Status sebelumnya:</span>
+                                                                                    <span className="rounded bg-white px-2 py-0.5 font-medium text-[#111827] ring-1 ring-[#E3E8F0]">
+                                                                                        {fromLabel}
+                                                                                    </span>
+                                                                                    <span className="text-[#5B6474]">menjadi</span>
+                                                                                    <span className={`rounded px-2 py-0.5 font-semibold ${isCurrent ? 'bg-[#BA0C2F] text-white' : 'bg-[#BA0C2F]/10 text-[#BA0C2F]'}`}>
+                                                                                        {toLabel}
+                                                                                    </span>
+                                                                                </div>
+                                                                            )}
+                                                                            {reason && (
+                                                                                <p className="mt-1.5 rounded bg-[#F5F7FA] px-2.5 py-1.5 text-xs text-[#111827]">
+                                                                                    <span className="font-semibold text-[#5B6474]">Alasan: </span>
+                                                                                    {reason}
+                                                                                </p>
+                                                                            )}
+                                                                            <p className="mt-1 text-[11px] text-[#5B6474]">
+                                                                                {formatDateTime(event.occurred_at)} · Pelaku: {event.user_name ?? 'Sistem'}
+                                                                            </p>
+                                                                        </div>
+                                                                    ),
+                                                                };
+                                                            })}
+                                                        />
+                                                    </div>
                                                 )}
                                             </div>
                                         </div>
-                                        {selectedVessel.voyage && (
-                                            <Badge
-                                                tone={
-                                                    selectedVessel.voyage.voyage_status === 'cancelled' || selectedVessel.voyage.voyage_status === 'delayed'
-                                                        ? 'danger'
-                                                        : selectedVessel.voyage.voyage_status === 'completed'
-                                                            ? 'success'
-                                                            : 'info'
-                                                }
-                                            >
-                                                {VOYAGE_STATUS_LABELS[selectedVessel.voyage.voyage_status] ?? selectedVessel.voyage.voyage_status}
-                                            </Badge>
-                                        )}
+
+                                        <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                            <div className="mb-3 flex items-start justify-between gap-2">
+                                                <div className="flex items-center gap-2.5">
+                                                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#BA0C2F]/10 text-[#BA0C2F]">
+                                                        <MapPin size={17} />
+                                                    </span>
+                                                    <div>
+                                                        <h4 className="text-sm font-semibold text-[#111827]">Posisi Kapal</h4>
+                                                        <p className="text-[11px] text-[#5B6474]">Peta khusus {selectedVessel.vessel_name}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <MiniVesselMap
+                                                position={focusedPosition}
+                                                vesselName={selectedVessel.vessel_name}
+                                                statusLabel={voyageStatusLabel(activeVoyage?.voyage_status)}
+                                                className="h-[230px]"
+                                            />
+                                            <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-[#5B6474]">
+                                                <span className="font-mono tabular-nums">
+                                                    {focusedPosition
+                                                        ? `${focusedPosition[0].toFixed(5)}, ${focusedPosition[1].toFixed(5)}`
+                                                        : 'Belum ada koordinat'}
+                                                </span>
+                                                <span>{relativeTimeId(selectedVessel.last_position_at)}</span>
+                                            </div>
+                                        </div>
                                     </div>
 
                                     <section className="mt-6">
@@ -1704,35 +1992,60 @@ export default function OperationsIndex({
                                                     </p>
                                                 </div>
                                             </div>
-                                            <form onSubmit={submitPosition} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
-                                                {(['lat', 'lng'] as const).map((field) => (
-                                                    <div key={field}>
-                                                        <label className="text-xs font-medium text-[#5B6474]">
-                                                            {field === 'lat' ? 'Latitude' : 'Longitude'}
-                                                        </label>
-                                                        <InputNumber
-                                                            type="number"
-                                                            step={0.000001}
-                                                            min={field === 'lat' ? -90 : -180}
-                                                            max={field === 'lat' ? 90 : 180}
-                                                            required
-                                                            value={positionForm[field] ? Number(positionForm[field]) : undefined}
-                                                            onChange={(value) => setPositionForm((current) => ({
-                                                                ...current,
-                                                                [field]: value !== null ? String(value) : '',
-                                                            }))}
-                                                            style={{ width: '100%' }}
-                                                            status={positionErrors[field] ? 'error' : undefined}
-                                                        />
-                                                        {positionErrors[field] && (
-                                                            <p className="mt-1 text-xs text-[#BA0C2F]">{positionErrors[field]}</p>
-                                                        )}
-                                                    </div>
-                                                ))}
-                                                <PrimaryButton type="submit" disabled={positionSaving}>
-                                                    {positionSaving ? 'Menyimpan...' : 'Perbarui Posisi'}
-                                                </PrimaryButton>
-                                            </form>
+                                            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                                                <div>
+                                                    <form onSubmit={submitPosition} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                                        {(['lat', 'lng'] as const).map((field) => (
+                                                            <div key={field}>
+                                                                <label className="text-xs font-medium text-[#5B6474]">
+                                                                    {field === 'lat' ? 'Latitude' : 'Longitude'}
+                                                                </label>
+                                                                <InputNumber
+                                                                    type="number"
+                                                                    step={0.000001}
+                                                                    min={field === 'lat' ? -90 : -180}
+                                                                    max={field === 'lat' ? 90 : 180}
+                                                                    required
+                                                                    value={positionForm[field] ? Number(positionForm[field]) : undefined}
+                                                                    onChange={(value) => {
+                                                                        setPositionForm((current) => ({
+                                                                            ...current,
+                                                                            [field]: value !== null ? String(value) : '',
+                                                                        }));
+                                                                        setPositionErrors({});
+                                                                    }}
+                                                                    style={{ width: '100%' }}
+                                                                    status={positionErrors[field] ? 'error' : undefined}
+                                                                />
+                                                                {positionErrors[field] && (
+                                                                    <p className="mt-1 text-xs text-[#BA0C2F]">{positionErrors[field]}</p>
+                                                                )}
+                                                            </div>
+                                                        ))}
+                                                        <div className="sm:col-span-2">
+                                                            <PrimaryButton type="submit" disabled={positionSaving} className="w-full sm:w-auto">
+                                                                {positionSaving ? 'Menyimpan...' : 'Perbarui Posisi'}
+                                                            </PrimaryButton>
+                                                        </div>
+                                                    </form>
+                                                    <p className="mt-3 text-[11px] leading-relaxed text-[#5B6474]">
+                                                        Anda juga dapat menggeser pin atau klik langsung pada peta di samping untuk mengisi koordinat secara otomatis.
+                                                    </p>
+                                                </div>
+                                                <div>
+                                                    <p className="mb-1.5 text-xs font-medium text-[#5B6474]">Preview Posisi di Peta</p>
+                                                    <DraggablePositionMap
+                                                        position={positionPreview}
+                                                        onChange={(lat, lng) => {
+                                                            setPositionForm({ lat: String(lat), lng: String(lng) });
+                                                            setPositionErrors({});
+                                                        }}
+                                                    />
+                                                    <p className="mt-1.5 font-mono text-[10.5px] text-[#5B6474]">
+                                                        Koordinat terpilih: {positionPreview ? `${positionPreview[0].toFixed(6)}, ${positionPreview[1].toFixed(6)}` : '-'}
+                                                    </p>
+                                                </div>
+                                            </div>
                                         </div>
                                     )}
 
