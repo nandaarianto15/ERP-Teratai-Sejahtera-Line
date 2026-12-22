@@ -57,14 +57,9 @@ class OperationsController extends Controller
      */
     private function laporanProps(): array
     {
-        $activeStatuses = [
-            'planned', 'document_preparation', 'internal_review', 'awaiting_external_approval',
-            'ready_for_departure', 'departed', 'in_transit', 'delayed',
-        ];
-
         return [
-            'reportVoyages' => Voyage::whereIn('voyage_status', $activeStatuses)
-                ->orderByDesc('planned_departure')->orderByDesc('id')->limit(50)
+            'reportVoyages' => Voyage::whereNotIn('voyage_status', ['completed', 'cancelled'])
+                ->orderByDesc('updated_at')->orderByDesc('planned_departure')->orderByDesc('id')->limit(50)
                 ->get(['id', 'voyage_code', 'vessel_id', 'voyage_status', 'origin', 'destination', 'dsr_mt', 'dsr_date', 'updated_at'])
                 ->map(fn ($v) => [
                     'id' => $v->id,
@@ -84,10 +79,6 @@ class OperationsController extends Controller
 
     private function posisiProps(): array
     {
-        $activeStatuses = [
-            'planned', 'document_preparation', 'internal_review', 'awaiting_external_approval',
-            'ready_for_departure', 'departed', 'in_transit', 'delayed',
-        ];
         $vessels = Vessel::orderBy('vessel_name')->get([
             'id', 'vessel_name', 'vessel_type', 'vessel_type_custom', 'mmsi', 'imo', 'fuel_baseline_lph',
             'last_lat', 'last_lng', 'last_position_at', 'operational_status', 'base_location',
@@ -113,7 +104,6 @@ class OperationsController extends Controller
             })->get()->keyBy('vessel_id');
         // Perjalanan terkini per kapal: utamakan voyage yang masih aktif, lalu
         // fallback ke voyage terakhir (mis. selesai/dibatalkan) bila tidak ada yang aktif.
-        $activePlaceholders = implode(',', array_fill(0, count($activeStatuses), '?'));
         $relevantVoyages = Voyage::with('relationships')
             ->where(function ($query) use ($vesselIds) {
                 $query->whereIn('vessel_id', $vesselIds)
@@ -122,8 +112,8 @@ class OperationsController extends Controller
                             ->orWhereIn('barge_id', $vesselIds);
                     });
             })
-            ->orderByRaw("CASE WHEN voyage_status IN ({$activePlaceholders}) THEN 0 ELSE 1 END", $activeStatuses)
-            ->orderByDesc('planned_departure')->orderByDesc('id')->get();
+            ->orderByRaw("CASE WHEN voyage_status NOT IN ('completed', 'cancelled') THEN 0 ELSE 1 END")
+            ->orderByDesc('updated_at')->orderByDesc('planned_departure')->orderByDesc('id')->get();
         $voyagesByVessel = collect();
         foreach ($relevantVoyages as $voyage) {
             $relatedVesselIds = collect([$voyage->vessel_id])
@@ -240,11 +230,6 @@ class OperationsController extends Controller
 
     public function vesselHistory(Vessel $vessel)
     {
-        $activeStatuses = [
-            'planned', 'document_preparation', 'internal_review', 'awaiting_external_approval',
-            'ready_for_departure', 'departed', 'in_transit', 'delayed',
-        ];
-        $activePlaceholders = implode(',', array_fill(0, count($activeStatuses), '?'));
         $vesselVoyages = Voyage::with('cargo')
             ->where(function ($query) use ($vessel) {
                 $query->where('vessel_id', $vessel->id)
@@ -253,8 +238,8 @@ class OperationsController extends Controller
                             ->orWhere('barge_id', $vessel->id);
                     });
             })
-            ->orderByRaw("CASE WHEN voyage_status IN ({$activePlaceholders}) THEN 0 ELSE 1 END", $activeStatuses)
-            ->orderByDesc('planned_departure')->orderByDesc('id')
+            ->orderByRaw("CASE WHEN voyage_status NOT IN ('completed', 'cancelled') THEN 0 ELSE 1 END")
+            ->orderByDesc('updated_at')->orderByDesc('planned_departure')->orderByDesc('id')
             ->get();
         $latestVoyage = $vesselVoyages->first();
         $workflow = app(\App\Services\VoyageWorkflowService::class);

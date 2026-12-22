@@ -37,7 +37,7 @@ class HrController extends Controller
         $tab = $request->string('tab')->toString() ?: 'abk';
 
         if ($tab === 'karyawan') {
-            return Inertia::render('Hr/Index', [
+            return $this->hrRender([
                 'tab' => $tab,
                 'employees' => OfficeEmployee::orderBy('name')->get()->map(fn ($e) => [
                     'id' => $e->id,
@@ -73,7 +73,7 @@ class HrController extends Controller
         }
 
         if ($tab === 'register') {
-            return Inertia::render('Hr/Index', [
+            return $this->hrRender([
                 'tab' => $tab,
                 'movements' => CrewMovement::with(['crew', 'vessel', 'replacementCrew'])
                     ->orderByDesc('movement_date')->orderByDesc('id')->limit(200)->get()
@@ -119,7 +119,7 @@ class HrController extends Controller
                 ->orderBy('name')->get()
                 ->map(fn ($c) => $this->mapCrew($c));
 
-            return Inertia::render('Hr/Index', [
+            return $this->hrRender([
                 'tab' => $tab,
                 'crews' => $kadets,
                 'vessels' => \App\Models\Vessel::orderBy('vessel_name')->get(['id', 'vessel_name']),
@@ -138,7 +138,7 @@ class HrController extends Controller
                     ->get()->groupBy(fn ($l) => $l->employee_type.':'.$l->employee_id)
                     ->map(fn ($rows) => (int) $rows->sum('days'));
 
-                return Inertia::render('Hr/Index', [
+                return $this->hrRender([
                     'tab' => $tab,
                     'employees' => $employees,
                     'leaveRequests' => $leaves->map(fn (LeaveRequest $l) => [
@@ -173,7 +173,7 @@ class HrController extends Controller
             }
 
             if ($tab === 'training') {
-                return Inertia::render('Hr/Index', [
+                return $this->hrRender([
                     'tab' => $tab,
                     'employees' => $employees,
                     'trainings' => Training::orderByDesc('date')->limit(200)->get()->map(fn (Training $t) => [
@@ -190,7 +190,7 @@ class HrController extends Controller
                 ]);
             }
 
-            return Inertia::render('Hr/Index', [
+            return $this->hrRender([
                 'tab' => 'letters',
                 'employees' => $employees,
                 'letters' => EmployeeLetter::orderByDesc('tanggal')->orderByDesc('id')->limit(200)->get()->map(fn (EmployeeLetter $l) => [
@@ -242,7 +242,7 @@ class HrController extends Controller
                     'device_occurred_at' => $l->device_occurred_at?->toIso8601String(),
                 ]);
 
-            return Inertia::render('Hr/Index', [
+            return $this->hrRender([
                 'tab' => $tab,
                 'horLogs' => $logs,
                 'horCrew' => Crew::where('status', 'aktif')->orderBy('name')->get(['id', 'name', 'rank']),
@@ -253,7 +253,7 @@ class HrController extends Controller
             ]);
         }
 
-        return Inertia::render('Hr/Index', [
+        return $this->hrRender([
             'tab' => $tab,
             'crews' => Crew::with(['certificates', 'assignments.vessel'])->orderBy('name')->get()->map(fn ($c) => $this->mapCrew($c)),
             'vessels' => \App\Models\Vessel::orderBy('vessel_name')->get(['id', 'vessel_name']),
@@ -277,6 +277,32 @@ class HrController extends Controller
                     ];
                 }),
         ]);
+    }
+
+    private function hrRender(array $props): Response
+    {
+        return Inertia::render('Hr/Index', array_merge([
+            'sdmStats' => $this->sdmStats(),
+        ], $props));
+    }
+
+    /**
+     * Ringkasan KPI SDM yang konsisten di seluruh tab (tidak ikut kosong saat pindah tab).
+     *
+     * @return array{crew_active:int,office_active:int,hor_logs_count:int,hor_non_compliant:int}
+     */
+    private function sdmStats(): array
+    {
+        $start = now()->startOfMonth()->toDateString();
+        $end = now()->endOfMonth()->toDateString();
+        $hor = HoursOfRestLog::whereBetween('log_date', [$start, $end]);
+
+        return [
+            'crew_active' => Crew::where('status', 'aktif')->count(),
+            'office_active' => OfficeEmployee::where('status', 'aktif')->count(),
+            'hor_logs_count' => (clone $hor)->count(),
+            'hor_non_compliant' => (clone $hor)->where('is_compliant', false)->count(),
+        ];
     }
 
     private function mapCrew(Crew $c): array

@@ -93,6 +93,35 @@ class VoyageWorkflowService
         'cancelled' => ['planned'],
     ];
 
+    /**
+     * Cari voyage aktif (belum selesai/dibatalkan) yang memakai salah satu kapal.
+     * Kapal dianggap terpakai bila menjadi vessel utama, tugboat, atau barge.
+     *
+     * @param  array<int, int|string|null>  $vesselIds
+     * @return \Illuminate\Support\Collection<int, Voyage>
+     */
+    public function activeVoyageConflicts(array $vesselIds, ?int $ignoreVoyageId = null)
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $vesselIds))));
+        if ($ids === []) {
+            return collect();
+        }
+
+        return Voyage::with(['vessel', 'relationships'])
+            ->whereNotIn('voyage_status', ['completed', 'cancelled'])
+            ->when($ignoreVoyageId, fn ($query) => $query->where('id', '!=', $ignoreVoyageId))
+            ->where(function ($query) use ($ids) {
+                $query->whereIn('vessel_id', $ids)
+                    ->orWhereHas('relationships', function ($relationshipQuery) use ($ids) {
+                        $relationshipQuery->whereIn('tugboat_id', $ids)
+                            ->orWhereIn('barge_id', $ids);
+                    });
+            })
+            ->orderByDesc('planned_departure')
+            ->orderByDesc('id')
+            ->get();
+    }
+
     public static function isBackwardTransition(string $from, string $to): bool
     {
         if ($from === 'ready_for_departure' && in_array($to, ['standby_bbm', 'filling_bbm'], true)) {

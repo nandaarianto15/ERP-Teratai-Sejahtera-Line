@@ -285,6 +285,19 @@ class TerataiSejahteraLinesTest extends TestCase
         $this->assertSame(0, \App\Models\Document::whereNotIn('category_id', \App\Models\DocumentCategory::pluck('id'))->count());
         $this->assertSame(0, \App\Models\InventoryBalance::whereNotIn('item_id', InventoryItem::pluck('id'))->count());
 
+        // Seeder sinkron dengan aturan bisnis: satu kapal satu voyage aktif,
+        // seluruh Monitoring BBM tertaut voyage + baseline, dan voyage terbaru terbaca di Operations.
+        $activeDuplicates = \Illuminate\Support\Facades\DB::table('voyages')
+            ->whereNotIn('voyage_status', ['completed', 'cancelled'])
+            ->select('vessel_id')
+            ->groupBy('vessel_id')
+            ->havingRaw('COUNT(*) > 1')
+            ->get();
+        $this->assertCount(0, $activeDuplicates);
+        $this->assertSame(0, FuelLog::whereNull('voyage_id')->count());
+        $this->assertSame(0, FuelLog::whereNull('baseline_lph_snapshot')->orWhere('baseline_lph_snapshot', '<=', 0)->count());
+        $this->assertGreaterThan(0, FuelLog::whereHas('voyage', fn ($query) => $query->where('voyage_status', 'in_transit'))->count());
+
         // Seeder aman dijalankan ulang (idempoten, tidak menggandakan data).
         $this->seed(\Database\Seeders\TerataiDataSeeder::class);
         foreach ($counts as $table => $count) {
@@ -543,6 +556,97 @@ class TerataiSejahteraLinesTest extends TestCase
             ->assertJsonPath('currentVoyage.transition_guidance.standby_bbm.preparation_checklist.0.key', 'standby_duration')
             ->assertJsonPath('currentVoyage.transition_guidance.standby_bbm.preparation_checklist.1.key', 'standby_location')
             ->assertJsonStructure(['currentVoyage' => ['allowed_transitions', 'transition_guidance'], 'statusOptions']);
+    }
+
+    public function test_sdm_karyawan_tab_keeps_kpi_counts_from_database(): void
+    {
+        \App\Models\Crew::create(['name' => 'ABK Satu', 'rank' => 'nakhoda', 'status' => 'aktif']);
+        \App\Models\Crew::create(['name' => 'ABK Dua', 'rank' => 'abk', 'status' => 'aktif']);
+        \App\Models\Crew::create(['name' => 'ABK Selesai', 'rank' => 'abk', 'status' => 'selesai']);
+        \App\Models\OfficeEmployee::create(['name' => 'Staf Satu', 'position' => 'Staf', 'status' => 'aktif']);
+        \App\Models\OfficeEmployee::create(['name' => 'Staf Dua', 'position' => 'Admin', 'status' => 'aktif']);
+        \App\Models\OfficeEmployee::create(['name' => 'Staf Keluar', 'position' => 'Admin', 'status' => 'keluar']);
+
+        $this->actingAs($this->user('hr'));
+
+        $this->get('/sdm?tab=karyawan')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Hr/Index')
+            ->where('tab', 'karyawan')
+            ->where('sdmStats.crew_active', 2)
+            ->where('sdmStats.office_active', 2)
+            ->has('employees', 3)
+            ->where('employees.0.name', 'Staf Dua'));
+
+        $this->get('/sdm?tab=abk')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('sdmStats.crew_active', 2)
+            ->where('sdmStats.office_active', 2));
+    }
+
+    public function test_analytics_full_pdf_export_works_and_batch_info_is_only_for_developer(): void
+    {
+        $range = '?from='.now()->startOfYear()->toDateString().'&to='.now()->toDateString();
+
+        $this->actingAs($this->user('direktur'));
+        $this->get('/analytics'.$range)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Analytics/Index')
+            ->where('canBatch', false)
+            ->where('canFullExport', true));
+
+        $pdf = $this->get('/analytics/export/pdf/lengkap'.$range);
+        $pdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $pdf->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF', (string) $pdf->getContent());
+
+        // Role non-lengkap tetap bisa mengunduh satu PDF berisi bagian yang diizinkan saja.
+        $this->actingAs($this->user('hr'));
+        $this->get('/analytics'.$range)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canBatch', false)
+            ->where('canFullExport', false));
+        $partialPdf = $this->get('/analytics/export/pdf/lengkap'.$range);
+        $partialPdf->assertOk();
+        $this->assertStringStartsWith('%PDF', (string) $partialPdf->getContent());
+
+        config(['dev.enabled' => true]);
+        $this->actingAs($this->user('developer'));
+        $this->get('/analytics'.$range)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canBatch', true));
+    }
+
+    public function test_voyage_creation_blocks_vessel_that_is_still_in_an_active_voyage(): void
+    {
+        $vessel = Vessel::create([
+            'vessel_name' => 'TB Aktif', 'vessel_type' => 'tugboat', 'navigation_type' => 'laut',
+            'operational_status' => 'aktif',
+        ]);
+        $activeVoyage = Voyage::create([
+            'voyage_code' => 'VYG-ACTIVE-0001', 'vessel_id' => $vessel->id, 'route_type' => 'laut',
+            'origin' => 'Samarinda', 'destination' => 'Bontang', 'planned_departure' => now()->addDay(),
+            'voyage_status' => 'standby_bbm', 'activity_type' => 'towing', 'person_in_charge' => 'Operator',
+        ]);
+
+        $this->actingAs($this->user('kepala_operasional'));
+
+        $this->get('/perjalanan/create')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Voyages/Create')
+            ->where('vessels.0.id', $vessel->id)
+            ->where('vessels.0.active_voyage.id', $activeVoyage->id)
+            ->where('vessels.0.active_voyage.voyage_code', 'VYG-ACTIVE-0001')
+            ->where('vessels.0.active_voyage.voyage_status', 'standby_bbm'));
+
+        $this->post('/perjalanan', [
+            'vessel_id' => $vessel->id,
+            'activity_type' => 'towing',
+            'tugboat_id' => $vessel->id,
+            'route_type' => 'laut',
+            'origin' => 'Samarinda',
+            'destination' => 'Bontang',
+            'planned_departure' => now()->addDay()->format('Y-m-d H:i:s'),
+            'person_in_charge' => 'Operator',
+            'commodity_type' => 'batu_bara',
+            'weight_ton' => 1000,
+        ])->assertSessionHasErrors('vessel_id');
+
+        $this->assertSame(1, Voyage::count());
     }
 
     public function test_operations_fuel_monitoring_syncs_with_voyage_and_fleet_baseline(): void

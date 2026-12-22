@@ -76,8 +76,68 @@ class VoyageController extends Controller
         $this->authorize('create', Voyage::class);
 
         return Inertia::render('Voyages/Create', [
-            'vessels' => Vessel::orderBy('vessel_name')->get(['id', 'vessel_name', 'vessel_type', 'vessel_type_custom', 'navigation_type']),
+            'vessels' => $this->vesselsForVoyageForm(),
             'customers' => Customer::orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     */
+    private function vesselsForVoyageForm(?int $ignoreVoyageId = null)
+    {
+        $vessels = Vessel::orderBy('vessel_name')
+            ->get(['id', 'vessel_name', 'vessel_type', 'vessel_type_custom', 'navigation_type']);
+        $conflicts = $this->workflow->activeVoyageConflicts($vessels->pluck('id')->all(), $ignoreVoyageId);
+
+        return $vessels->map(function (Vessel $vessel) use ($conflicts) {
+            $conflict = $conflicts->first(fn (Voyage $voyage) => (int) $voyage->vessel_id === (int) $vessel->id
+                || $voyage->relationships->contains(fn ($relationship) => (int) $relationship->tugboat_id === (int) $vessel->id
+                    || (int) $relationship->barge_id === (int) $vessel->id));
+
+            return [
+                ...$vessel->only(['id', 'vessel_name', 'vessel_type', 'vessel_type_custom', 'navigation_type']),
+                'active_voyage' => $conflict ? [
+                    'id' => $conflict->id,
+                    'voyage_code' => $conflict->voyage_code,
+                    'voyage_status' => $conflict->voyage_status,
+                    'status_label' => VoyageWorkflowService::statusLabel($conflict->voyage_status),
+                    'origin' => $conflict->origin,
+                    'destination' => $conflict->destination,
+                ] : null,
+            ];
+        });
+    }
+
+    /**
+     * @param  array<int, int|string|null>  $vesselIds
+     */
+    private function assertVesselsAvailableForVoyage(array $vesselIds, ?int $ignoreVoyageId = null): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $vesselIds))));
+        $conflicts = $this->workflow->activeVoyageConflicts($ids, $ignoreVoyageId);
+        if ($conflicts->isEmpty()) {
+            return;
+        }
+
+        $vesselNames = Vessel::whereIn('id', $ids)->pluck('vessel_name', 'id');
+        $lines = [];
+        foreach ($conflicts as $conflict) {
+            $relatedIds = collect([$conflict->vessel_id])
+                ->merge($conflict->relationships->flatMap(fn ($relationship) => [$relationship->tugboat_id, $relationship->barge_id]))
+                ->filter()
+                ->unique();
+            $names = collect($ids)
+                ->filter(fn ($id) => $relatedIds->contains($id))
+                ->map(fn ($id) => $vesselNames[$id] ?? 'Kapal')
+                ->unique()
+                ->implode(', ');
+            $lines[] = "{$names} masih digunakan dalam voyage {$conflict->voyage_code} (status: "
+                .VoyageWorkflowService::statusLabel($conflict->voyage_status).').';
+        }
+
+        throw ValidationException::withMessages([
+            'vessel_id' => implode(' ', $lines).' Selesaikan atau batalkan voyage tersebut terlebih dahulu sebelum assign kapal ke voyage baru.',
         ]);
     }
 
@@ -121,6 +181,11 @@ class VoyageController extends Controller
             'consignee' => ['nullable', 'string', 'max:160'],
         ]);
         $data = $this->normalizeCustomCommodity($data);
+        $this->assertVesselsAvailableForVoyage([
+            $data['vessel_id'],
+            $data['tugboat_id'] ?? null,
+            $data['barge_id'] ?? null,
+        ]);
 
         $voyage = DB::transaction(function () use ($data) {
             $vessel = Vessel::findOrFail($data['vessel_id']);
@@ -718,7 +783,7 @@ class VoyageController extends Controller
                 'tickets_sold' => (string) ($voyage->tickets_sold ?? ''),
                 'voyage_status' => $voyage->voyage_status,
             ],
-            'vessels' => Vessel::orderBy('vessel_name')->get(['id', 'vessel_name', 'vessel_type', 'vessel_type_custom', 'navigation_type']),
+            'vessels' => $this->vesselsForVoyageForm($voyage->id),
             'customers' => Customer::orderBy('name')->get(['id', 'name']),
             'isEdit' => true,
         ]);
@@ -768,6 +833,11 @@ class VoyageController extends Controller
             'consignee' => ['nullable', 'string', 'max:160'],
         ]);
         $data = $this->normalizeCustomCommodity($data);
+        $this->assertVesselsAvailableForVoyage([
+            $data['vessel_id'],
+            $data['tugboat_id'] ?? null,
+            $data['barge_id'] ?? null,
+        ], $voyage->id);
 
         $before = $voyage->only(['vessel_id', 'origin', 'destination', 'planned_departure', 'person_in_charge', 'contract_no']);
 

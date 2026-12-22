@@ -56,7 +56,7 @@ trait SeedsTerataiData
     ): Document {
         $uuid = (string) Str::uuid();
         $path = "documents/seed/{$uuid}.pdf";
-        $bytes = $content ?? $this->seedPdf($pdfTitle ?? $attrs['document_name'], self::COMPANY.' - DEMO DATA');
+        $bytes = $content ?? $this->seedPdf($pdfTitle ?? $attrs['document_name'], self::COMPANY);
 
         Storage::disk('local')->put($path, $bytes);
 

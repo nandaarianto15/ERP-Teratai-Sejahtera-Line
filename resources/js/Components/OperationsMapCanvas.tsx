@@ -1,6 +1,6 @@
 import { divIcon } from 'leaflet';
 import { Info, Layers } from 'lucide-react';
-import { MutableRefObject, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -25,24 +25,14 @@ function PickerMapEvents({ onChange }: { onChange: (lat: number, lng: number) =>
     return null;
 }
 
-function PositionSync({
-    position,
-    suppressSync,
-}: {
-    position: [number, number];
-    suppressSync?: MutableRefObject<boolean>;
-}) {
+function PositionSync({ position }: { position: [number, number] }) {
     const map = useMap();
     useEffect(() => {
-        if (suppressSync?.current) {
-            suppressSync.current = false;
-            return;
-        }
         const center = map.getCenter();
         if (Math.abs(center.lat - position[0]) > 0.000002 || Math.abs(center.lng - position[1]) > 0.000002) {
             map.panTo(position, { animate: true });
         }
-    }, [map, position[0], position[1], suppressSync]);
+    }, [map, position[0], position[1]]);
     return null;
 }
 
@@ -66,7 +56,7 @@ export default function OperationsMapCanvas({
     showSeamarksToggle = false,
     emptyLabel = 'Posisi kapal belum tercatat.',
     zoom = 15,
-    hint = 'Klik peta atau geser pin',
+    hint = 'Klik peta atau geser pin; peta berpusat pada pin',
 }: {
     position: [number, number] | null;
     mode?: OperationsMapMode;
@@ -82,7 +72,6 @@ export default function OperationsMapCanvas({
 }) {
     const [layer, setLayer] = useState<'satellite' | 'street'>('satellite');
     const [showSeamarks, setShowSeamarks] = useState(false);
-    const suppressSyncRef = useRef(false);
     const fallback: [number, number] = [-0.502, 117.153];
     const isPicker = mode === 'picker';
 
@@ -134,15 +123,8 @@ export default function OperationsMapCanvas({
                     />
                 )}
                 <MapResize trigger={`${markerPosition[0]},${markerPosition[1]}-${layer}-${showSeamarks}`} />
-                <PositionSync position={markerPosition} suppressSync={suppressSyncRef} />
-                {isPicker && onChange ? (
-                    <PickerMapEvents
-                        onChange={(lat, lng) => {
-                            suppressSyncRef.current = true;
-                            onChange(lat, lng);
-                        }}
-                    />
-                ) : null}
+                <PositionSync position={markerPosition} />
+                {isPicker && onChange ? <PickerMapEvents onChange={onChange} /> : null}
                 <Marker
                     position={markerPosition}
                     icon={VesselPinIcon(pinColor)}
@@ -152,7 +134,6 @@ export default function OperationsMapCanvas({
                             ? {
                                   dragend: (event: any) => {
                                       const latLng = event.target.getLatLng();
-                                      suppressSyncRef.current = true;
                                       onChange(
                                           Number(latLng.lat.toFixed(6)),
                                           Number(latLng.lng.toFixed(6)),

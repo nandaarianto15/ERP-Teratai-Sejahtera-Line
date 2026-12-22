@@ -35,7 +35,7 @@ class CompanyMasterSeeder extends Seeder
         Company::updateOrCreate(
             ['company_name' => self::COMPANY],
             [
-                'business_license_reference' => 'NIB-TSL-DEMO-0001',
+                'business_license_reference' => 'NIB-TSL-0001',
                 'npwp' => '00.000.000.0-000.000',
                 'address' => 'Jl. Mulawarman No. 23, Samarinda, Kalimantan Timur',
                 'city' => 'Samarinda',
@@ -46,7 +46,6 @@ class CompanyMasterSeeder extends Seeder
 
         $settings = [
             ['key' => 'reminder_days', 'value' => '30,14,7,0', 'group' => 'reminder'],
-            ['key' => 'demo_label', 'value' => 'DEMO DATA', 'group' => 'general'],
             ['key' => 'internal_approval_required', 'value' => '1', 'group' => 'workflow'],
             ['key' => 'external_approval_requires_evidence', 'value' => '1', 'group' => 'workflow'],
             ['key' => 'readiness_is_internal_indicator', 'value' => '1', 'group' => 'workflow'],
@@ -187,8 +186,8 @@ class CompanyMasterSeeder extends Seeder
 
         $cashAccounts = [
             ['name' => 'Kas Tunai Operasional', 'type' => 'kas', 'account_number' => null, 'account_id' => Account::where('code', '1001')->value('id'), 'balance' => 75000000, 'bank_name' => null, 'account_holder' => self::COMPANY],
-            ['name' => 'Bank BRI Operasional', 'type' => 'bank', 'account_number' => '0000-DEMO-TSL-001', 'account_id' => Account::where('code', '1002')->value('id'), 'balance' => 1250000000, 'bank_name' => 'Bank BRI Cab. Samarinda', 'account_holder' => self::COMPANY],
-            ['name' => 'Bank Mandiri Payroll', 'type' => 'bank', 'account_number' => '0000-DEMO-TSL-002', 'account_id' => Account::where('code', '1003')->value('id'), 'balance' => 1000000000, 'bank_name' => 'Bank Mandiri', 'account_holder' => self::COMPANY],
+            ['name' => 'Bank BRI Operasional', 'type' => 'bank', 'account_number' => '0000-TSL-001', 'account_id' => Account::where('code', '1002')->value('id'), 'balance' => 1250000000, 'bank_name' => 'Bank BRI Cab. Samarinda', 'account_holder' => self::COMPANY],
+            ['name' => 'Bank Mandiri Payroll', 'type' => 'bank', 'account_number' => '0000-TSL-002', 'account_id' => Account::where('code', '1003')->value('id'), 'balance' => 1000000000, 'bank_name' => 'Bank Mandiri', 'account_holder' => self::COMPANY],
         ];
         foreach ($cashAccounts as $ca) {
             CashAccount::updateOrCreate(['name' => $ca['name']], $ca);
@@ -198,7 +197,7 @@ class CompanyMasterSeeder extends Seeder
     private function seedDocumentTemplates(): void
     {
         $defaults = [
-            'bank' => 'Bank BRI Cab. Samarinda - a/c 0000-DEMO-TSL-001 a.n. PT Teratai Sejahtera Line',
+            'bank' => 'Bank BRI Cab. Samarinda - a/c 0000-TSL-001 a.n. PT Teratai Sejahtera Line',
             'penandatangan' => 'H. Syarif',
             'jabatan_ttd' => 'Direktur',
             'ppn_rate' => 11,
@@ -258,7 +257,7 @@ class CompanyMasterSeeder extends Seeder
                 'npwp' => sprintf('0%d.%03d.%03d.0-%02d.%03d', crc32($name) % 90 + 10, 100 + crc32($name) % 900, 100 + crc32($note) % 900, 10 + crc32($name) % 90, crc32($address) % 1000),
                 'address' => $address,
                 'phone' => '0541-'.(200000 + crc32($name) % 700000),
-                'notes' => 'DEMO DATA - sektor '.$note,
+                'notes' => 'sektor '.$note,
             ]);
         }
 
@@ -275,7 +274,7 @@ class CompanyMasterSeeder extends Seeder
                 'category' => $cat,
                 'address' => $address,
                 'phone' => '0541-'.(200000 + crc32($name) % 700000),
-                'notes' => 'DEMO DATA',
+                'notes' => null,
             ]);
         }
     }

@@ -76,7 +76,7 @@ class AnalyticsController extends Controller
             'exportLabels' => $catalog,
             'canBatch' => (bool) $user->canBatch(),
             'exportUrls' => [
-                'pdf' => route('analytics.export.pdf', $query),
+                'pdf' => route('analytics.export.pdf', ['label' => AnalyticsExportService::FULL_LABEL] + $query),
                 'xlsx' => route('analytics.export.xlsx', $query),
                 'batch' => route('analytics.export.batch'),
                 'labels' => $labelUrls,
@@ -89,12 +89,12 @@ class AnalyticsController extends Controller
         abort_unless($request->user()?->can('menu.analytics'), 403);
         $user = $request->user();
         $allowedTabs = ModuleAccessService::analyticsTabs($user);
+        abort_if(count($allowedTabs) === 0, 403, 'Anda tidak memiliki akses ke analitik.');
 
         $label = $label ?: AnalyticsExportService::FULL_LABEL;
         abort_unless(AnalyticsExportService::isValidLabel($label), 404);
-        if ($label === AnalyticsExportService::FULL_LABEL) {
-            abort_unless(ModuleAccessService::canFullAnalytics($user), 403, 'Export lengkap hanya tersedia untuk peran dengan akses seluruh analitik.');
-        } else {
+        $isFull = $label === AnalyticsExportService::FULL_LABEL;
+        if (! $isFull) {
             abort_unless(in_array($label, $allowedTabs, true), 403, 'Bagian analitik ini tidak tersedia untuk role Anda.');
         }
 
@@ -103,7 +103,7 @@ class AnalyticsController extends Controller
             $analytics->build($filters['from'], $filters['to'], $filters['vessel_id']),
             $allowedTabs
         );
-        $result = $exports->pdf($label, $data);
+        $result = $exports->pdf($label, $data, $isFull ? $allowedTabs : null);
 
         return response($result['content'], 200, [
             'Content-Type' => 'application/pdf',

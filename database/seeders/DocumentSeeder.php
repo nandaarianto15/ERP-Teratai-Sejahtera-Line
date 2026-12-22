@@ -32,9 +32,9 @@ class DocumentSeeder extends Seeder
         $barge = $this->barge();
 
         $companyDocs = [
-            ['A_NIB', 'NIB - Nomor Induk Berusaha', 'NIB-TSL-DEMO-0001', 'A2', null, 'verified'],
+            ['A_NIB', 'NIB - Nomor Induk Berusaha', 'NIB-TSL-0001', 'A2', null, 'verified'],
             ['A_NPWP', 'NPWP Badan PT Teratai Sejahtera Line', '00.000.000.0-000.000', 'A1', null, 'verified'],
-            ['A_AKTA', 'Akta Pendirian & Perubahan Perseroan', 'AKTA-TSL-2018-DEMO', 'A1', null, 'verified'],
+            ['A_AKTA', 'Akta Pendirian & Perubahan Perseroan', 'AKTA-TSL-2018-001', 'A1', null, 'verified'],
             ['A_SK_MENKUMHAM', 'SK Kemenkumham Pendirian Perseroan', 'AHU-TSL-001123.AH.01.01', 'A1', null, 'verified'],
             ['A_SIUP', 'SIUP / OSS KBLI 52221', 'NIB-KBLI-52221-TSL', 'A2', now()->addMonths(8)->toDateString(), 'verified'],
             ['A_IZIN_OPERATOR', 'Izin Operator Kapal (SIUPAL Perusahaan)', 'SIUPAL-TSL-2024', 'A3', now()->addMonths(10)->toDateString(), 'verified'],
@@ -170,7 +170,7 @@ class DocumentSeeder extends Seeder
                 'approver_id' => $direktur->id,
                 'approval_scope' => 'internal',
                 'approval_status' => 'approved',
-                'comments' => 'Berkas lengkap & masa berlaku sesuai (DEMO DATA).',
+                'comments' => 'Berkas lengkap & masa berlaku sesuai.',
                 'decision_timestamp' => $doc->updated_at ?? now()->subDays(3),
             ]);
         }

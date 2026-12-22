@@ -61,7 +61,7 @@ class FinanceSeeder extends Seeder
                     ['account' => '1003', 'debit' => 1000000000],
                     ['account' => '3000', 'credit' => 2325000000],
                 ],
-                'Modal disetor awal PT Teratai Sejahtera Line (DEMO)',
+                'Modal disetor awal PT Teratai Sejahtera Line',
                 'manual',
                 null,
                 now()->subMonths(6)->toDateString(),
@@ -105,7 +105,7 @@ class FinanceSeeder extends Seeder
                     'total' => $total,
                     'paid_amount' => 0,
                     'created_by' => $financeId,
-                    'notes' => 'DEMO DATA - jasa '.$service->name.($voyage ? ' untuk '.$voyage->voyage_code : ''),
+                    'notes' => 'jasa '.$service->name.($voyage ? ' untuk '.$voyage->voyage_code : ''),
                     'dpp' => $subtotal,
                     'jasa_total' => $subtotal,
                 ]);
@@ -237,7 +237,7 @@ class FinanceSeeder extends Seeder
                     'pph_withheld' => 0,
                     'total' => $total,
                     'paid_amount' => 0,
-                    'notes' => 'DEMO DATA - '.$desc,
+                    'notes' => $desc,
                 ]);
 
                 $expenseCode = match ($category) {
@@ -315,7 +315,7 @@ class FinanceSeeder extends Seeder
             $budget = Budget::create([
                 'name' => 'RAB Operasional '.$period,
                 'period' => $period,
-                'notes' => 'Anggaran operasional bulanan TB Syukur 01 & BG Syukur 03 (DEMO DATA).',
+                'notes' => 'Anggaran operasional bulanan TB Syukur 01 & BG Syukur 03.',
                 'created_by' => $financeId,
             ]);
             foreach ([['5000', 'BBM solar marine', 85000000], ['5100', 'Servis & pemeliharaan', 45000000], ['5200', 'Gaji & upah', 120000000], ['5400', 'Sewa dermaga & pangkalan', 25000000]] as [$code, $desc, $budgetAmount]) {
@@ -331,7 +331,7 @@ class FinanceSeeder extends Seeder
         $closedPeriod = now()->subMonths(4)->format('Y-m');
         PeriodClosure::firstOrCreate(['period' => $closedPeriod, 'type' => 'month'], [
             'status' => 'closed',
-            'snapshot' => ['note' => 'Tutup buku periode '.$closedPeriod.' (DEMO DATA)'],
+            'snapshot' => ['note' => 'Tutup buku periode '.$closedPeriod],
             'closed_at' => now()->subMonths(4)->endOfMonth(),
             'closed_by' => $financeId,
         ]);

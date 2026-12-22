@@ -100,15 +100,22 @@ class AnalyticsExportService
      *
      * @return array{content: string, filename: string}
      */
-    public function pdf(string $label, array $analytics): array
+    public function pdf(string $label, array $analytics, ?array $allowedSections = null): array
     {
         abort_unless(self::isValidLabel($label), 404);
 
-        $this->ensureMemoryLimit(256);
+        @set_time_limit(0);
+        $this->ensureMemoryLimit($label === self::FULL_LABEL ? 512 : 256);
 
         $meta = $analytics['meta'] ?? [];
         $isFull = $label === self::FULL_LABEL;
         $labelMeta = $isFull ? null : self::LABELS[$label];
+        $sections = $isFull
+            ? array_values(array_intersect(
+                array_keys(self::LABELS),
+                $allowedSections ?? array_keys(self::LABELS),
+            ))
+            : self::sectionsFor($label);
         $title = $isFull
             ? 'Laporan Analitik Terpadu - Semua Analisis'
             : 'Laporan Analitik - '.$labelMeta['label'];
@@ -127,7 +134,7 @@ class AnalyticsExportService
             'data' => $analytics,
             'meta' => $reportMeta,
             'lh' => $this->letterhead->letterhead(),
-            'sections' => self::sectionsFor($label),
+            'sections' => $sections,
             'label' => $label,
         ])->setPaper('a4', 'landscape');
 

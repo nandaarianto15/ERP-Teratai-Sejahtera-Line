@@ -936,6 +936,17 @@ export default function OperationsIndex({
         setEntryErrors({});
     }, [entryModal, editCondition, editService, editFuel]);
 
+    const submitEntryForm = () => {
+        const formId =
+            entryModal === 'condition'
+                ? 'condition-entry-form'
+                : entryModal === 'service'
+                  ? 'service-entry-form'
+                  : 'fuel-entry-form';
+        const form = document.getElementById(formId) as HTMLFormElement | null;
+        form?.requestSubmit();
+    };
+
     const submitCondition = (e: FormEvent) => {
         e.preventDefault();
         setEntryErrors({});
@@ -1722,7 +1733,7 @@ export default function OperationsIndex({
                                                     </div>
                                                 </div>
                                                 {activeVoyage && (
-                                                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                                                    <div className="flex shrink-0 flex-col items-end gap-1.5">
                                                         <a
                                                             href={`/perjalanan/${activeVoyage.id}`}
                                                             className="btn btn-secondary btn-sm inline-flex !h-7 items-center justify-center !px-2.5 !text-[11px]"
@@ -2372,7 +2383,7 @@ export default function OperationsIndex({
 <Modal
                 show={!!entryModal}
                 onClose={() => setEntryModal(null)}
-                maxWidth={entryModal === 'condition' ? 'lg' : '2xl'}
+                maxWidth={entryModal === 'condition' ? '3xl' : '4xl'}
                 stacked
                 eyebrow="Catat Operasional"
                 title={
@@ -2383,192 +2394,202 @@ export default function OperationsIndex({
                           : 'Catat Monitoring BBM'
                 }
                 description={selectedVessel ? selectedVessel.vessel_name : undefined}
+                footer={
+                    <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+                        <SecondaryButton type="button" onClick={() => setEntryModal(null)}>Batal</SecondaryButton>
+                        <PrimaryButton
+                            type="button"
+                            onClick={submitEntryForm}
+                            disabled={entryModal === 'fuel' && Object.values(fuelErrors).some(Boolean)}
+                        >
+                            {entryModal === 'condition'
+                                ? 'Simpan Pemeriksaan'
+                                : entryModal === 'service'
+                                  ? 'Simpan Servis'
+                                  : 'Simpan Trip'}
+                        </PrimaryButton>
+                    </div>
+                }
             >
                 <div className="bg-[#F8FAFC] p-5 sm:p-6">
                     <FormErrors errors={entryErrors} />
                     {entryModal === 'condition' && (
-                        <form onSubmit={submitCondition} className="space-y-4">
+                        <form id="condition-entry-form" onSubmit={submitCondition} className="space-y-4">
                             <input type="hidden" name="vessel_id" value={selectedVessel.id} />
-                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
-                                <div className="mb-3 flex items-center gap-2.5">
-                                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0369A1]/10 text-[#0369A1]">
-                                        <Activity size={15} />
-                                    </span>
-                                    <div>
-                                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Data Pemeriksaan</p>
-                                        <p className="text-[11px] text-[#5B6474]">Tanggal dan skor kondisi kapal.</p>
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+                                <div className="space-y-4">
+                                    <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                        <div className="mb-3 flex items-center gap-2.5">
+                                            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0369A1]/10 text-[#0369A1]">
+                                                <Activity size={15} />
+                                            </span>
+                                            <div>
+                                                <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Data Pemeriksaan</p>
+                                                <p className="text-[11px] text-[#5B6474]">Tanggal dan skor kondisi kapal.</p>
+                                            </div>
+                                        </div>
+                                        <div className="space-y-4">
+                                            <TextInputField label="Tanggal Pemeriksaan" name="checked_at" type="date" required />
+                                            <TextInputField label="Skor Kondisi (0-100)" name="score" type="number" required placeholder="mis. 85" />
+                                        </div>
+                                    </div>
+                                    <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                        <label className="text-xs font-medium text-[#5B6474]">Catatan</label>
+                                        <Input.TextArea name="notes" rows={3} placeholder="Catatan kondisi kapal (opsional)..." />
                                     </div>
                                 </div>
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    <TextInputField label="Tanggal Pemeriksaan" name="checked_at" type="date" required />
-                                    <TextInputField label="Skor Kondisi (0-100)" name="score" type="number" required placeholder="mis. 85" />
+                                <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                    <div className="mb-3">
+                                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Checklist Kondisi</p>
+                                        <p className="text-[11px] text-[#5B6474]">Nilai kondisi tiap bagian kapal.</p>
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        {['mesin', 'navigasi', 'keselamatan', 'dek', 'kamar'].map((field) => (
+                                            <FormSelect
+                                                key={field}
+                                                label={field.charAt(0).toUpperCase() + field.slice(1)}
+                                                name={field}
+                                                required
+                                                options={[
+                                                    { value: 'baik', label: 'Baik' },
+                                                    { value: 'cukup', label: 'Cukup' },
+                                                    { value: 'perlu_perbaikan', label: 'Perlu Perbaikan' },
+                                                ]}
+                                            />
+                                        ))}
+                                    </div>
                                 </div>
-                            </div>
-
-                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
-                                <div className="mb-3">
-                                    <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Checklist Kondisi</p>
-                                    <p className="text-[11px] text-[#5B6474]">Nilai kondisi tiap bagian kapal.</p>
-                                </div>
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    {['mesin', 'navigasi', 'keselamatan', 'dek', 'kamar'].map((field) => (
-                                        <FormSelect
-                                            key={field}
-                                            label={field.charAt(0).toUpperCase() + field.slice(1)}
-                                            name={field}
-                                            required
-                                            options={[
-                                                { value: 'baik', label: 'Baik' },
-                                                { value: 'cukup', label: 'Cukup' },
-                                                { value: 'perlu_perbaikan', label: 'Perlu Perbaikan' },
-                                            ]}
-                                        />
-                                    ))}
-                                </div>
-                            </div>
-
-                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
-                                <label className="text-xs font-medium text-[#5B6474]">Catatan</label>
-                                <Input.TextArea name="notes" rows={3} placeholder="Catatan kondisi kapal (opsional)..." />
-                            </div>
-
-                            <div className="flex flex-col-reverse gap-2 border-t border-[#E3E8F0] pt-4 sm:flex-row sm:justify-end">
-                                <SecondaryButton type="button" onClick={() => setEntryModal(null)}>Batal</SecondaryButton>
-                                <PrimaryButton htmlType="submit">Simpan Pemeriksaan</PrimaryButton>
                             </div>
                         </form>
                     )}
 
                     {entryModal === 'service' && (
-                        <form onSubmit={submitService} className="space-y-4">
+                        <form id="service-entry-form" onSubmit={submitService} className="space-y-4">
                             <input type="hidden" name="vessel_id" value={selectedVessel.id} />
-                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
-                                <div className="mb-3 flex items-center gap-2.5">
-                                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00205B]/10 text-[#00205B]">
-                                        <Wrench size={15} />
-                                    </span>
-                                    <div>
-                                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Detail Servis</p>
-                                        <p className="text-[11px] text-[#5B6474]">Jenis pekerjaan, jadwal, dan bengkel.</p>
-                                    </div>
-                                </div>
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    <FormSelect
-                                        label="Jenis"
-                                        name="type"
-                                        required
-                                        options={[
-                                            { value: 'rutin', label: 'Rutin' },
-                                            { value: 'urgent', label: 'Urgent' },
-                                            { value: 'drydock', label: 'Drydock' },
-                                            { value: 'pemeriksaan', label: 'Pemeriksaan' },
-                                        ]}
-                                    />
-                                    <FormSelect
-                                        label="Status"
-                                        name="status"
-                                        required
-                                        options={[
-                                            { value: 'rencana', label: 'Rencana' },
-                                            { value: 'proses', label: 'Proses' },
-                                            { value: 'selesai', label: 'Selesai (stok dipotong)' },
-                                        ]}
-                                    />
-                                    <div className="sm:col-span-2">
-                                        <TextInputField label="Judul Pekerjaan" name="title" required placeholder="mis. Ganti impeller pompa pendingin" />
-                                    </div>
-                                    <TextInputField label="Bengkel" name="workshop" placeholder="mis. Bengkel Mitra Samarinda" />
-                                    <TextInputField label="Mulai" name="start_date" type="date" required />
-                                    <TextInputField label="Selesai" name="end_date" type="date" />
-                                    <div>
-                                        <label className="text-xs font-medium text-[#5B6474]">Biaya (Rp)</label>
-                                        <NumericInput
-                                            decimalPlaces={2}
-                                            value={serviceCost}
-                                            onChange={(event) => setServiceCost(event.target.value)}
-                                            placeholder="0"
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
-                                <div className="mb-3 flex items-start justify-between gap-2">
-                                    <div>
-                                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Sparepart Dipakai</p>
-                                        <p className="text-[11px] text-[#5B6474]">Stok kantor dipotong otomatis bila status servis selesai.</p>
-                                    </div>
-                                    <span className="rounded-full bg-[#F5F7FA] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#5B6474]">
-                                        {serviceItems.length} item
-                                    </span>
-                                </div>
-                                <div className="space-y-2">
-                                    {serviceItems.length === 0 && (
-                                        <p className="rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] px-3 py-3 text-center text-xs text-[#5B6474]">
-                                            Belum ada sparepart ditambahkan.
-                                        </p>
-                                    )}
-                                    {serviceItems.map((row, index) => (
-                                        <div key={index} className="flex flex-col gap-2 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3 sm:flex-row sm:items-center">
-                                            <SearchableSelect
-                                                value={row.item_id}
-                                                options={[
-                                                    { value: '', label: 'Pilih item' },
-                                                    ...historyItems.map((item) => ({
-                                                        value: String(item.id),
-                                                        label: `${item.sku} • ${item.name} (kantor: ${formatNumber(item.stok_kantor, 0)})`,
-                                                    })),
-                                                ]}
-                                                onChange={(value) => setServiceItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, item_id: value } : item))}
-                                                className="flex-1"
-                                            />
-                                            <div className="flex items-center gap-2">
-                                                <NumericInput
-                                                    decimalPlaces={2}
-                                                    min={0}
-                                                    placeholder="Qty"
-                                                    value={row.qty}
-                                                    onChange={(event) => setServiceItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, qty: event.target.value } : item))}
-                                                    className="w-28"
-                                                />
-                                                <Button
-                                                    size="small"
-                                                    danger
-                                                    onClick={() => setServiceItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}
-                                                >
-                                                    Hapus
-                                                </Button>
-                                            </div>
+                            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                                <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                    <div className="mb-3 flex items-center gap-2.5">
+                                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00205B]/10 text-[#00205B]">
+                                            <Wrench size={15} />
+                                        </span>
+                                        <div>
+                                            <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Detail Servis</p>
+                                            <p className="text-[11px] text-[#5B6474]">Jenis pekerjaan, jadwal, dan bengkel.</p>
                                         </div>
-                                    ))}
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        <FormSelect
+                                            label="Jenis"
+                                            name="type"
+                                            required
+                                            options={[
+                                                { value: 'rutin', label: 'Rutin' },
+                                                { value: 'urgent', label: 'Urgent' },
+                                                { value: 'drydock', label: 'Drydock' },
+                                                { value: 'pemeriksaan', label: 'Pemeriksaan' },
+                                            ]}
+                                        />
+                                        <FormSelect
+                                            label="Status"
+                                            name="status"
+                                            required
+                                            options={[
+                                                { value: 'rencana', label: 'Rencana' },
+                                                { value: 'proses', label: 'Proses' },
+                                                { value: 'selesai', label: 'Selesai (stok dipotong)' },
+                                            ]}
+                                        />
+                                        <div className="sm:col-span-2">
+                                            <TextInputField label="Judul Pekerjaan" name="title" required placeholder="mis. Ganti impeller pompa pendingin" />
+                                        </div>
+                                        <TextInputField label="Bengkel" name="workshop" placeholder="mis. Bengkel Mitra Samarinda" />
+                                        <div>
+                                            <label className="text-xs font-medium text-[#5B6474]">Biaya (Rp)</label>
+                                            <NumericInput
+                                                decimalPlaces={2}
+                                                value={serviceCost}
+                                                onChange={(event) => setServiceCost(event.target.value)}
+                                                placeholder="0"
+                                            />
+                                        </div>
+                                        <TextInputField label="Mulai" name="start_date" type="date" required />
+                                        <TextInputField label="Selesai" name="end_date" type="date" />
+                                    </div>
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setServiceItems((current) => [...current, { item_id: '', qty: '' }])}
-                                    className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-[#BA0C2F] hover:underline"
-                                >
-                                    <Plus size={13} /> Tambah item
-                                </button>
-                            </div>
 
-                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
-                                <label className="text-xs font-medium text-[#5B6474]">Catatan</label>
-                                <Input.TextArea name="notes" rows={3} placeholder="Catatan servis (opsional)..." />
-                            </div>
-
-                            <div className="flex flex-col-reverse gap-2 border-t border-[#E3E8F0] pt-4 sm:flex-row sm:justify-end">
-                                <SecondaryButton type="button" onClick={() => setEntryModal(null)}>Batal</SecondaryButton>
-                                <PrimaryButton htmlType="submit">Simpan Servis</PrimaryButton>
+                                <div className="space-y-4">
+                                    <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                        <div className="mb-3 flex items-start justify-between gap-2">
+                                            <div>
+                                                <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Sparepart Dipakai</p>
+                                                <p className="text-[11px] text-[#5B6474]">Stok kantor dipotong otomatis bila status servis selesai.</p>
+                                            </div>
+                                            <span className="rounded-full bg-[#F5F7FA] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#5B6474]">
+                                                {serviceItems.length} item
+                                            </span>
+                                        </div>
+                                        <div className="space-y-2">
+                                            {serviceItems.length === 0 && (
+                                                <p className="rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] px-3 py-3 text-center text-xs text-[#5B6474]">
+                                                    Belum ada sparepart ditambahkan.
+                                                </p>
+                                            )}
+                                            {serviceItems.map((row, index) => (
+                                                <div key={index} className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                                                    <SearchableSelect
+                                                        value={row.item_id}
+                                                        options={[
+                                                            { value: '', label: 'Pilih item' },
+                                                            ...historyItems.map((item) => ({
+                                                                value: String(item.id),
+                                                                label: `${item.sku} • ${item.name} (kantor: ${formatNumber(item.stok_kantor, 0)})`,
+                                                            })),
+                                                        ]}
+                                                        onChange={(value) => setServiceItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, item_id: value } : item))}
+                                                    />
+                                                    <div className="mt-2 flex items-center gap-2">
+                                                        <NumericInput
+                                                            decimalPlaces={2}
+                                                            min={0}
+                                                            placeholder="Qty"
+                                                            value={row.qty}
+                                                            onChange={(event) => setServiceItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, qty: event.target.value } : item))}
+                                                            className="w-28"
+                                                        />
+                                                        <Button
+                                                            size="small"
+                                                            danger
+                                                            onClick={() => setServiceItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                                                        >
+                                                            Hapus
+                                                        </Button>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setServiceItems((current) => [...current, { item_id: '', qty: '' }])}
+                                            className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-[#BA0C2F] hover:underline"
+                                        >
+                                            <Plus size={13} /> Tambah item
+                                        </button>
+                                    </div>
+                                    <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                        <label className="text-xs font-medium text-[#5B6474]">Catatan</label>
+                                        <Input.TextArea name="notes" rows={3} placeholder="Catatan servis (opsional)..." />
+                                    </div>
+                                </div>
                             </div>
                         </form>
                     )}
 
                     {entryModal === 'fuel' && (
-                        <form onSubmit={submitFuel} className="space-y-4">
+                        <form id="fuel-entry-form" onSubmit={submitFuel} className="space-y-4">
                             <input type="hidden" name="vessel_id" value={selectedVessel.id} />
                             <input type="hidden" name="cost" value={totalFuelCost.toFixed(2)} />
 
-                            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                                 <div className={`rounded-2xl border p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)] ${activeFuelVoyage ? 'border-[#00205B]/25 bg-[#00205B]/[0.03]' : 'border-[#E3E8F0] bg-white'}`}>
                                     <div className="mb-3 flex items-center gap-2.5">
                                         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00205B]/10 text-[#00205B]">
@@ -2656,9 +2677,9 @@ export default function OperationsIndex({
                                     <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Data Trip & Konsumsi BBM</p>
                                     <p className="text-[11px] text-[#5B6474]">Rute dan jenis muatan terisi otomatis saat voyage dipilih.</p>
                                 </div>
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                                     <TextInputField label="Tanggal" name="trip_date" type="date" required value={tripDate} onChange={(value) => updateFuelField('trip_date', value, setTripDate)} error={fuelErrors.trip_date} />
-                                    <div className="lg:col-span-2">
+                                    <div className="sm:col-span-2 xl:col-span-2">
                                         <TextInputField label="Rute" name="route" value={tripRoute} onChange={(value) => updateFuelField('route', value, setTripRoute)} error={fuelErrors.route} placeholder="mis. Samarinda -> Bontang" />
                                     </div>
                                     <TextInputField label="Jenis Muatan" name="cargo_type" value={cargoType} onChange={setCargoType} placeholder="mis. batu_bara" />
@@ -2680,7 +2701,7 @@ export default function OperationsIndex({
                                             {formatRupiah(totalFuelCost)}
                                         </p>
                                     </div>
-                                    <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3 sm:col-span-2 lg:col-span-3">
+                                    <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3 sm:col-span-2 xl:col-span-2">
                                         {liveAnalysis ? (
                                             <div className="flex flex-wrap items-center justify-between gap-3">
                                                 <div>
@@ -2711,11 +2732,11 @@ export default function OperationsIndex({
                                     <TextInputField label="Kecepatan (knot)" name="speed_knots" type="number" step="0.1" />
                                     <TextInputField label="Keterlambatan (jam)" name="delay_hours" type="number" step="0.1" />
                                     <TextInputField label="Kondisi Cuaca" name="weather_condition" placeholder="mis. cerah, gelombang tenang" />
-                                    <div className="sm:col-span-2 lg:col-span-3">
+                                    <div className="sm:col-span-2 xl:col-span-3">
                                         <label className="text-xs font-medium text-[#5B6474]">Catatan penjelasan (wajib bila Tidak Normal)</label>
                                         <Input.TextArea
                                             name="explanation"
-                                            rows={3}
+                                            rows={2}
                                             value={explanation}
                                             onChange={(event) => updateFuelField('explanation', event.target.value, setExplanation)}
                                             placeholder="Jelaskan penyebab konsumsi di luar kebiasaan bila diperlukan..."
@@ -2724,11 +2745,6 @@ export default function OperationsIndex({
                                         {fuelErrors.explanation && <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{fuelErrors.explanation}</p>}
                                     </div>
                                 </div>
-                            </div>
-
-                            <div className="flex flex-col-reverse gap-2 border-t border-[#E3E8F0] pt-4 sm:flex-row sm:justify-end">
-                                <SecondaryButton type="button" onClick={() => setEntryModal(null)}>Batal</SecondaryButton>
-                                <PrimaryButton htmlType="submit" disabled={Object.values(fuelErrors).some(Boolean)}>Simpan Trip</PrimaryButton>
                             </div>
                         </form>
                     )}

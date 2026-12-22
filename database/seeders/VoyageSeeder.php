@@ -33,23 +33,25 @@ class VoyageSeeder extends Seeder
         $customers = Customer::orderBy('id')->pluck('id')->all();
         $cat = fn (string $group) => DocumentCategory::where('group_code', $group)->value('id');
 
+        // Satu kapal hanya boleh memiliki satu voyage aktif (belum selesai).
+        // Riwayat selesai/dibatalkan boleh banyak; voyage aktif diletakkan terakhir
+        // agar posisi terakhir kapal mengikuti voyage aktif tersebut.
         $specs = [
-            ['planned', 'Bontang', 'batu_bara', 1500, 7],
-            ['standby_bbm', 'Balikpapan', 'batu_bara', 1800, 6],
-            ['filling_bbm', 'Sangatta', 'batu_bara', 1600, 5],
-            ['to_vessel_point', 'Bontang', 'batu_bara', 1500, 4],
-            ['filling_vessel', 'Tanjung Redeb', 'sawit', 900, 3],
-            ['document_bbm', 'Taboneo', 'batu_bara', 1400, 2],
-            ['document_voyage', 'Marunda', 'semen', 1200, 1],
-            ['ready_for_departure', 'Bontang', 'batu_bara', 1500, 2],
-            ['departed', 'Balikpapan', 'batu_bara', 1700, -1],
-            ['in_transit', 'Bontang', 'batu_bara', 1500, -2],
-            ['arrived', 'Sangatta', 'batu_bara', 1100, -4],
             ['completed', 'Bontang', 'batu_bara', 1500, -18],
             ['completed', 'Taboneo', 'curah_lain', 800, -36],
             ['completed', 'Balikpapan', 'batu_bara', 1650, -52],
-            ['delayed', 'Tanjung Harapan', 'batu_bara', 1300, -1],
-            ['cancelled', 'Penajam', 'semen', 700, -8],
+            ['completed', 'Sangatta', 'batu_bara', 1600, -68],
+            ['completed', 'Marunda', 'semen', 1200, -84],
+            ['completed', 'Tanjung Redeb', 'sawit', 900, -100],
+            ['completed', 'Bontang', 'batu_bara', 1500, -116],
+            ['completed', 'Balikpapan', 'semen', 1100, -132],
+            ['completed', 'Taboneo', 'batu_bara', 1400, -148],
+            ['completed', 'Sangatta', 'batu_bara', 1550, -164],
+            ['completed', 'Marunda', 'sawit', 1000, -180],
+            ['completed', 'Tanjung Harapan', 'batu_bara', 1300, -196],
+            ['completed', 'Penajam', 'semen', 700, -212],
+            ['cancelled', 'Balikpapan', 'semen', 750, -8],
+            ['in_transit', 'Bontang', 'batu_bara', 1500, -2],
         ];
 
         $flow = ['planned', 'standby_bbm', 'filling_bbm', 'to_vessel_point', 'filling_vessel', 'document_bbm', 'document_voyage', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'completed'];
@@ -78,13 +80,13 @@ class VoyageSeeder extends Seeder
                 'customer_id' => $customerId,
                 'contract_no' => 'KTR-TSL-'.str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT),
                 'external_approval_status' => 'tidak_diperlukan',
-                'notes' => 'DEMO DATA perjalanan towing TB Syukur 01 - BG Syukur 03.',
-                'spal_number' => $target === 'planned' ? null : sprintf('%03d/TSL/FC/TB01/%s/%d', $i + 1, $roman, $year),
-                'spal_date' => $target === 'planned' ? null : $departAt->copy()->subDays(4)->toDateString(),
-                'payment_terms' => 'DP 50% - Pelunasan 50%',
+                'notes' => 'Perjalanan towing TB Syukur 01 - BG Syukur 03 ('.$cargo.', '.$ton.' ton).',
+                'spal_number' => in_array($target, ['planned', 'cancelled'], true) ? null : sprintf('%03d/TSL/FC/TB01/%s/%d', $i + 1, $roman, $year),
+                'spal_date' => in_array($target, ['planned', 'cancelled'], true) ? null : $departAt->copy()->subDays(4)->toDateString(),
+                'payment_terms' => 'dp_50_50',
                 'payment_terms_note' => 'DP dibayar setelah SPAL ditandatangani; pelunasan setelah DSR final.',
                 'freight_rate' => 185000,
-                'freight_unit' => 'ton',
+                'freight_unit' => 'MT',
                 'laytime_days' => 5,
                 'demurrage_per_day' => 3500000,
                 'jetty_loading' => 'Jetty Muara Berau',
@@ -93,7 +95,12 @@ class VoyageSeeder extends Seeder
                 'consignee' => Customer::find($customerId ?? 0)?->name,
                 'dsr_mt' => in_array($target, ['arrived', 'completed'], true) ? $ton : null,
                 'dsr_date' => in_array($target, ['arrived', 'completed'], true) ? $departAt->copy()->addDays(2)->toDateString() : null,
-                'charter_stage' => $target === 'completed' ? 'closing' : ($target === 'planned' ? 'penerimaan_si' : 'berjalan'),
+                'charter_stage' => match ($target) {
+                    'completed' => 'closing',
+                    'in_transit' => 'keagenan_bongkar',
+                    'cancelled' => 'si',
+                    default => 'spal',
+                },
             ]);
 
             VesselRelationship::create([
@@ -168,6 +175,11 @@ class VoyageSeeder extends Seeder
                     'actual_departure' => $departAt,
                     'actual_arrival' => $departAt->copy()->addDays(2),
                 ]);
+            } elseif ($target === 'in_transit') {
+                $voyage->fresh()->update([
+                    'actual_departure' => $departAt,
+                    'actual_arrival' => null,
+                ]);
             }
 
             if ($fullDocs && ! $voyage->safetyChecks()->exists()) {
@@ -184,7 +196,7 @@ class VoyageSeeder extends Seeder
                     'passenger_count' => 0,
                     'status' => 'lulus',
                     'checked_by' => $ops->id,
-                    'notes' => 'Pemeriksaan keselamatan sebelum berangkat (DEMO DATA).',
+                    'notes' => 'Pemeriksaan keselamatan sebelum berangkat.',
                 ]);
             }
         }

@@ -5,7 +5,7 @@ import SearchableSelect from '@/Components/SearchableSelect';
 import SecondaryButton from '@/Components/SecondaryButton';
 import Card from '@/Components/ui/Card';
 import { Link, useForm } from '@inertiajs/react';
-import { Anchor, CalendarClock, CheckCircle2, Circle, Info } from 'lucide-react';
+import { AlertTriangle, Anchor, CalendarClock, CheckCircle2, Circle, Info } from 'lucide-react';
 import { FormEvent } from 'react';
 import { Divider, Typography, Input, Progress } from 'antd';
 
@@ -46,6 +46,14 @@ export default function VoyageForm({
         vessel_type: string;
         vessel_type_custom?: string | null;
         navigation_type: string;
+        active_voyage?: {
+            id: number;
+            voyage_code: string;
+            voyage_status: string;
+            status_label?: string | null;
+            origin?: string | null;
+            destination?: string | null;
+        } | null;
     }>;
     customers: Array<{ id: number; name: string }>;
     voyage?: Record<string, any>;
@@ -88,6 +96,17 @@ export default function VoyageForm({
     });
 
     const selectedVessel = vessels.find((v) => String(v.id) === data.vessel_id);
+    const selectedTugboat = vessels.find((v) => String(v.id) === data.tugboat_id);
+    const selectedBarge = vessels.find((v) => String(v.id) === data.barge_id);
+    const isConflictVoyage = (vessel?: (typeof vessels)[number]) =>
+        Boolean(vessel?.active_voyage && (!isEdit || String(vessel.active_voyage.id) !== String(voyage?.id)));
+    const assignmentConflicts = [selectedVessel, selectedTugboat, selectedBarge]
+        .filter((vessel): vessel is (typeof vessels)[number] => Boolean(vessel) && isConflictVoyage(vessel))
+        .filter(
+            (vessel, index, list) =>
+                list.findIndex((item) => item.id === vessel.id && item.active_voyage?.id === vessel.active_voyage?.id) === index,
+        );
+    const hasVesselConflict = assignmentConflicts.length > 0;
     const isPassengerVessel = selectedVessel?.vessel_type === 'kapal_penumpang';
     const activityOptions = ACTIVITIES.filter(
         (activity) => activity.passenger === isPassengerVessel || !selectedVessel,
@@ -104,6 +123,7 @@ export default function VoyageForm({
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        if (hasVesselConflict) return;
         if (isEdit && voyage) {
             put(`/perjalanan/${voyage.id}`);
         } else {
@@ -138,6 +158,29 @@ export default function VoyageForm({
                 }
                 className="rounded-2xl border border-[#E3E8F0] shadow-sm"
             >
+                {hasVesselConflict && (
+                    <div
+                        role="alert"
+                        className="mb-4 flex items-start gap-2.5 rounded-xl border border-[#B45309]/30 bg-[#B45309]/5 px-3.5 py-3 text-xs text-[#B45309]"
+                    >
+                        <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                        <div className="min-w-0 space-y-1">
+                            <p className="font-semibold">Kapal masih digunakan dalam voyage aktif</p>
+                            {assignmentConflicts.map((vessel) => (
+                                <p key={`${vessel.id}-${vessel.active_voyage?.id}`} className="leading-relaxed">
+                                    <strong>{vessel.vessel_name}</strong> masih terpakai pada voyage{' '}
+                                    <Link
+                                        href={`/perjalanan/${vessel.active_voyage?.id}`}
+                                        className="font-semibold underline hover:text-[#8F1D1D]"
+                                    >
+                                        {vessel.active_voyage?.voyage_code}
+                                    </Link>{' '}
+                                    (status: {vessel.active_voyage?.status_label ?? vessel.active_voyage?.voyage_status}). Selesaikan atau batalkan voyage tersebut terlebih dahulu sebelum membuat voyage baru.
+                                </p>
+                            ))}
+                        </div>
+                    </div>
+                )}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
                         <FormLabel>Vessel *</FormLabel>
@@ -148,7 +191,9 @@ export default function VoyageForm({
                                 { value: '', label: 'Pilih vessel' },
                                 ...vesselOptions.map((v) => ({
                                     value: String(v.id),
-                                    label: `${v.vessel_name} (${v.vessel_type === 'lainnya' && v.vessel_type_custom ? v.vessel_type_custom : v.vessel_type.replaceAll('_', ' ')})`,
+                                    label: `${v.vessel_name} (${v.vessel_type === 'lainnya' && v.vessel_type_custom ? v.vessel_type_custom : v.vessel_type.replaceAll('_', ' ')})${
+                                        isConflictVoyage(v) ? ` — sedang dipakai ${v.active_voyage?.voyage_code}` : ''
+                                    }`,
                                 })),
                             ]}
                             onChange={(vesselId) => {
@@ -196,7 +241,10 @@ export default function VoyageForm({
                                     value={String(data.tugboat_id)}
                                     options={[
                                         { value: '', label: 'Pilih tugboat' },
-                                        ...tugOptions.map((v) => ({ value: String(v.id), label: v.vessel_name })),
+                                        ...tugOptions.map((v) => ({
+                                            value: String(v.id),
+                                            label: `${v.vessel_name}${isConflictVoyage(v) ? ` — sedang dipakai ${v.active_voyage?.voyage_code}` : ''}`,
+                                        })),
                                     ]}
                                     onChange={(v) => setData('tugboat_id', v)}
                                     disabled={selectedVessel?.vessel_type === 'tugboat'}
@@ -208,7 +256,10 @@ export default function VoyageForm({
                                     value={String(data.barge_id)}
                                     options={[
                                         { value: '', label: 'Pilih tongkang' },
-                                        ...bargeOptions.map((v) => ({ value: String(v.id), label: v.vessel_name })),
+                                        ...bargeOptions.map((v) => ({
+                                            value: String(v.id),
+                                            label: `${v.vessel_name}${isConflictVoyage(v) ? ` — sedang dipakai ${v.active_voyage?.voyage_code}` : ''}`,
+                                        })),
                                     ]}
                                     onChange={(v) => setData('barge_id', v)}
                                     disabled={selectedVessel?.vessel_type === 'tongkang'}
@@ -479,7 +530,14 @@ export default function VoyageForm({
                 style={{ borderColor: '#E3E8F0' }}
             >
                 <div className="min-w-0">
-                    {ringkasanSiap ? (
+                    {hasVesselConflict ? (
+                        <div className="flex items-center gap-2 text-xs" style={{ color: '#B45309' }}>
+                            <AlertTriangle size={14} aria-hidden="true" className="shrink-0" />
+                            <span className="truncate">
+                                Kapal masih dipakai voyage aktif ({assignmentConflicts.map((vessel) => vessel.active_voyage?.voyage_code).filter(Boolean).join(', ')}).
+                            </span>
+                        </div>
+                    ) : ringkasanSiap ? (
                         <div className="flex items-center gap-2 text-xs" style={{ color: '#5B6474' }}>
                             <CheckCircle2 size={14} aria-hidden="true" className="shrink-0" style={{ color: '#15803D' }} />
                             <span className="truncate">Data utama lengkap, perjalanan siap disimpan.</span>
@@ -495,7 +553,7 @@ export default function VoyageForm({
                     <Link href="/perjalanan">
                         <SecondaryButton type="button">Batal</SecondaryButton>
                     </Link>
-                    <PrimaryButton type="submit" disabled={processing}>
+                    <PrimaryButton type="submit" disabled={processing || hasVesselConflict}>
                         {isEdit ? 'Simpan Perubahan' : 'Simpan & Buat Checklist'}
                     </PrimaryButton>
                 </div>

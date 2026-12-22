@@ -45,19 +45,37 @@ class OperationalSeeder extends Seeder
         if (VesselPosition::count() > 0) {
             return;
         }
+        $tug = $tug->fresh();
+        $barge = $barge->fresh();
         $base = [
-            [$tug, -0.5020000, 117.1530000, 4.5],
-            [$barge, -0.4980000, 117.1610000, 0.0],
+            [
+                $tug,
+                (float) ($tug->last_lat ?? -0.5020000),
+                (float) ($tug->last_lng ?? 117.1530000),
+                4.5,
+                $tug->last_position_at,
+            ],
+            [
+                $barge,
+                (float) ($barge->last_lat ?? -0.4980000),
+                (float) ($barge->last_lng ?? 117.1610000),
+                0.0,
+                $barge->last_position_at,
+            ],
         ];
-        foreach ($base as [$vessel, $lat, $lng, $speed]) {
+        foreach ($base as [$vessel, $lat, $lng, $speed, $previousAt]) {
+            $latestAt = now();
+            if ($previousAt && $latestAt->lessThanOrEqualTo($previousAt)) {
+                $latestAt = $previousAt->copy()->addSecond();
+            }
             foreach (range(1, 8) as $k) {
                 VesselPosition::create([
                     'vessel_id' => $vessel->id,
-                    'lat' => $lat + ($k * 0.004),
-                    'lng' => $lng + ($k * 0.006),
+                    'lat' => $lat - ($k * 0.004),
+                    'lng' => $lng - ($k * 0.006),
                     'speed_knots' => $speed > 0 ? max(0.5, $speed - $k * 0.3) : 0,
                     'heading' => 45,
-                    'recorded_at' => now()->subHours($k * 3),
+                    'recorded_at' => $latestAt->copy()->subHours($k * 3),
                     'source' => $speed > 0 ? 'AIS-sim' : 'GPS-manual',
                 ]);
             }
@@ -67,8 +85,13 @@ class OperationalSeeder extends Seeder
                 'lng' => $lng,
                 'speed_knots' => $speed,
                 'heading' => 45,
-                'recorded_at' => now()->subMinutes($vessel->id === $tug->id ? 12 : 25),
+                'recorded_at' => $latestAt,
                 'source' => $speed > 0 ? 'AIS-sim' : 'GPS-manual',
+            ]);
+            $vessel->update([
+                'last_lat' => $lat,
+                'last_lng' => $lng,
+                'last_position_at' => $latestAt,
             ]);
         }
     }
@@ -86,7 +109,7 @@ class OperationalSeeder extends Seeder
             'kamar' => 'baik',
         ];
         $checklistBarge = fn ($score) => [
-            'mesin' => 'tidak berlaku',
+            'mesin' => 'baik',
             'navigasi' => 'baik',
             'keselamatan' => $score > 75 ? 'baik' : 'cukup',
             'dek' => $score > 85 ? 'baik' : 'cukup',
@@ -129,7 +152,7 @@ class OperationalSeeder extends Seeder
                 'workshop' => 'Bengkel Kapal Teluk Bajo',
                 'cost' => 18500000,
                 'status' => 'selesai',
-                'notes' => 'Ganti oli, filter, dan pengecekan sistem pendingin (DEMO DATA).',
+                'notes' => 'Ganti oli, filter, dan pengecekan sistem pendingin.',
             ],
             [
                 'vessel_id' => $tug->id,
@@ -140,7 +163,7 @@ class OperationalSeeder extends Seeder
                 'workshop' => 'Galangan Kapal Teluk Bajo',
                 'cost' => 78500000,
                 'status' => 'selesai',
-                'notes' => 'Drydock tahunan (DEMO DATA).',
+                'notes' => 'Drydock tahunan.',
             ],
             [
                 'vessel_id' => $barge->id,
@@ -151,7 +174,7 @@ class OperationalSeeder extends Seeder
                 'workshop' => 'Galangan Kapal Teluk Bajo',
                 'cost' => 56000000,
                 'status' => 'selesai',
-                'notes' => 'Perawatan lambung & pengecatan (DEMO DATA).',
+                'notes' => 'Perawatan lambung & pengecatan.',
             ],
             [
                 'vessel_id' => $tug->id,
@@ -175,41 +198,65 @@ class OperationalSeeder extends Seeder
         if (FuelLog::count() > 0) {
             return;
         }
+
         $analyzer = app(FuelAnalysisService::class);
-        $routes = [
-            ['Samarinda - Bontang', 6], ['Samarinda - Balikpapan', 9],
-            ['Samarinda - Sangatta', 14], ['Samarinda - Taboneo', 22],
-            ['Samarinda - Marunda', 18], ['Bontang - Samarinda', 6],
-        ];
-        $completedVoyages = Voyage::whereIn('voyage_status', ['completed', 'arrived', 'voyage_closure'])->orderByDesc('id')->get();
         $baseline = (float) $tug->fuel_baseline_lph;
+        if ($baseline <= 0) {
+            return;
+        }
 
-        for ($t = 0; $t < 12; $t++) {
-            [$route, $hours] = $routes[$t % count($routes)];
-            $hours += ($t % 5) * 0.5;
-            $anomaly = $t % 7 === 3;
-            $factor = $anomaly ? 1.35 : [0.94, 0.98, 1.0, 1.04, 1.08][$t % 5];
+        $hoursByDestination = [
+            'Bontang' => 6.0,
+            'Balikpapan' => 9.0,
+            'Sangatta' => 14.0,
+            'Taboneo' => 22.0,
+            'Marunda' => 18.0,
+            'Tanjung Redeb' => 16.0,
+            'Tanjung Harapan' => 15.0,
+            'Penajam' => 10.0,
+        ];
+        $factors = [0.94, 1.38, 0.98, 1.04, 1.08, 0.97, 1.02, 1.35, 0.95, 1.06, 0.99, 1.03, 0.96, 1.00];
+
+        $voyages = Voyage::with('cargo')
+            ->whereIn('voyage_status', ['completed', 'in_transit'])
+            ->orderByRaw("CASE WHEN voyage_status = 'completed' THEN 0 ELSE 1 END")
+            ->orderByDesc('planned_departure')
+            ->orderByDesc('id')
+            ->get();
+
+        foreach ($voyages as $index => $voyage) {
+            $isActive = $voyage->voyage_status === 'in_transit';
+            $destination = (string) ($voyage->destination ?? '');
+            $hours = $isActive ? min($hoursByDestination[$destination] ?? 12.0, 6.0) : ($hoursByDestination[$destination] ?? 12.0);
+            $hours = max(1.0, (float) $hours);
+            $factor = $isActive ? 1.02 : ($factors[$index % count($factors)] ?? 1.0);
+            $anomaly = ! $isActive && in_array($index, [1, 7], true);
+            if ($anomaly) {
+                $factor = 1.38;
+            }
             $liters = round($baseline * $factor * $hours, 1);
-            $analysis = $analyzer->analyze($liters, $hours, $baseline);
-            $tripDate = now()->subDays(4 + $t * 12);
-            $voyage = $completedVoyages->get($t % max($completedVoyages->count(), 1));
+            $tripDate = $isActive
+                ? now()->toDateString()
+                : ($voyage->actual_departure ?? $voyage->planned_departure ?? now()->subDays(4 + $index * 12))->toDateString();
+            $cargoType = $voyage->cargo->first()?->commodity_type;
+            $route = trim(($voyage->origin ?? '').' -> '.($voyage->destination ?? ''), ' -');
+            $distance = round($hours * 7.2, 1);
 
-            FuelLog::create([
-                'vessel_id' => $tug->id,
-                'voyage_id' => $voyage?->id,
-                'trip_date' => $tripDate->toDateString(),
-                'route' => str_replace('-', ' -> ', $route),
-                'cargo_type' => $anomaly ? 'batu_bara' : ['batu_bara', 'semen', 'sawit'][$t % 3],
-                'duration_hours' => $hours,
-                'distance_nm' => round($hours * 7.2, 1),
-                'liters' => $liters,
-                'cost' => round($liters * 12500),
-                'baseline_lph_snapshot' => $baseline,
-                'analysis_status' => $analysis['status'],
-                'analysis_diff_pct' => $analysis['diff_pct'],
-                'explanation_note' => $anomaly ? 'Arus deras di muara Mahakam dan muatan penuh.' : null,
-                'created_by' => $opsId,
-            ]);
+            $analyzer->record(
+                vessel: $tug,
+                tripDate: $tripDate,
+                route: $route,
+                cargoType: $cargoType,
+                durationHours: $hours,
+                distanceNm: $distance,
+                liters: $liters,
+                cost: round($liters * 12500),
+                explanation: $anomaly ? 'Arus deras dan muatan penuh di jalur pelayaran.' : null,
+                voyageId: $voyage->id,
+                weatherCondition: $anomaly ? 'Hujan lebat, gelombang tinggi' : 'Cerah, gelombang tenang',
+                speedKnots: round($distance / $hours, 1),
+                delayHours: $anomaly ? 1.5 : 0.0,
+            );
         }
     }
 
@@ -295,7 +342,7 @@ class OperationalSeeder extends Seeder
             'received_by' => 'Nurul Hidayah',
             'receipt_notes' => 'Diterima lengkap di gudang kantor.',
             'subtotal' => 0,
-            'notes' => 'Pengadaan sparepart mesin TB Syukur 01 (DEMO DATA).',
+            'notes' => 'Pengadaan sparepart mesin TB Syukur 01.',
             'created_by' => $inventoryUser->id,
         ]);
         $this->createPoItems($po1, [
@@ -311,7 +358,7 @@ class OperationalSeeder extends Seeder
             'dept' => 'DECK',
             'status' => 'diambil',
             'subtotal' => 0,
-            'notes' => 'Pengadaan tali tambang & fender (DEMO DATA).',
+            'notes' => 'Pengadaan tali tambang & fender.',
             'created_by' => $inventoryUser->id,
         ]);
         $this->createPoItems($po2, [

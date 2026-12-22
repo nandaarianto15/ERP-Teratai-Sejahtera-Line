@@ -62,8 +62,15 @@ export default function HrIndex({
     letters = [],
     letterTypes = ['Kontrak Baru', 'Perpanjang Kontrak', 'SP 1', 'SP 2', 'SP 3', 'Pemutusan Hubungan Kerja (PHK)', 'Surat Pengalaman Kerja', 'Surat Keterangan Bekerja', 'Mutasi'],
     canManage = false,
+    sdmStats,
 }: PageProps<{
     tab: string;
+    sdmStats?: {
+        crew_active: number;
+        office_active: number;
+        hor_logs_count: number;
+        hor_non_compliant: number;
+    };
     crews?: Array<Record<string, any>>;
     vessels?: Array<{ id: number; vessel_name: string }>;
     employees?: Array<Record<string, any>>;
@@ -529,10 +536,31 @@ export default function HrIndex({
                 title="SDM & Karyawan"
                 description="Roster ABK (penempatan per kapal + sertifikat ber-masa berlaku → ikut Reminder) dan karyawan kantor. Payroll di menu Keuangan."
                 metrics={[
-                    { label: 'ABK Aktif', value: (crews ?? []).filter((c) => (c.status ?? 'aktif') === 'aktif').length, tone: 'primary', sub: 'roster pelaut' },
-                    { label: 'Karyawan Kantor', value: (employees ?? []).filter((e) => (e.status ?? 'aktif') === 'aktif').length, sub: 'staff aktif' },
-                    { label: 'Catatan HoR', value: (horLogs ?? []).length, tone: 'navy', sub: `periode ${horMonth ?? 'bulan ini'}` },
-                    { label: 'HoR Tidak Patuh', value: (horLogs ?? []).filter((l) => l.is_compliant === false || l.compliant === false).length, tone: 'warning', sub: 'perlu tindak lanjut' },
+                    {
+                        label: 'ABK Aktif',
+                        value: sdmStats?.crew_active ?? (crews ?? []).filter((c) => (c.status ?? 'aktif') === 'aktif').length,
+                        tone: 'primary',
+                        sub: 'roster pelaut',
+                    },
+                    {
+                        label: 'Karyawan Kantor',
+                        value: sdmStats?.office_active ?? (employees ?? []).filter((e) => (e.status ?? 'aktif') === 'aktif').length,
+                        sub: 'staff aktif',
+                    },
+                    {
+                        label: 'Catatan HoR',
+                        value: sdmStats?.hor_logs_count ?? (horLogs ?? []).length,
+                        tone: 'navy',
+                        sub: `periode ${horMonth ?? 'bulan ini'}`,
+                    },
+                    {
+                        label: 'HoR Tidak Patuh',
+                        value:
+                            sdmStats?.hor_non_compliant ??
+                            (horLogs ?? []).filter((l) => l.is_compliant === false || l.compliant === false).length,
+                        tone: 'warning',
+                        sub: 'perlu tindak lanjut',
+                    },
                 ]}
                 actions={
                     <div className="flex flex-wrap items-center gap-2">

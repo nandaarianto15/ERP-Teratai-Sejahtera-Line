@@ -45,14 +45,14 @@ class BbmSeeder extends Seeder
 
             $history = $code === 'SOLAR'
                 ? [
-                    ['purchase', 40, 3000, 12500, 'PT Borneo Fuel Energy', 'transfer', 'Pembelian stok BBM (DEMO DATA)'],
-                    ['sale', 25, 400, null, 'TB Syukur 01 - Trip Samarinda/Bontang', 'internal', 'Penjualan BBM ke kapal (DEMO DATA)'],
-                    ['sale', 12, 250, null, 'TB Syukur 01 - Trip Samarinda/Taboneo', 'internal', 'Penjualan BBM ke kapal (DEMO DATA)'],
-                    ['purchase', 10, 2000, 12600, 'PT Borneo Fuel Energy', 'transfer', 'Pembelian stok BBM (DEMO DATA)'],
+                    ['purchase', 40, 3000, 12500, 'PT Borneo Fuel Energy', 'transfer', 'Pembelian stok BBM'],
+                    ['sale', 25, 400, null, 'TB Syukur 01 - Trip Samarinda/Bontang', 'internal', 'Penjualan BBM ke kapal'],
+                    ['sale', 12, 250, null, 'TB Syukur 01 - Trip Samarinda/Taboneo', 'internal', 'Penjualan BBM ke kapal'],
+                    ['purchase', 10, 2000, 12600, 'PT Borneo Fuel Energy', 'transfer', 'Pembelian stok BBM'],
                 ]
                 : [
-                    ['purchase', 35, 1000, 13800, 'PT Borneo Fuel Energy', 'transfer', 'Pembelian stok BBM (DEMO DATA)'],
-                    ['sale', 20, 150, null, 'TB Syukur 01 - Genset & mesin bantu', 'internal', 'Penjualan BBM ke kapal (DEMO DATA)'],
+                    ['purchase', 35, 1000, 13800, 'PT Borneo Fuel Energy', 'transfer', 'Pembelian stok BBM'],
+                    ['sale', 20, 150, null, 'TB Syukur 01 - Genset & mesin bantu', 'internal', 'Penjualan BBM ke kapal'],
                 ];
 
             $stock = (float) $product->stock_liters;

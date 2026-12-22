@@ -57,7 +57,7 @@ class HrSeeder extends Seeder
                 'gender' => 'L',
                 'religion' => 'Islam',
                 'mother_name' => 'Siti Aminah',
-                'bank_account' => '0000-DEMO-C'.str_pad((string) ($idx + 1), 3, '0', STR_PAD_LEFT),
+                'bank_account' => '0000-TSL-C'.str_pad((string) ($idx + 1), 3, '0', STR_PAD_LEFT),
                 'address' => 'Samarinda, Kalimantan Timur',
                 'phone' => '0812-5500-'.str_pad((string) ($idx + 1), 4, '0', STR_PAD_LEFT),
                 'seafarer_code' => 'TSL-SC-'.str_pad((string) ($idx + 1), 4, '0', STR_PAD_LEFT),
@@ -114,7 +114,7 @@ class HrSeeder extends Seeder
                     'role' => $rank->label(),
                     'movement_date' => now()->subMonths(6)->toDateString(),
                     'no_surat' => 'TSL-ON-'.str_pad((string) ($idx + 1), 4, '0', STR_PAD_LEFT),
-                    'notes' => 'Sign ON awal (DEMO DATA)',
+                    'notes' => 'Sign ON awal',
                 ]
             );
         }
@@ -181,7 +181,7 @@ class HrSeeder extends Seeder
                 'contract_end' => $type === 'PKWT' ? now()->addMonths(8)->toDateString() : null,
                 'phone' => '0813-5500-'.str_pad((string) ($i + 1), 4, '0', STR_PAD_LEFT),
                 'address' => 'Samarinda, Kalimantan Timur',
-                'bank_account' => '0000-DEMO-E'.str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT),
+                'bank_account' => '0000-TSL-E'.str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT),
             ]);
         }
 
@@ -190,7 +190,7 @@ class HrSeeder extends Seeder
             'provider' => 'Balai Pelatihan Pelayaran Samarinda',
             'participants' => array_map(fn ($c) => $c->name, array_slice($crews, 0, 6)),
             'status' => 'Selesai',
-            'notes' => 'Refresher BST untuk awak TB Syukur 01 (DEMO DATA).',
+            'notes' => 'Refresher BST untuk awak TB Syukur 01.',
             'created_by' => $hr->id,
         ]);
         Training::updateOrCreate(['title' => 'Safety Meeting & Drill Bulanan'], [
@@ -198,7 +198,7 @@ class HrSeeder extends Seeder
             'provider' => 'Internal HSE',
             'participants' => array_map(fn ($c) => $c->name, array_slice($crews, 0, 11)),
             'status' => 'Terjadwal',
-            'notes' => 'Drill keselamatan bulanan (DEMO DATA).',
+            'notes' => 'Drill keselamatan bulanan.',
             'created_by' => $hr->id,
         ]);
 
@@ -239,7 +239,7 @@ class HrSeeder extends Seeder
                 'amount' => 1500000,
                 'installment' => 500000,
                 'remaining' => 1000000,
-                'notes' => 'Kasbon karyawan (DEMO DATA)',
+                'notes' => 'Kasbon karyawan',
                 'history' => json_encode([]),
             ]);
         }
@@ -285,7 +285,7 @@ class HrSeeder extends Seeder
                 'violations' => [],
                 'synced_at' => now(),
                 'entered_by' => $hr->id,
-                'notes' => 'Catatan istirahat harian (DEMO DATA).',
+                'notes' => 'Catatan istirahat harian.',
             ]);
         }
 
@@ -296,7 +296,7 @@ class HrSeeder extends Seeder
             'crew_ids' => [$crews[0]->id, $crews[1]->id],
             'signed_by' => 'H. Syarif',
             'status' => 'draft',
-            'notes' => 'Permohonan sijil ON (DEMO DATA).',
+            'notes' => 'Permohonan sijil ON.',
         ]);
     }
 }
