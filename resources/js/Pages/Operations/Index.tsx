@@ -461,7 +461,7 @@ function FormSelect({
     const [value, setValue] = useState('');
 
     return (
-        <div>
+        <div className="min-w-0">
             <label className="text-xs font-medium text-[#5B6474]">
                 {label}
                 {required && ' *'}
@@ -503,7 +503,7 @@ function TextInputField({
     error?: string;
 }) {
     return (
-        <div>
+        <div className="min-w-0">
             <label className="text-xs font-medium text-[#5B6474]">
                 {label}
                 {required && ' *'}
@@ -516,6 +516,8 @@ function TextInputField({
                     value={value}
                     onChange={(event) => onChange?.(event.target.value)}
                     placeholder={placeholder}
+                    className="block w-full max-w-full min-w-0"
+                    style={{ width: '100%', maxWidth: '100%' }}
                 />
             ) : (
                 <Input
@@ -527,6 +529,7 @@ function TextInputField({
                     onChange={(event) => onChange?.(event.target.value)}
                     placeholder={placeholder}
                     status={error ? 'error' : undefined}
+                    className="w-full min-w-0"
                 />
             )}
             {error && <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{error}</p>}
@@ -2467,7 +2470,7 @@ export default function OperationsIndex({
                         <form id="service-entry-form" onSubmit={submitService} className="space-y-4">
                             <input type="hidden" name="vessel_id" value={selectedVessel.id} />
                             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                                <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                <div className="min-w-0 rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
                                     <div className="mb-3 flex items-center gap-2.5">
                                         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00205B]/10 text-[#00205B]">
                                             <Wrench size={15} />
@@ -2503,17 +2506,21 @@ export default function OperationsIndex({
                                             <TextInputField label="Judul Pekerjaan" name="title" required placeholder="mis. Ganti impeller pompa pendingin" />
                                         </div>
                                         <TextInputField label="Bengkel" name="workshop" placeholder="mis. Bengkel Mitra Samarinda" />
-                                        <div>
-                                            <label className="text-xs font-medium text-[#5B6474]">Biaya (Rp)</label>
-                                            <NumericInput
-                                                decimalPlaces={2}
-                                                value={serviceCost}
-                                                onChange={(event) => setServiceCost(event.target.value)}
-                                                placeholder="0"
-                                            />
-                                        </div>
                                         <TextInputField label="Mulai" name="start_date" type="date" required />
                                         <TextInputField label="Selesai" name="end_date" type="date" />
+                                        <div className="min-w-0 sm:col-span-2">
+                                            <label className="block text-xs font-medium text-[#5B6474]">Biaya (Rp)</label>
+                                            <div className="min-w-0 overflow-hidden rounded-md">
+                                                <NumericInput
+                                                    decimalPlaces={2}
+                                                    value={serviceCost}
+                                                    onChange={(event) => setServiceCost(event.target.value)}
+                                                    placeholder="0"
+                                                    className="block w-full max-w-full min-w-0"
+                                                    style={{ width: '100%', maxWidth: '100%' }}
+                                                />
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -2554,7 +2561,7 @@ export default function OperationsIndex({
                                                             placeholder="Qty"
                                                             value={row.qty}
                                                             onChange={(event) => setServiceItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, qty: event.target.value } : item))}
-                                                            className="w-28"
+                                                            className="w-28 shrink-0"
                                                         />
                                                         <Button
                                                             size="small"
@@ -2994,12 +3001,14 @@ export default function OperationsIndex({
                                     onChange={(e) => setEditService({ ...editService, workshop: e.target.value })}
                                 />
                             </Col>
-                            <Col xs={12} md={8}>
-                                <label className="text-xs font-medium text-[#5B6474]">Biaya (Rp)</label>
+                            <Col xs={24} sm={12} md={8} className="min-w-0">
+                                <label className="block text-xs font-medium text-[#5B6474]">Biaya (Rp)</label>
                                 <NumericInput
                                     decimalPlaces={2}
                                     value={editService.cost ?? 0}
                                     onChange={(e) => setEditService({ ...editService, cost: e.target.value })}
+                                    className="block w-full max-w-full min-w-0"
+                                    style={{ width: '100%', maxWidth: '100%' }}
                                 />
                             </Col>
                         </Row>

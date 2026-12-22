@@ -436,25 +436,6 @@ export default function AnalyticsIndex({
                 destroyOnHidden
             >
                 <div className="space-y-5 pt-1">
-                    <div className="rounded-2xl border border-[#E3E8F0] bg-[#F8FAFC] p-4">
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <div className="min-w-0">
-                                <h3 className="text-sm font-semibold text-[#111827]">Semua Analisis dalam 1 PDF</h3>
-                                <p className="mt-1 text-xs leading-relaxed text-[#5B6474]">
-                                    Menggabungkan seluruh bagian analisis yang dapat Anda akses menjadi satu laporan PDF lengkap.
-                                </p>
-                            </div>
-                            <Button
-                                type="primary"
-                                icon={<Download size={14} />}
-                                onClick={() => triggerDownload(exportUrls.pdf)}
-                                style={{ background: '#BA0C2F', borderColor: '#BA0C2F' }}
-                            >
-                                Unduh PDF Lengkap
-                            </Button>
-                        </div>
-                    </div>
-
                     <div>
                         <h3 className="text-sm font-semibold text-[#111827]">Export Per Label</h3>
                         <p className="mt-1 text-xs text-[#5B6474]">Unduh satu bagian analisis sebagai PDF tersendiri.</p>
@@ -478,6 +459,27 @@ export default function AnalyticsIndex({
                             ))}
                         </div>
                     </div>
+
+                    {canBatch && (
+                    <div className="rounded-2xl border border-[#E3E8F0] bg-[#F8FAFC] p-4">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0">
+                                <h3 className="text-sm font-semibold text-[#111827]">Semua Analisis dalam 1 PDF - Khusus Developer</h3>
+                                <p className="mt-1 text-xs leading-relaxed text-[#5B6474]">
+                                    Menggabungkan Ringkasan, Keuangan, Operasional, SDM & Payroll, Inventory & BBM, dan Dokumen menjadi satu laporan PDF lengkap.
+                                </p>
+                            </div>
+                            <Button
+                                type="primary"
+                                icon={<Download size={14} />}
+                                onClick={() => triggerDownload(exportUrls.pdf)}
+                                style={{ background: '#BA0C2F', borderColor: '#BA0C2F' }}
+                            >
+                                Unduh PDF Lengkap
+                            </Button>
+                        </div>
+                    </div>
+                    )}
 
                     {canBatch && (
                     <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4">

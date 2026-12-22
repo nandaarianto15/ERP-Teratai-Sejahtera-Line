@@ -94,7 +94,9 @@ class AnalyticsController extends Controller
         $label = $label ?: AnalyticsExportService::FULL_LABEL;
         abort_unless(AnalyticsExportService::isValidLabel($label), 404);
         $isFull = $label === AnalyticsExportService::FULL_LABEL;
-        if (! $isFull) {
+        if ($isFull) {
+            abort_unless($user->canBatch(), 403, 'Export PDF lengkap hanya tersedia untuk Developer.');
+        } else {
             abort_unless(in_array($label, $allowedTabs, true), 403, 'Bagian analitik ini tidak tersedia untuk role Anda.');
         }
 

@@ -592,24 +592,26 @@ class TerataiSejahteraLinesTest extends TestCase
             ->where('canBatch', false)
             ->where('canFullExport', true));
 
-        $pdf = $this->get('/analytics/export/pdf/lengkap'.$range);
-        $pdf->assertOk();
-        $this->assertStringContainsString('application/pdf', (string) $pdf->headers->get('Content-Type'));
-        $this->assertStringStartsWith('%PDF', (string) $pdf->getContent());
+        // Export per label tetap tersedia untuk non-developer.
+        $this->get('/analytics/export/pdf/ringkasan'.$range)->assertOk();
 
-        // Role non-lengkap tetap bisa mengunduh satu PDF berisi bagian yang diizinkan saja.
+        // Export PDF lengkap dalam 1 PDF hanya untuk Developer.
+        $this->get('/analytics/export/pdf/lengkap'.$range)->assertForbidden();
+
         $this->actingAs($this->user('hr'));
         $this->get('/analytics'.$range)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
             ->where('canBatch', false)
             ->where('canFullExport', false));
-        $partialPdf = $this->get('/analytics/export/pdf/lengkap'.$range);
-        $partialPdf->assertOk();
-        $this->assertStringStartsWith('%PDF', (string) $partialPdf->getContent());
+        $this->get('/analytics/export/pdf/lengkap'.$range)->assertForbidden();
 
         config(['dev.enabled' => true]);
         $this->actingAs($this->user('developer'));
         $this->get('/analytics'.$range)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
             ->where('canBatch', true));
+        $fullPdf = $this->get('/analytics/export/pdf/lengkap'.$range);
+        $fullPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $fullPdf->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF', (string) $fullPdf->getContent());
     }
 
     public function test_voyage_creation_blocks_vessel_that_is_still_in_an_active_voyage(): void
