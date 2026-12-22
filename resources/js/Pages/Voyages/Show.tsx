@@ -6,7 +6,8 @@ import NumericInput from '@/Components/NumericInput';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import ConfirmModal from '@/Components/ui/ConfirmModal';
-import { VOYAGE_STATUS_LABELS } from '@/Constants/navigation';
+import VoyageProgressSteps from '@/Components/VoyageProgressSteps';
+import { VOYAGE_STATUS_LABELS, voyageStatusLabel } from '@/Constants/navigation';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatDate, formatDateTime, formatNumber, formatRupiah } from '@/lib/format';
 import { type PageProps } from '@/types';
@@ -49,16 +50,17 @@ import {
 const { Text, Paragraph } = Typography;
 
 const STATUS_TONES: Record<string, BadgeTone> = {
-    draft: 'neutral',
     planned: 'info',
-    document_preparation: 'warning',
-    internal_review: 'info',
-    awaiting_external_approval: 'warning',
+    standby_bbm: 'warning',
+    filling_bbm: 'warning',
+    to_vessel_point: 'info',
+    filling_vessel: 'info',
+    document_bbm: 'warning',
+    document_voyage: 'warning',
     ready_for_departure: 'success',
     departed: 'info',
     in_transit: 'info',
     arrived: 'success',
-    voyage_closure: 'info',
     completed: 'success',
     delayed: 'danger',
     cancelled: 'danger',
@@ -80,32 +82,33 @@ const CHARTER_LABELS: Record<string, string> = {
 };
 
 const WORKFLOW_ORDER: Record<string, number> = {
-    draft: 1,
-    planned: 2,
-    document_preparation: 3,
-    internal_review: 4,
-    awaiting_external_approval: 5,
-    ready_for_departure: 6,
-    departed: 7,
-    in_transit: 8,
-    arrived: 9,
-    voyage_closure: 10,
-    completed: 11,
+    planned: 1,
+    standby_bbm: 2,
+    filling_bbm: 3,
+    to_vessel_point: 4,
+    filling_vessel: 5,
+    document_bbm: 6,
+    document_voyage: 7,
+    ready_for_departure: 8,
+    departed: 9,
+    in_transit: 10,
+    arrived: 11,
+    completed: 12,
     delayed: 98,
     cancelled: 99,
 };
 
-const STATUS_STEPS = (Object.keys(VOYAGE_STATUS_LABELS) as string[])
-    .filter((s) => !['delayed', 'cancelled'].includes(s));
-
 const isBackwardTransition = (from: string, to: string): boolean => {
+    if (from === 'ready_for_departure' && ['standby_bbm', 'filling_bbm'].includes(to)) return false;
     const oFrom = WORKFLOW_ORDER[from] ?? 0;
     const oTo = WORKFLOW_ORDER[to] ?? 0;
-    if (oFrom > 0 && oFrom <= 11 && oTo > 0 && oTo <= 11) {
+    if (oFrom > 0 && oTo > 0) {
         return oTo < oFrom;
     }
     return false;
 };
+
+const REPORTING_STATUSES = ['departed', 'in_transit', 'arrived'];
 
 export default function VoyagesShow({
     voyage,
@@ -146,7 +149,14 @@ export default function VoyagesShow({
 
     const approveForm = useForm({ decision: 'approved', comments: '' });
     const externalForm = useForm({ evidence: null as File | null, source_note: '' });
-    const statusForm = useForm({ to: '', note: '' });
+    const statusForm = useForm({
+        to: '',
+        note: '',
+        custom_status: '',
+        standby_duration_minutes: '',
+        lat: '',
+        lng: '',
+    });
     const issueInvForm = useForm({ kind: 'dp', fp_number: '' });
 
     const tabs = [
@@ -195,34 +205,96 @@ export default function VoyagesShow({
     };
 
     const canTransition = Boolean(actions.can_transition ?? actions.can_update);
-    const statusBlockers: string[] = Array.isArray(voyage.transition_guidance?.[statusForm.data.to]?.blockers)
-        ? voyage.transition_guidance[statusForm.data.to].blockers
-        : [];
+    const statusOptions = voyage.status_options ?? [];
+    const selectedGuidance = voyage.transition_guidance?.[statusForm.data.to] ?? null;
+    const statusBlockers: string[] = Array.isArray(selectedGuidance?.blockers) ? selectedGuidance.blockers : [];
+    const isReportingStatus = REPORTING_STATUSES.includes(voyage.voyage_status);
+    const nextStatusChoices = Array.from(
+        new Set([
+            ...(isReportingStatus ? [voyage.voyage_status] : []),
+            ...(voyage.allowed_transitions ?? []),
+        ]),
+    );
+    const targetNeedsStandby = statusForm.data.to === 'standby_bbm' || Boolean(selectedGuidance?.requires_standby);
+    const targetAllowsReporting =
+        isReportingStatus ||
+        statusForm.data.to === voyage.voyage_status ||
+        REPORTING_STATUSES.includes(statusForm.data.to) ||
+        Boolean(selectedGuidance?.allows_reporting);
+    const statusFormError =
+        statusForm.errors.to ||
+        statusForm.errors.custom_status ||
+        statusForm.errors.standby_duration_minutes ||
+        statusForm.errors.lat ||
+        statusForm.errors.lng ||
+        statusForm.errors.note ||
+        '';
 
     const openStatusModal = (target?: string) => {
         const next = target || voyage.allowed_transitions?.[0] || '';
         setNextStatus(next);
         statusForm.clearErrors();
-        statusForm.setData({ to: next, note: '' });
+        statusForm.setData({
+            to: next,
+            note: '',
+            custom_status: '',
+            standby_duration_minutes: '',
+            lat: voyage.vessel_last_lat != null ? String(voyage.vessel_last_lat) : '',
+            lng: voyage.vessel_last_lng != null ? String(voyage.vessel_last_lng) : '',
+        });
         setModal('status');
     };
 
     const submitStatus = (e: FormEvent) => {
         e.preventDefault();
-        const isBackward = isBackwardTransition(voyage.voyage_status, statusForm.data.to);
+        const target = statusForm.data.to;
         const trimmedNote = (statusForm.data.note || '').trim();
         statusForm.clearErrors();
-        if (isBackward && trimmedNote === '') {
+        if (!target) {
+            statusForm.setError('to', 'Pilih status tujuan.');
+            return;
+        }
+        if (target === '__custom__' && !statusForm.data.custom_status.trim()) {
+            statusForm.setError('custom_status', 'Nama status kustom wajib diisi.');
+            return;
+        }
+        if (target === '__custom__' && statusOptions.some((o: any) => o.label.toLowerCase() === statusForm.data.custom_status.trim().toLowerCase())) {
+            // label sudah ada: backend akan memakai kode yang sama; tetap lanjutkan
+        }
+        if (target === 'standby_bbm') {
+            if (!statusForm.data.standby_duration_minutes || Number(statusForm.data.standby_duration_minutes) < 1) {
+                statusForm.setError('standby_duration_minutes', 'Durasi standby wajib diisi minimal 1 menit.');
+                return;
+            }
+            if (statusForm.data.lat === '' || statusForm.data.lng === '') {
+                statusForm.setError('lat', 'Titik lokasi wajib diisi saat standby di area BBM.');
+                return;
+            }
+        }
+        const guidanceBackward = Boolean(selectedGuidance?.is_backward) || (target !== '__custom__' && isBackwardTransition(voyage.voyage_status, target));
+        if (target === voyage.voyage_status) {
+            if (trimmedNote === '' && statusForm.data.lat === '' && statusForm.data.lng === '') {
+                statusForm.setError('note', 'Isi laporan atau titik lokasi untuk update progres.');
+                return;
+            }
+        } else if (guidanceBackward && trimmedNote === '') {
             statusForm.setError('to', 'Alasan perubahan wajib diisi jika status dimundurkan.');
             return;
         }
-        statusForm.transform(() => ({ to: statusForm.data.to, note: trimmedNote }));
+        statusForm.transform(() => ({
+            to: target,
+            note: trimmedNote,
+            custom_status: statusForm.data.custom_status.trim(),
+            standby_duration_minutes: statusForm.data.standby_duration_minutes,
+            lat: statusForm.data.lat,
+            lng: statusForm.data.lng,
+        }));
         statusForm.post(`/perjalanan/${voyage.id}/status`, {
             preserveScroll: true,
             preserveState: true,
             onSuccess: () => {
                 setModal(null);
-                statusForm.reset('note');
+                statusForm.reset('note', 'custom_status', 'standby_duration_minutes');
             },
         });
     };
@@ -233,7 +305,6 @@ export default function VoyagesShow({
         ? Math.round((checklistTerpenuhi.length / checklistWajib.length) * 100)
         : 100;
 
-    const currentStepIdx = STATUS_STEPS.indexOf(voyage.voyage_status);
     const charterStepIdx = voyage.charter_stage ? CHARTER_STAGES.indexOf(voyage.charter_stage) : -1;
 
     return (
@@ -270,7 +341,7 @@ export default function VoyagesShow({
                             className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#5B6474] transition-colors hover:text-[#BA0C2F]"
                         >
                             <ArrowLeft size={13} aria-hidden="true" />
-                            Registry Perjalanan
+                            Register Perjalanan
                         </Link>
                         <p className="mt-3 flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-[#5B6474]">
                             <span
@@ -293,7 +364,7 @@ export default function VoyagesShow({
                         <div className="mt-3.5 flex flex-wrap items-center gap-2">
                             <Badge tone={STATUS_TONES[voyage.voyage_status] ?? 'neutral'}>
                                 <span className="text-xs font-semibold">
-                                    {VOYAGE_STATUS_LABELS[voyage.voyage_status] ?? voyage.voyage_status}
+                                    {voyageStatusLabel(voyage.voyage_status, statusOptions, voyage.status_label)}
                                 </span>
                             </Badge>
                             <Badge
@@ -346,7 +417,7 @@ export default function VoyagesShow({
                     {[
                         {
                             label: 'Status Perjalanan',
-                            value: VOYAGE_STATUS_LABELS[voyage.voyage_status] ?? voyage.voyage_status,
+                            value: voyageStatusLabel(voyage.voyage_status, statusOptions, voyage.status_label),
                             sub: `Persetujuan eksternal: ${externalLabel}`,
                         },
                         {
@@ -432,112 +503,46 @@ export default function VoyagesShow({
 <Skeleton loading={loading} active paragraph={{ rows: 8 }}>
                 {tab === 'overview' && (
                     <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-                        <Card title="Status Perjalanan" className="xl:col-span-2">
+                        <Card title="Status Perjalanan" className="h-fit self-start xl:col-span-2">
                             {/* Current Status Badge - Large & Prominent */}
                             <div className="mb-6 overflow-hidden rounded-xl border border-[#E3E8F0] bg-white">
                                 <div className="border-l-4 border-[#BA0C2F] p-5">
-                                    <div className="flex items-start justify-between gap-4">
-                                    <div className="flex-1">
-                                        <Text type="secondary" className="text-xs uppercase tracking-wide">
-                                            Status Saat Ini
-                                        </Text>
-                                        <div className="mt-2 flex items-center gap-3">
-                                            <Badge tone={STATUS_TONES[voyage.voyage_status] ?? 'neutral'}>
-                                                <span className="text-base font-semibold">
-                                                    {VOYAGE_STATUS_LABELS[voyage.voyage_status] ?? voyage.voyage_status}
-                                                </span>
-                                            </Badge>
+                                    <div className="flex flex-wrap items-start justify-between gap-4">
+                                        <div className="flex-1">
+                                            <Text type="secondary" className="text-xs uppercase tracking-wide">
+                                                Status Saat Ini
+                                            </Text>
+                                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                                                <Badge tone={STATUS_TONES[voyage.voyage_status] ?? 'neutral'}>
+                                                    <span className="text-base font-semibold">
+                                                        {voyageStatusLabel(voyage.voyage_status, statusOptions, voyage.status_label)}
+                                                    </span>
+                                                </Badge>
+                                                {voyage.standby_duration_minutes ? (
+                                                    <Badge tone="warning">
+                                                        Durasi standby: {formatNumber(voyage.standby_duration_minutes)} menit
+                                                    </Badge>
+                                                ) : null}
+                                            </div>
                                         </div>
+                                        {canTransition && voyage.allowed_transitions.length > 0 && (
+                                            <Button type="primary" size="small" onClick={() => openStatusModal()}>
+                                                Perbarui Progres
+                                            </Button>
+                                        )}
                                     </div>
-                                    {canTransition && voyage.allowed_transitions.length > 0 && (
-                                        <Select
-                                            value={voyage.voyage_status}
-                                            onChange={(target) => {
-                                                if (target && target !== voyage.voyage_status) {
-                                                    openStatusModal(target);
-                                                }
-                                            }}
-                                            style={{ width: 200 }}
-                                            size="small"
-                                            options={[
-                                                { value: voyage.voyage_status, label: `${VOYAGE_STATUS_LABELS[voyage.voyage_status]} (Saat Ini)` },
-                                                ...(voyage.allowed_transitions ?? []).map((s: string) => ({
-                                                    value: s,
-                                                    label: `${isBackwardTransition(voyage.voyage_status, s) ? '← Mundur: ' : '→ '}${VOYAGE_STATUS_LABELS[s] ?? s}`,
-                                                })),
-                                            ]}
-                                        />
-                                    )}
-                                </div>
                                 </div>
                             </div>
 
-                            {/* Simplified Steps - Only Show Key Milestones */}
+                            {/* Progress Perjalanan */}
                             <div className="mb-6">
                                 <Text type="secondary" className="mb-3 block text-xs font-semibold uppercase tracking-wide">
                                     Progress Perjalanan
                                 </Text>
-                                <div className="relative">
-                                    {/* Progress Line */}
-                                    <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-[#E3E8F0]" />
-                                    
-                                    {/* Steps */}
-                                    <div className="space-y-4">
-                                        {[
-                                            { status: 'planned', label: 'Direncanakan', icon: Calendar },
-                                            { status: 'document_preparation', label: 'Persiapan Dokumen', icon: FileText },
-                                            { status: 'ready_for_departure', label: 'Siap Berangkat', icon: CheckCircle2 },
-                                            { status: 'departed', label: 'Berangkat', icon: Ship },
-                                            { status: 'in_transit', label: 'Dalam Pelayaran', icon: Waves },
-                                            { status: 'arrived', label: 'Tiba', icon: Anchor },
-                                            { status: 'completed', label: 'Selesai', icon: CheckCircle2 },
-                                        ].map((step) => {
-                                            const stepOrder = WORKFLOW_ORDER[step.status] ?? 0;
-                                            const currentOrder = WORKFLOW_ORDER[voyage.voyage_status] ?? 0;
-                                            const isCompleted = stepOrder <= currentOrder && currentOrder < 90;
-                                            const isCurrent = step.status === voyage.voyage_status;
-                                            
-                                            return (
-                                                <div key={step.status} className="relative flex items-start gap-4">
-                                                    {/* Icon Container */}
-                                                    <div
-                                                        className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 ${
-                                                            isCurrent
-                                                                ? 'border-[#BA0C2F] bg-[#BA0C2F] text-white'
-                                                                : isCompleted
-                                                                ? 'border-[#15803D] bg-[#15803D] text-white'
-                                                                : 'border-[#E3E8F0] bg-white text-[#5B6474]'
-                                                        }`}
-                                                    >
-                                                        <step.icon className="h-4 w-4" />
-                                                    </div>
-                                                    
-                                                    {/* Content */}
-                                                    <div className="flex-1 pt-1">
-                                                        <div
-                                                            className={`text-sm font-semibold ${
-                                                                isCurrent
-                                                                    ? 'text-[#BA0C2F]'
-                                                                    : isCompleted
-                                                                    ? 'text-[#111827]'
-                                                                    : 'text-[#5B6474]'
-                                                            }`}
-                                                        >
-                                                            {step.label}
-                                                        </div>
-                                                        {isCurrent && (
-                                                            <div className="mt-1 text-xs text-[#5B6474]">
-                                                                ← Status saat ini
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
+                                <div className="max-h-[360px] overflow-y-auto pr-1 [scrollbar-width:thin]">
+                                    <VoyageProgressSteps statusOptions={statusOptions} currentStatus={voyage.voyage_status} />
                                 </div>
                             </div>
-
                             {/* Schedule Info */}
                             <Descriptions
                                 column={{ xs: 1, sm: 2, md: 4 }}
@@ -575,7 +580,7 @@ export default function VoyagesShow({
                                 </Text>
                             </div>
                         </Card>
-                        <Card title="Identitas Perjalanan">
+                        <Card title="Identitas Perjalanan" className="h-fit self-start">
                             <Descriptions
                                 column={1}
                                 size="small"
@@ -1436,94 +1441,186 @@ export default function VoyagesShow({
                 </form>
             </Modal>
 
-            <Modal show={modal === 'status'} onClose={() => setModal(null)} maxWidth="md">
+            <Modal show={modal === 'status'} onClose={() => setModal(null)} maxWidth="2xl">
                 <form onSubmit={submitStatus} className="p-6">
-                    <h2 className="text-lg font-semibold text-[#111827]">Perbarui Status Perjalanan</h2>
+                    <h2 className="text-lg font-semibold text-[#111827]">Perbarui Progres Perjalanan</h2>
                     <p className="mt-1 text-sm text-[#5B6474]">
-                        Status saat ini: <strong>{VOYAGE_STATUS_LABELS[voyage.voyage_status] ?? voyage.voyage_status}</strong>.
+                        Status saat ini: <strong>{voyageStatusLabel(voyage.voyage_status, statusOptions, voyage.status_label)}</strong>.
                     </p>
 
-                    {statusForm.errors.to && (
+                    {statusFormError && (
                         <div className="mt-3 rounded-md border border-[#BA0C2F]/25 bg-[#BA0C2F]/5 p-3 text-xs font-medium text-[#BA0C2F]">
-                            {statusForm.errors.to}
+                            {statusFormError}
                         </div>
                     )}
 
-                    {statusBlockers.length > 0 && (
-                        <div className="mt-3 rounded-md border border-[#B45309]/25 bg-[#B45309]/5 p-3 text-xs text-[#B45309]">
-                            <p className="font-semibold">
-                                Yang perlu diperhatikan sebelum pindah ke {VOYAGE_STATUS_LABELS[statusForm.data.to] ?? statusForm.data.to}:
-                            </p>
-                            <ul className="mt-1 list-disc space-y-1 pl-4">
-                                {statusBlockers.map((blocker, index) => (
-                                    <li key={index}>{blocker}</li>
-                                ))}
-                            </ul>
-                        </div>
-                    )}
+                    <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_240px]">
+                        <div className="min-w-0 space-y-4">
+                            <div>
+                                <label className="text-sm font-medium text-[#111827]">Pindah ke / Status Baru</label>
+                                <select
+                                    value={statusForm.data.to}
+                                    onChange={(e) => {
+                                        setNextStatus(e.target.value);
+                                        statusForm.setData('to', e.target.value);
+                                        statusForm.clearErrors();
+                                    }}
+                                    className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
+                                >
+                                    {nextStatusChoices.map((s: string) => {
+                                        const isBwd = isBackwardTransition(voyage.voyage_status, s);
+                                        const label = voyageStatusLabel(s, statusOptions);
+                                        return (
+                                            <option key={s} value={s}>
+                                                {s === voyage.voyage_status
+                                                    ? `${label} (Update laporan / titik perjalanan)`
+                                                    : `${isBwd ? '<< Mundur ke: ' : ''}${label}`}
+                                            </option>
+                                        );
+                                    })}
+                                    <option value="__custom__">Lainnya / Custom (ketik status baru)...</option>
+                                </select>
+                            </div>
 
-                    {isBackwardTransition(voyage.voyage_status, statusForm.data.to) && (
-                        <div className="mt-3 rounded-md bg-[#B45309]/15 p-3 text-xs text-[#B45309]">
-                            <strong>Perhatian:</strong> Anda sedang memundurkan status. Deskripsi alasan perubahan wajib diisi dan tidak boleh kosong atau hanya berisi spasi.
-                        </div>
-                    )}
+                            {statusForm.data.to === '__custom__' && (
+                                <div>
+                                    <label className="text-sm font-medium text-[#111827]">Nama Status Baru *</label>
+                                    <input
+                                        value={statusForm.data.custom_status}
+                                        onChange={(e) => statusForm.setData('custom_status', e.target.value)}
+                                        placeholder="mis. Menunggu Cuaca, Sandar Pelabuhan Asal..."
+                                        className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
+                                    />
+                                    <p className="mt-1 text-[11px] text-[#5B6474]">Status baru akan disimpan dan muncul di dropdown status berikutnya.</p>
+                                </div>
+                            )}
 
-                    <div className="mt-4">
-                        <label className="text-sm font-medium text-[#111827]">Pindah ke</label>
-                        <select
-                            value={statusForm.data.to}
-                            onChange={(e) => {
-                                setNextStatus(e.target.value);
-                                statusForm.setData('to', e.target.value);
-                            }}
-                            className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
-                        >
-                            {voyage.allowed_transitions.map((s: string) => {
-                                const isBwd = isBackwardTransition(voyage.voyage_status, s);
-                                return (
-                                    <option key={s} value={s}>
-                                        {isBwd ? '<< Mundur ke: ' : ''}{VOYAGE_STATUS_LABELS[s] ?? s}
-                                    </option>
-                                );
-                            })}
-                        </select>
+                            {statusBlockers.length > 0 && (
+                                <div className="rounded-md border border-[#B45309]/25 bg-[#B45309]/5 p-3 text-xs text-[#B45309]">
+                                    <p className="font-semibold">Perhatian sebelum melanjutkan:</p>
+                                    <ul className="mt-1 list-disc space-y-1 pl-4">
+                                        {statusBlockers.map((blocker, index) => (
+                                            <li key={index}>{blocker}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+
+                            {selectedGuidance?.is_backward && (
+                                <div className="rounded-md bg-[#B45309]/15 p-3 text-xs text-[#B45309]">
+                                    <strong>Perhatian:</strong> Anda memilih status mundur. Alasan perubahan wajib diisi.
+                                </div>
+                            )}
+
+                            {targetNeedsStandby && (
+                                <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Standby di Area BBM</p>
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                        <div>
+                                            <label className="text-xs font-medium text-[#5B6474]">Durasi Standby (menit) *</label>
+                                            <input
+                                                type="number"
+                                                min={1}
+                                                value={statusForm.data.standby_duration_minutes}
+                                                onChange={(e) => statusForm.setData('standby_duration_minutes', e.target.value)}
+                                                className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none"
+                                                placeholder="mis. 60"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-xs font-medium text-[#5B6474]">Latitude *</label>
+                                            <input
+                                                type="number"
+                                                step="0.000001"
+                                                value={statusForm.data.lat}
+                                                onChange={(e) => statusForm.setData('lat', e.target.value)}
+                                                className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none"
+                                                placeholder="mis. -0.502000"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-xs font-medium text-[#5B6474]">Longitude *</label>
+                                            <input
+                                                type="number"
+                                                step="0.000001"
+                                                value={statusForm.data.lng}
+                                                onChange={(e) => statusForm.setData('lng', e.target.value)}
+                                                className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none"
+                                                placeholder="mis. 117.153000"
+                                            />
+                                        </div>
+                                    </div>
+                                    <p className="mt-2 text-[11px] text-[#5B6474]">Titik lokasi kapal akan diperbarui otomatis saat status disimpan.</p>
+                                </div>
+                            )}
+
+                            {targetAllowsReporting && (
+                                <div className="rounded-xl border border-[#E3E8F0] p-3">
+                                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Reporting Perjalanan / Update Titik Lokasi (opsional)</p>
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <div>
+                                            <label className="text-xs font-medium text-[#5B6474]">Latitude</label>
+                                            <input
+                                                type="number"
+                                                step="0.000001"
+                                                value={statusForm.data.lat}
+                                                onChange={(e) => statusForm.setData('lat', e.target.value)}
+                                                className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-xs font-medium text-[#5B6474]">Longitude</label>
+                                            <input
+                                                type="number"
+                                                step="0.000001"
+                                                value={statusForm.data.lng}
+                                                onChange={(e) => statusForm.setData('lng', e.target.value)}
+                                                className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            <div>
+                                <label className="text-sm font-medium text-[#111827]">
+                                    {selectedGuidance?.is_backward
+                                        ? 'Alasan Perubahan Status (Wajib)'
+                                        : targetAllowsReporting
+                                          ? 'Laporan Perjalanan / Catatan'
+                                          : 'Catatan'}
+                                </label>
+                                <textarea
+                                    value={statusForm.data.note}
+                                    onChange={(e) => statusForm.setData('note', e.target.value)}
+                                    rows={2}
+                                    placeholder={
+                                        selectedGuidance?.is_backward
+                                            ? 'Tuliskan alasan jelas pemunduran status...'
+                                            : targetAllowsReporting
+                                              ? 'mis. cuaca, posisi terkini, kendala perjalanan...'
+                                              : 'Catatan opsional...'
+                                    }
+                                    className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="min-w-0 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Progress Perjalanan</p>
+                            <div className="max-h-[340px] overflow-y-auto pr-1 [scrollbar-width:thin]">
+                                <VoyageProgressSteps statusOptions={statusOptions} currentStatus={voyage.voyage_status} />
+                            </div>
+                        </div>
                     </div>
-                    <div className="mt-4">
-                        <label className="text-sm font-medium text-[#111827]">
-                            {isBackwardTransition(voyage.voyage_status, statusForm.data.to)
-                                ? 'Alasan Perubahan Status (Wajib)'
-                                : statusForm.data.to === 'ready_for_departure'
-                                  ? 'Catatan - jadi alasan override bila kesiapan awak < 100%'
-                                  : 'Catatan'}
-                        </label>
-                        <input
-                            value={statusForm.data.note}
-                            onChange={(e) => statusForm.setData('note', e.target.value)}
-                            placeholder={
-                                isBackwardTransition(voyage.voyage_status, statusForm.data.to)
-                                    ? 'Tuliskan alasan jelas pemunduran status...'
-                                    : statusForm.data.to === 'ready_for_departure'
-                                      ? 'Wajib diisi jika kesiapan awak kapal belum 100% (tercatat di timeline)...'
-                                      : 'Catatan opsional...'
-                            }
-                            required={isBackwardTransition(voyage.voyage_status, statusForm.data.to)}
-                            className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
-                        />
-                    </div>
+
                     <div className="mt-5 flex justify-end gap-3">
                         <SecondaryButton type="button" onClick={() => setModal(null)}>
                             Batal
                         </SecondaryButton>
-                        <PrimaryButton
-                            type="submit"
-                            disabled={
-                                statusForm.processing ||
-                                (isBackwardTransition(voyage.voyage_status, statusForm.data.to) &&
-                                    (!statusForm.data.note || statusForm.data.note.trim() === ''))
-                            }
-                        >
+                        <PrimaryButton type="submit" disabled={statusForm.processing}>
                             {statusForm.processing ? <Loader2 size={16} className="animate-spin" /> : null}
-                            Simpan Status
+                            Simpan Progres
                         </PrimaryButton>
                     </div>
                 </form>

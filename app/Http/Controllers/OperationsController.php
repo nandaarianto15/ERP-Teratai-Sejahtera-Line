@@ -140,6 +140,7 @@ class OperationsController extends Controller
             }
         }
 
+        $workflow = app(\App\Services\VoyageWorkflowService::class);
         $vessels = $vessels->map(fn ($vessel) => [
             'id' => $vessel->id,
             'vessel_name' => $vessel->vessel_name,
@@ -158,10 +159,25 @@ class OperationsController extends Controller
                 'id', 'trip_date', 'route', 'liters', 'cost', 'duration_hours',
                 'analysis_status', 'analysis_diff_pct',
             ]),
-            'voyage' => $voyagesByVessel->get($vessel->id)?->only([
-                'id', 'voyage_code', 'voyage_status', 'origin', 'destination',
-                'planned_departure', 'estimated_arrival', 'actual_departure', 'actual_arrival', 'updated_at',
-            ]),
+            'voyage' => ($voy = $voyagesByVessel->get($vessel->id)) ? [
+                ...$voy->only([
+                    'id', 'voyage_code', 'voyage_status', 'origin', 'destination',
+                    'planned_departure', 'estimated_arrival', 'actual_departure', 'actual_arrival', 'updated_at',
+                ]),
+                'status_label' => \App\Services\VoyageWorkflowService::statusLabel($voy->voyage_status),
+                'standby_duration_minutes' => $voy->standby_duration_minutes,
+                'allowed_transitions' => $workflow->nextStatusCodes($voy),
+                'transition_guidance' => collect($workflow->nextStatusCodes($voy))->mapWithKeys(fn ($target) => [
+                    $target => [
+                        'label' => \App\Services\VoyageWorkflowService::statusLabel($target),
+                        'blockers' => $workflow->blockersFor($voy, $target),
+                        'is_backward' => \App\Services\VoyageWorkflowService::isBackwardTransition($voy->voyage_status, $target),
+                        'requires_standby' => $target === 'standby_bbm',
+                        'allows_reporting' => in_array($target, ['departed', 'in_transit', 'arrived'], true)
+                            || in_array($voy->voyage_status, ['departed', 'in_transit', 'arrived'], true),
+                    ],
+                ])->all(),
+            ] : null,
         ]);
 
         return [
@@ -239,6 +255,8 @@ class OperationsController extends Controller
             ->orderByDesc('planned_departure')->orderByDesc('id')
             ->get();
         $latestVoyage = $vesselVoyages->first();
+        $workflow = app(\App\Services\VoyageWorkflowService::class);
+        $nextCodes = $latestVoyage ? $workflow->nextStatusCodes($latestVoyage) : [];
 
         return response()->json([
             'conditions' => VesselCondition::with('user')
@@ -319,6 +337,8 @@ class OperationsController extends Controller
                 'id' => $latestVoyage->id,
                 'voyage_code' => $latestVoyage->voyage_code,
                 'voyage_status' => $latestVoyage->voyage_status,
+                'status_label' => \App\Services\VoyageWorkflowService::statusLabel($latestVoyage->voyage_status),
+                'standby_duration_minutes' => $latestVoyage->standby_duration_minutes,
                 'origin' => $latestVoyage->origin,
                 'destination' => $latestVoyage->destination,
                 'activity_type' => $latestVoyage->activity_type,
@@ -327,7 +347,19 @@ class OperationsController extends Controller
                 'actual_departure' => $latestVoyage->actual_departure,
                 'actual_arrival' => $latestVoyage->actual_arrival,
                 'updated_at' => $latestVoyage->updated_at,
+                'allowed_transitions' => $nextCodes,
+                'transition_guidance' => collect($nextCodes)->mapWithKeys(fn ($target) => [
+                    $target => [
+                        'label' => \App\Services\VoyageWorkflowService::statusLabel($target),
+                        'blockers' => $workflow->blockersFor($latestVoyage, $target),
+                        'is_backward' => \App\Services\VoyageWorkflowService::isBackwardTransition($latestVoyage->voyage_status, $target),
+                        'requires_standby' => $target === 'standby_bbm',
+                        'allows_reporting' => in_array($target, ['departed', 'in_transit', 'arrived'], true)
+                            || in_array($latestVoyage->voyage_status, ['departed', 'in_transit', 'arrived'], true),
+                    ],
+                ])->all(),
             ] : null,
+            'statusOptions' => $workflow->statusOptions(),
             'voyageEvents' => $latestVoyage
                 ? $latestVoyage->events()->with('user')->orderBy('occurred_at')->orderBy('id')->get()
                     ->map(fn ($event) => [

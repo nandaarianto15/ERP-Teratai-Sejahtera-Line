@@ -27,6 +27,14 @@ import { FormEvent, useState } from 'react';
 
 const BBM_TONES: Record<string, BadgeTone> = { sale: 'success', purchase: 'info' };
 
+const PAYMENT_STATUS_TONES: Record<string, BadgeTone> = {
+    belum_ditagihkan: 'warning',
+    menunggu_pembayaran: 'info',
+    sebagian_dibayar: 'warning',
+    lunas: 'success',
+    jatuh_tempo: 'danger',
+};
+
 /** Tampilkan kuantitas tanpa desimal nol yang tidak perlu (5,00 -> 5; 1,50 -> 1,5). */
 function formatQty(value: unknown, unit?: string): string {
     const n = Number(value ?? 0);
@@ -38,6 +46,8 @@ function formatQty(value: unknown, unit?: string): string {
 export default function BbmIndex({
     bbm = { products: [], transactions: [], summary: {} },
     canManage = false,
+    paymentStatuses = [],
+    cashAccounts = [],
 }: PageProps<{
     bbm?: {
         products: Array<Record<string, any>>;
@@ -46,9 +56,12 @@ export default function BbmIndex({
         filters?: Record<string, string>;
     };
     canManage?: boolean;
+    paymentStatuses?: Array<{ code: string; label: string }>;
+    cashAccounts?: Array<{ id: number; name: string; type: string; account_number?: string | null }>;
 }>) {
     const [modal, setModal] = useState<null | 'bbmProduct'>(null);
     const [editProduct, setEditProduct] = useState<any>(null);
+    const [statusTarget, setStatusTarget] = useState<any>(null);
     const [confirm, setConfirm] = useState<{ url: string; label: string; note?: string } | null>(null);
     const [busy, setBusy] = useState(false);
     const [bbmType, setBbmType] = useState<'sale' | 'purchase'>('sale');
@@ -79,6 +92,14 @@ export default function BbmIndex({
         price_per_liter: '',
         party_name: '',
         payment_method: 'cash',
+        notes: '',
+    });
+    const statusForm = useForm({
+        payment_status: 'menunggu_pembayaran',
+        amount: '',
+        cash_account_id: '',
+        method: 'transfer',
+        date: new Date().toISOString().slice(0, 10),
         notes: '',
     });
 
@@ -190,6 +211,44 @@ export default function BbmIndex({
         bbmTxForm.clearErrors('qty_liters', 'price_per_liter');
     };
 
+    const openStatusModal = (row: any) => {
+        setStatusTarget(row);
+        const paid = row.invoice_status === 'paid' || row.payment_status === 'lunas';
+        const hasInvoice = Boolean(row.invoice_id);
+        const defaultStatus = paid
+            ? 'lunas'
+            : !hasInvoice
+              ? 'menunggu_pembayaran'
+              : Number(row.invoice_paid_amount ?? 0) > 0
+                ? 'sebagian_dibayar'
+                : 'lunas';
+        statusForm.clearErrors();
+        statusForm.setData({
+            payment_status: defaultStatus,
+            amount: hasInvoice && row.invoice_remaining != null ? String(row.invoice_remaining) : '',
+            cash_account_id: cashAccounts[0] ? String(cashAccounts[0].id) : '',
+            method: 'transfer',
+            date: new Date().toISOString().slice(0, 10),
+            notes: '',
+        });
+    };
+
+    const submitStatus = (e: FormEvent) => {
+        e.preventDefault();
+        if (!statusTarget) return;
+        statusForm.transform((data) => ({
+            ...data,
+            amount: ['sebagian_dibayar', 'lunas'].includes(data.payment_status) ? data.amount : '',
+        }));
+        statusForm.post(`/bbm/transactions/${statusTarget.id}/status`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setStatusTarget(null);
+                statusForm.reset();
+            },
+        });
+    };
+
     const selectedProduct = bbm.products.find((p) => String(p.id) === String(bbmTxForm.data.bbm_product_id));
     const availableStock = Number(selectedProduct?.stock_liters ?? 0);
     const qtyValue = Number(bbmTxForm.data.qty_liters || 0);
@@ -247,7 +306,7 @@ export default function BbmIndex({
                 <Card
                     title="POS BBM"
                     description="Pilih produk (atau klik kartu produk di samping), masukkan volume liter, lalu catat penjualan atau pembelian."
-                    className="xl:col-span-5"
+                    className="xl:order-2 xl:col-span-5"
                 >
                     {canManage ? (
                         <form onSubmit={submitBbmTx} className="space-y-4">
@@ -435,7 +494,7 @@ export default function BbmIndex({
                 <Card
                     title="Produk & Harga BBM"
                     description="Klik kartu produk untuk memilihnya di POS. Kelola harga jual, harga beli, dan stok minimum."
-                    className="xl:col-span-7"
+                    className="xl:order-1 xl:col-span-7"
                     actions={
                         canManage ? (
                             <PrimaryButton onClick={() => openProduct()} icon={<Plus size={14} />}>
@@ -676,6 +735,31 @@ export default function BbmIndex({
                                 key: 'payment_method',
                                 render: (v: string) => <span className="text-xs capitalize text-[#5B6474]">{v || '-'}</span>,
                             },
+                            {
+                                title: 'Status Pembayaran',
+                                key: 'payment_status',
+                                render: (_: any, r: any) => (
+                                    <div className="min-w-[150px] space-y-1">
+                                        <Badge tone={PAYMENT_STATUS_TONES[r.payment_status] ?? 'neutral'}>
+                                            {r.payment_status_label ?? r.payment_status ?? '-'}
+                                        </Badge>
+                                        {r.invoice_number && (
+                                            <p className="text-[10.5px] leading-snug text-[#5B6474]">
+                                                Invoice: <span className="font-mono font-semibold text-[#111827]">{r.invoice_number}</span>
+                                                {r.invoice_due_date ? ` · jatuh tempo ${formatDate(r.invoice_due_date)}` : ''}
+                                            </p>
+                                        )}
+                                        {r.invoice_remaining != null && r.payment_status !== 'lunas' && (
+                                            <p className="text-[10.5px] text-[#5B6474]">
+                                                Sisa: <span className="font-mono font-semibold text-[#111827]">{formatRupiah(r.invoice_remaining)}</span>
+                                            </p>
+                                        )}
+                                        {r.payment_status === 'lunas' && r.paid_at && (
+                                            <p className="text-[10.5px] text-[#15803D]">Lunas {formatDate(r.paid_at)}</p>
+                                        )}
+                                    </div>
+                                ),
+                            },
                             ...(canManage
                                 ? [
                                       {
@@ -683,17 +767,24 @@ export default function BbmIndex({
                                           key: 'actions',
                                           align: 'right' as const,
                                           render: (_: any, r: any) => (
-                                              <Button
-                                                  size="small"
-                                                  danger
-                                                  icon={<Trash2 size={12} />}
-                                                  onClick={() =>
-                                                      setConfirm({
-                                                          url: `/bbm/transactions/${r.id}`,
-                                                          label: `${r.type === 'sale' ? 'penjualan' : 'pembelian'} BBM ${r.product_name} ${formatQty(r.qty_liters)} L`,
-                                                      })
-                                                  }
-                                              />
+                                              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                                  {r.type === 'sale' && r.invoice_status !== 'paid' && (
+                                                      <Button size="small" type="primary" onClick={() => openStatusModal(r)}>
+                                                          Update Status
+                                                      </Button>
+                                                  )}
+                                                  <Button
+                                                      size="small"
+                                                      danger
+                                                      icon={<Trash2 size={12} />}
+                                                      onClick={() =>
+                                                          setConfirm({
+                                                              url: `/bbm/transactions/${r.id}`,
+                                                              label: `${r.type === 'sale' ? 'penjualan' : 'pembelian'} BBM ${r.product_name} ${formatQty(r.qty_liters)} L`,
+                                                          })
+                                                      }
+                                                  />
+                                              </div>
                                           ),
                                       },
                                   ]
@@ -702,7 +793,7 @@ export default function BbmIndex({
                         dataSource={bbm.transactions}
                         rowKey="id"
                         pagination={bbm.transactions.length > 10 ? { pageSize: 10, showSizeChanger: false } : false}
-                        scroll={{ x: 860 }}
+                        scroll={{ x: 1120 }}
                         size="small"
                         locale={{ emptyText: 'Belum ada transaksi BBM.' }}
                     />
@@ -793,6 +884,155 @@ export default function BbmIndex({
                         </div>
                     </div>
                 </form>
+            </Modal>
+
+            <Modal
+                show={Boolean(statusTarget)}
+                onClose={() => setStatusTarget(null)}
+                maxWidth="lg"
+                title="Update Status Pembayaran BBM"
+                description="Status terhubung dengan invoice yang diterbitkan. Pelunasan/pembayaran sebagian otomatis dicatat ke invoice & jurnal."
+                footer={
+                    <>
+                        <SecondaryButton onClick={() => setStatusTarget(null)}>Batal</SecondaryButton>
+                        <PrimaryButton type="submit" form="bbm-status-form" loading={statusForm.processing}>
+                            Simpan Status
+                        </PrimaryButton>
+                    </>
+                }
+            >
+                {statusTarget && (
+                    <form id="bbm-status-form" onSubmit={submitStatus} className="space-y-4 p-4 sm:p-6">
+                        <FormErrors errors={statusForm.errors} />
+                        <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-semibold text-[#111827]">
+                                    {statusTarget.product_name} · {formatQty(statusTarget.qty_liters)} L
+                                </span>
+                                <span className="font-mono font-semibold text-[#111827]">{formatRupiah(statusTarget.total)}</span>
+                            </div>
+                            <p className="mt-1 text-[#5B6474]">
+                                {formatDate(statusTarget.date)} · {statusTarget.party_name || 'Tanpa nama pembeli'}
+                            </p>
+                            {statusTarget.invoice_id && (
+                                <div className="mt-2 border-t border-[#E3E8F0] pt-2 text-[11px] text-[#5B6474]">
+                                    Invoice <span className="font-mono font-semibold text-[#111827]">{statusTarget.invoice_number}</span>
+                                    {' · '}status invoice: <span className="font-semibold capitalize text-[#111827]">{statusTarget.invoice_status}</span>
+                                    {statusTarget.invoice_due_date ? ` · jatuh tempo ${formatDate(statusTarget.invoice_due_date)}` : ''}
+                                    {statusTarget.invoice_remaining != null && ` · sisa ${formatRupiah(statusTarget.invoice_remaining)}`}
+                                </div>
+                            )}
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Status Pembayaran *</label>
+                            <AntSelect
+                                className="w-full"
+                                value={statusForm.data.payment_status}
+                                onChange={(value) => {
+                                    statusForm.setData({
+                                        ...statusForm.data,
+                                        payment_status: value,
+                                        amount:
+                                            value === 'lunas' && statusTarget.invoice_remaining != null
+                                                ? String(statusTarget.invoice_remaining)
+                                                : value === 'sebagian_dibayar'
+                                                  ? ''
+                                                  : statusForm.data.amount,
+                                    });
+                                }}
+                                options={
+                                    !statusTarget.invoice_id
+                                        ? [{ value: 'menunggu_pembayaran', label: 'Terbitkan Invoice / Menunggu Pembayaran' }]
+                                        : [
+                                              ...(Number(statusTarget.invoice_paid_amount ?? 0) <= 0
+                                                  ? [{ value: 'menunggu_pembayaran', label: 'Menunggu Pembayaran' }]
+                                                  : []),
+                                              { value: 'sebagian_dibayar', label: 'Dibayar Sebagian' },
+                                              { value: 'lunas', label: 'Lunas (Pelunasan)' },
+                                              { value: 'jatuh_tempo', label: 'Jatuh Tempo' },
+                                          ]
+                                }
+                            />
+                            {!statusTarget.invoice_id && statusForm.data.payment_status === 'menunggu_pembayaran' && (
+                                <p className="mt-1.5 text-[11px] text-[#5B6474]">
+                                    Invoice akan dibuat otomatis untuk pembeli ini dan ditautkan ke transaksi BBM.
+                                </p>
+                            )}
+                        </div>
+
+                        {['sebagian_dibayar', 'lunas'].includes(statusForm.data.payment_status) && (
+                            <>
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">
+                                            {statusForm.data.payment_status === 'lunas' ? 'Nominal Pelunasan *' : 'Nominal Pembayaran *'}
+                                        </label>
+                                        <Input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            status={statusForm.errors.amount ? 'error' : undefined}
+                                            value={statusForm.data.amount}
+                                            onChange={(e) => statusForm.setData('amount', e.target.value)}
+                                        />
+                                        {statusForm.data.payment_status === 'sebagian_dibayar' && (
+                                            <p className="mt-1 text-[11px] text-[#5B6474]">Harus lebih kecil dari sisa tagihan.</p>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal Bayar *</label>
+                                        <Input
+                                            type="date"
+                                            value={statusForm.data.date}
+                                            onChange={(e) => statusForm.setData('date', e.target.value)}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Metode Pembayaran</label>
+                                        <AntSelect
+                                            className="w-full"
+                                            value={statusForm.data.method}
+                                            onChange={(value) => statusForm.setData('method', value)}
+                                            options={[
+                                                { value: 'transfer', label: 'Transfer' },
+                                                { value: 'cash', label: 'Tunai' },
+                                                { value: 'giro', label: 'Giro' },
+                                            ]}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Rekening Kas / Bank *</label>
+                                        <AntSelect
+                                            className="w-full"
+                                            value={statusForm.data.cash_account_id || undefined}
+                                            onChange={(value) => statusForm.setData('cash_account_id', value)}
+                                            placeholder="Pilih rekening"
+                                            options={cashAccounts.map((cash) => ({
+                                                value: String(cash.id),
+                                                label: `${cash.name}${cash.account_number ? ` · ${cash.account_number}` : ''}`,
+                                            }))}
+                                        />
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Catatan Pembayaran</label>
+                                    <Input
+                                        value={statusForm.data.notes}
+                                        onChange={(e) => statusForm.setData('notes', e.target.value)}
+                                        placeholder="Opsional"
+                                    />
+                                </div>
+                            </>
+                        )}
+
+                        {statusForm.data.payment_status === 'jatuh_tempo' && (
+                            <p className="rounded-lg border border-[#BA0C2F]/20 bg-[#BA0C2F]/5 p-3 text-xs text-[#BA0C2F]">
+                                Status akan ditandai Jatuh Tempo. Invoice tetap belum lunas sampai pembayaran dicatat.
+                            </p>
+                        )}
+                    </form>
+                )}
             </Modal>
 
             <ConfirmModal

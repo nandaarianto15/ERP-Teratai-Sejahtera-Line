@@ -9,6 +9,7 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import SearchableSelect from '@/Components/SearchableSelect';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TabNav from '@/Components/ui/TabNav';
+import VoyageProgressSteps from '@/Components/VoyageProgressSteps';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { VOYAGE_STATUS_LABELS } from '@/Constants/navigation';
 import { classNames, formatDate, formatDateTime, formatNumber, formatRupiah, relativeTimeId } from '@/lib/format';
@@ -303,16 +304,17 @@ const FUEL_TEXT: Record<string, string> = {
 };
 
 const VOYAGE_STATUS_TONES: Record<string, BadgeTone> = {
-    draft: 'neutral',
     planned: 'info',
-    document_preparation: 'warning',
-    internal_review: 'info',
-    awaiting_external_approval: 'warning',
+    standby_bbm: 'warning',
+    filling_bbm: 'warning',
+    to_vessel_point: 'info',
+    filling_vessel: 'info',
+    document_bbm: 'warning',
+    document_voyage: 'warning',
     ready_for_departure: 'success',
     departed: 'info',
     in_transit: 'info',
     arrived: 'success',
-    voyage_closure: 'info',
     completed: 'success',
     delayed: 'danger',
     cancelled: 'danger',
@@ -322,9 +324,9 @@ function voyageTone(status?: string | null): BadgeTone {
     return VOYAGE_STATUS_TONES[String(status ?? '')] ?? 'neutral';
 }
 
-function voyageStatusLabel(status?: string | null): string {
+function voyageStatusLabel(status?: string | null, labelOverride?: string | null): string {
     if (!status) return 'Belum ada perjalanan';
-    return VOYAGE_STATUS_LABELS[status] ?? status;
+    return labelOverride || VOYAGE_STATUS_LABELS[status] || status.replaceAll('_', ' ');
 }
 
 function VesselPinIcon(color = '#BA0C2F') {
@@ -337,7 +339,7 @@ function VesselPinIcon(color = '#BA0C2F') {
     });
 }
 
-/** Peta kecil: hanya menampilkan posisi kapal yang sedang dibuka. */
+/** Peta kecil: hanya menampilkan posisi kapal yang sedang dibuka, gaya sama dengan peta utama Operations. */
 function MiniVesselMap({
     position,
     vesselName,
@@ -349,6 +351,8 @@ function MiniVesselMap({
     statusLabel?: string;
     className?: string;
 }) {
+    const [layer, setLayer] = useState<'satellite' | 'street'>('satellite');
+
     if (!position) {
         return (
             <div className={`flex items-center justify-center rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] text-xs text-[#5B6474] ${className}`}>
@@ -362,15 +366,26 @@ function MiniVesselMap({
             <MapContainer
                 key={`mini-${vesselName}-${position[0]}-${position[1]}`}
                 center={position}
-                zoom={13}
+                zoom={15}
                 style={{ height: '100%', width: '100%' }}
-                scrollWheelZoom={false}
+                scrollWheelZoom
+                zoomControl
             >
-                <TileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                />
-                <MapResize trigger={`${position[0]},${position[1]}`} />
+                {layer === 'satellite' ? (
+                    <TileLayer
+                        key="mini-satellite"
+                        attribution='&copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+                        url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+                        maxZoom={19}
+                    />
+                ) : (
+                    <TileLayer
+                        key="mini-street"
+                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                    />
+                )}
+                <MapResize trigger={`${position[0]},${position[1]}-${layer}`} />
                 <Marker position={position} icon={VesselPinIcon()}>
                     <Popup>
                         <div className="min-w-[170px] text-xs">
@@ -383,6 +398,23 @@ function MiniVesselMap({
                     </Popup>
                 </Marker>
             </MapContainer>
+            <div className="absolute right-2 top-2 z-[500] flex overflow-hidden rounded-lg border border-[#E3E8F0] bg-white/95 shadow-md">
+                {[
+                    { key: 'satellite' as const, label: 'Satelit' },
+                    { key: 'street' as const, label: 'Peta' },
+                ].map((opt) => (
+                    <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => setLayer(opt.key)}
+                        className={`px-2 py-1 text-[10px] font-semibold ${
+                            layer === opt.key ? 'bg-[#BA0C2F] text-white' : 'text-[#5B6474] hover:bg-[#F5F7FA]'
+                        }`}
+                    >
+                        {opt.label}
+                    </button>
+                ))}
+            </div>
         </div>
     );
 }
@@ -419,16 +451,18 @@ function DraggablePositionMap({
     const center = position ?? fallback;
 
     return (
-        <div className="relative h-[250px] overflow-hidden rounded-xl border border-[#E3E8F0]" style={{ isolation: 'isolate' }}>
+        <div className="relative h-[320px] overflow-hidden rounded-xl border border-[#E3E8F0]" style={{ isolation: 'isolate' }}>
             <MapContainer
                 center={center}
-                zoom={13}
+                zoom={15}
                 style={{ height: '100%', width: '100%' }}
-                scrollWheelZoom={false}
+                scrollWheelZoom
+                zoomControl
             >
                 <TileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                    attribution='&copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+                    url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+                    maxZoom={19}
                 />
                 <MapResize trigger={position ? `${position[0]},${position[1]}` : 'empty'} />
                 <PickerMapEvents onChange={onChange} />
@@ -527,7 +561,7 @@ function FleetVesselMarker({
                                 : String(vessel.vessel_type).replaceAll('_', ' ')}
                             {' · '}
                             {vessel.source === 'fleet'
-                                ? voyageStatusLabel(vessel.voyage?.voyage_status)
+                                ? voyageStatusLabel(vessel.voyage?.voyage_status, vessel.voyage?.status_label)
                                 : vessel.ais_data
                                   ? 'AIS External'
                                   : 'Posisi manual'}
@@ -752,7 +786,8 @@ export default function OperationsIndex({
         logs: Array<Record<string, any>>;
         currentVoyage: Record<string, any> | null;
         voyageEvents: Array<Record<string, any>>;
-    }>({ conditions: [], services: [], logs: [], currentVoyage: null, voyageEvents: [] });
+        statusOptions: Array<{ code: string; label: string; is_system?: boolean; sort_order?: number }>;
+    }>({ conditions: [], services: [], logs: [], currentVoyage: null, voyageEvents: [], statusOptions: [] });
     const [historyItems, setHistoryItems] = useState<Array<Record<string, any>>>([]);
     const [historyVoyages, setHistoryVoyages] = useState<Array<Record<string, any>>>([]);
     const [historyLoading, setHistoryLoading] = useState(false);
@@ -761,6 +796,17 @@ export default function OperationsIndex({
     const [positionForm, setPositionForm] = useState({ lat: '', lng: '' });
     const [positionErrors, setPositionErrors] = useState<Record<string, string>>({});
     const [positionSaving, setPositionSaving] = useState(false);
+    const [voyageModalOpen, setVoyageModalOpen] = useState(false);
+    const [voyageSaving, setVoyageSaving] = useState(false);
+    const [voyageForm, setVoyageForm] = useState({
+        to: '',
+        note: '',
+        custom_status: '',
+        standby_duration_minutes: '',
+        lat: '',
+        lng: '',
+    });
+    const [voyageFormErrors, setVoyageFormErrors] = useState<Record<string, string>>({});
     const [mapHasLoaded, setMapHasLoaded] = useState(false);
     const [mapHasError, setMapHasError] = useState(false);
 
@@ -790,6 +836,23 @@ export default function OperationsIndex({
             : null;
     const activeVoyage = vesselHistory.currentVoyage ?? selectedVessel?.voyage ?? null;
     const currentVoyageEvents = vesselHistory.voyageEvents ?? [];
+    const vesselStatusOptions = vesselHistory.statusOptions ?? [];
+    const reportingCurrentStatus = ['departed', 'in_transit', 'arrived'].includes(String(activeVoyage?.voyage_status ?? ''));
+    const activeTransitionGuidance = activeVoyage?.transition_guidance?.[voyageForm.to] ?? null;
+    const voyageModalNeedsStandby =
+        voyageForm.to === 'standby_bbm' ||
+        Boolean(activeTransitionGuidance?.requires_standby);
+    const voyageModalAllowsReporting =
+        reportingCurrentStatus ||
+        voyageForm.to === activeVoyage?.voyage_status ||
+        ['departed', 'in_transit', 'arrived'].includes(voyageForm.to) ||
+        Boolean(activeTransitionGuidance?.allows_reporting);
+    const voyageModalChoices = Array.from(
+        new Set([
+            ...(reportingCurrentStatus && activeVoyage?.voyage_status ? [activeVoyage.voyage_status] : []),
+            ...((activeVoyage?.allowed_transitions as string[] | undefined) ?? []),
+        ]),
+    );
     let currentStatusEventIdx = -1;
     currentVoyageEvents.forEach((event, index) => {
         if (activeVoyage?.voyage_status && event.to_status === activeVoyage.voyage_status) currentStatusEventIdx = index;
@@ -950,6 +1013,7 @@ export default function OperationsIndex({
                     logs: result.logs ?? [],
                     currentVoyage: result.currentVoyage ?? null,
                     voyageEvents: result.voyageEvents ?? [],
+                    statusOptions: result.statusOptions ?? [],
                 });
                 setHistoryItems(result.items ?? []);
                 setHistoryVoyages(result.voyages ?? []);
@@ -1078,7 +1142,7 @@ export default function OperationsIndex({
             lng: vessel.last_lng === null || vessel.last_lng === undefined ? '' : String(vessel.last_lng),
         });
         setPositionErrors({});
-        setVesselHistory({ conditions: [], services: [], logs: [], currentVoyage: null, voyageEvents: [] });
+        setVesselHistory({ conditions: [], services: [], logs: [], currentVoyage: null, voyageEvents: [], statusOptions: [] });
     };
 
     const submitPosition = (e: FormEvent) => {
@@ -1093,6 +1157,74 @@ export default function OperationsIndex({
                 onStart: () => setPositionSaving(true),
                 onError: (errors) => setPositionErrors(errors),
                 onFinish: () => setPositionSaving(false),
+            },
+        );
+    };
+
+    const openVoyageProgressModal = () => {
+        if (!activeVoyage) return;
+        const firstTarget = (activeVoyage.allowed_transitions as string[] | undefined)?.[0] ?? '';
+        setVoyageForm({
+            to: firstTarget,
+            note: '',
+            custom_status: '',
+            standby_duration_minutes: '',
+            lat: focusedPosition ? String(focusedPosition[0]) : '',
+            lng: focusedPosition ? String(focusedPosition[1]) : '',
+        });
+        setVoyageFormErrors({});
+        setVoyageModalOpen(true);
+    };
+
+    const submitVoyageProgress = (e: FormEvent) => {
+        e.preventDefault();
+        if (!activeVoyage) return;
+        const errors: Record<string, string> = {};
+        if (!voyageForm.to) errors.to = 'Pilih status tujuan.';
+        if (voyageForm.to === '__custom__' && !voyageForm.custom_status.trim()) {
+            errors.custom_status = 'Nama status kustom wajib diisi.';
+        }
+        if (voyageForm.to === 'standby_bbm') {
+            if (!voyageForm.standby_duration_minutes || Number(voyageForm.standby_duration_minutes) < 1) {
+                errors.standby_duration_minutes = 'Durasi standby wajib diisi minimal 1 menit.';
+            }
+            if (voyageForm.lat === '' || voyageForm.lng === '') {
+                errors.lat = 'Titik lokasi wajib diisi saat standby di area BBM.';
+            }
+        }
+        if (voyageForm.to === activeVoyage.voyage_status && !voyageForm.note.trim() && voyageForm.lat === '' && voyageForm.lng === '') {
+            errors.note = 'Isi laporan atau titik lokasi untuk update progres.';
+        }
+        if (
+            voyageForm.to !== activeVoyage.voyage_status &&
+            voyageForm.to !== '__custom__' &&
+            (Boolean(activeTransitionGuidance?.is_backward) || false) &&
+            !voyageForm.note.trim()
+        ) {
+            errors.to = 'Alasan perubahan status mundur wajib diisi.';
+        }
+        setVoyageFormErrors(errors);
+        if (Object.keys(errors).length > 0) return;
+
+        router.post(
+            `/operasional/perjalanan/${activeVoyage.id}/status`,
+            {
+                to: voyageForm.to,
+                note: voyageForm.note.trim(),
+                custom_status: voyageForm.custom_status.trim(),
+                standby_duration_minutes: voyageForm.standby_duration_minutes,
+                lat: voyageForm.lat,
+                lng: voyageForm.lng,
+            },
+            {
+                preserveScroll: true,
+                onStart: () => setVoyageSaving(true),
+                onError: (errors) => setVoyageFormErrors(errors),
+                onSuccess: () => {
+                    setVoyageModalOpen(false);
+                    setHistoryRefresh((current) => current + 1);
+                },
+                onFinish: () => setVoyageSaving(false),
             },
         );
     };
@@ -1393,7 +1525,7 @@ export default function OperationsIndex({
                                                     )}
                                                     {v.source === 'fleet' && (
                                                         <Badge tone={voyageTone(v.voyage?.voyage_status)} className="shrink-0 !text-[10px]">
-                                                            {voyageStatusLabel(v.voyage?.voyage_status)}
+                                                            {voyageStatusLabel(v.voyage?.voyage_status, v.voyage?.status_label)}
                                                         </Badge>
                                                     )}
                                                 </div>
@@ -1499,7 +1631,7 @@ export default function OperationsIndex({
                                                             </Badge>
                                                             {activeVoyage ? (
                                                                 <Badge tone={voyageTone(activeVoyage.voyage_status)}>
-                                                                    {voyageStatusLabel(activeVoyage.voyage_status)}
+                                                                    {voyageStatusLabel(activeVoyage.voyage_status, activeVoyage.status_label)}
                                                                 </Badge>
                                                             ) : (
                                                                 <Badge tone="neutral">Belum ada perjalanan</Badge>
@@ -1579,7 +1711,7 @@ export default function OperationsIndex({
                                         <VesselMetric
                                             icon={Navigation}
                                             label="Status Perjalanan"
-                                            value={voyageStatusLabel(activeVoyage?.voyage_status)}
+                                            value={voyageStatusLabel(activeVoyage?.voyage_status, activeVoyage?.status_label)}
                                             sub={activeVoyage ? `${activeVoyage.voyage_code} · ${activeVoyage.origin} - ${activeVoyage.destination}` : 'Belum ada perjalanan'}
                                             tone={
                                                 activeVoyage?.voyage_status === 'delayed' || activeVoyage?.voyage_status === 'cancelled'
@@ -1642,8 +1774,13 @@ export default function OperationsIndex({
                                                                 </p>
                                                                 <div className="mt-1 flex flex-wrap items-center gap-2">
                                                                     <Badge tone={voyageTone(activeVoyage.voyage_status)}>
-                                                                        {voyageStatusLabel(activeVoyage.voyage_status)}
+                                                                        {voyageStatusLabel(activeVoyage.voyage_status, activeVoyage.status_label)}
                                                                     </Badge>
+                                                                    {activeVoyage.standby_duration_minutes ? (
+                                                                        <Badge tone="warning">
+                                                                            Durasi standby: {formatNumber(activeVoyage.standby_duration_minutes)} menit
+                                                                        </Badge>
+                                                                    ) : null}
                                                                     {activeVoyage.planned_departure && (
                                                                         <span className="text-[11px] text-[#5B6474]">
                                                                             Rencana berangkat: {formatDateTime(activeVoyage.planned_departure)}
@@ -1656,15 +1793,25 @@ export default function OperationsIndex({
                                                         )}
                                                     </div>
                                                 </div>
-                                                {activeVoyage && (
+                                                                                                <span className="shrink-0 self-start rounded-full bg-[#BA0C2F]/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#BA0C2F]">
+                                                    Status Terkini
+                                                </span>
+                                            </div>
+                                            {activeVoyage && (
+                                                <div className="mt-4 flex flex-col items-end gap-2 border-t border-[#E3E8F0] pt-3">
                                                     <a
                                                         href={`/perjalanan/${activeVoyage.id}`}
                                                         className="btn btn-secondary btn-sm shrink-0"
                                                     >
                                                         Buka Voyage Management
                                                     </a>
-                                                )}
-                                            </div>
+                                                    {canManage && (
+                                                        <Button type="primary" size="small" onClick={openVoyageProgressModal}>
+                                                            Perbarui Progres Perjalanan
+                                                        </Button>
+                                                    )}
+                                                </div>
+                                            )}
 
                                             <div className="mt-4 border-t border-[#E3E8F0] pt-3">
                                                 <div className="mb-2 flex items-center justify-between gap-2">
@@ -1701,11 +1848,6 @@ export default function OperationsIndex({
                                                                                 <p className={`text-sm font-semibold ${isCurrent ? 'text-[#BA0C2F]' : 'text-[#111827]'}`}>
                                                                                     {hasStatusChange ? (isBackward ? 'Status Dimundurkan' : 'Perubahan Status') : event.description}
                                                                                 </p>
-                                                                                {isCurrent && (
-                                                                                    <span className="rounded-full bg-[#BA0C2F] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
-                                                                                        Status Terkini
-                                                                                    </span>
-                                                                                )}
                                                                                 {isBackward && !isCurrent && (
                                                                                     <span className="rounded bg-[#B45309]/15 px-2 py-0.5 text-[11px] font-semibold text-[#B45309]">
                                                                                         Status Mundur
@@ -1758,8 +1900,8 @@ export default function OperationsIndex({
                                             <MiniVesselMap
                                                 position={focusedPosition}
                                                 vesselName={selectedVessel.vessel_name}
-                                                statusLabel={voyageStatusLabel(activeVoyage?.voyage_status)}
-                                                className="h-[230px]"
+                                                statusLabel={voyageStatusLabel(activeVoyage?.voyage_status, activeVoyage?.status_label)}
+                                                className="h-[300px] min-h-[260px] flex-1"
                                             />
                                             <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-[#5B6474]">
                                                 <span className="font-mono tabular-nums">
@@ -1992,46 +2134,41 @@ export default function OperationsIndex({
                                                     </p>
                                                 </div>
                                             </div>
-                                            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                                                <div>
-                                                    <form onSubmit={submitPosition} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                                        {(['lat', 'lng'] as const).map((field) => (
-                                                            <div key={field}>
-                                                                <label className="text-xs font-medium text-[#5B6474]">
-                                                                    {field === 'lat' ? 'Latitude' : 'Longitude'}
-                                                                </label>
-                                                                <InputNumber
-                                                                    type="number"
-                                                                    step={0.000001}
-                                                                    min={field === 'lat' ? -90 : -180}
-                                                                    max={field === 'lat' ? 90 : 180}
-                                                                    required
-                                                                    value={positionForm[field] ? Number(positionForm[field]) : undefined}
-                                                                    onChange={(value) => {
-                                                                        setPositionForm((current) => ({
-                                                                            ...current,
-                                                                            [field]: value !== null ? String(value) : '',
-                                                                        }));
-                                                                        setPositionErrors({});
-                                                                    }}
-                                                                    style={{ width: '100%' }}
-                                                                    status={positionErrors[field] ? 'error' : undefined}
-                                                                />
-                                                                {positionErrors[field] && (
-                                                                    <p className="mt-1 text-xs text-[#BA0C2F]">{positionErrors[field]}</p>
-                                                                )}
-                                                            </div>
-                                                        ))}
-                                                        <div className="sm:col-span-2">
-                                                            <PrimaryButton type="submit" disabled={positionSaving} className="w-full sm:w-auto">
-                                                                {positionSaving ? 'Menyimpan...' : 'Perbarui Posisi'}
-                                                            </PrimaryButton>
+                                            <div className="space-y-4">
+                                                <form onSubmit={submitPosition} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                                    {(['lat', 'lng'] as const).map((field) => (
+                                                        <div key={field}>
+                                                            <label className="text-xs font-medium text-[#5B6474]">
+                                                                {field === 'lat' ? 'Latitude' : 'Longitude'}
+                                                            </label>
+                                                            <InputNumber
+                                                                type="number"
+                                                                step={0.000001}
+                                                                min={field === 'lat' ? -90 : -180}
+                                                                max={field === 'lat' ? 90 : 180}
+                                                                required
+                                                                value={positionForm[field] ? Number(positionForm[field]) : undefined}
+                                                                onChange={(value) => {
+                                                                    setPositionForm((current) => ({
+                                                                        ...current,
+                                                                        [field]: value !== null ? String(value) : '',
+                                                                    }));
+                                                                    setPositionErrors({});
+                                                                }}
+                                                                style={{ width: '100%' }}
+                                                                status={positionErrors[field] ? 'error' : undefined}
+                                                            />
+                                                            {positionErrors[field] && (
+                                                                <p className="mt-1 text-xs text-[#BA0C2F]">{positionErrors[field]}</p>
+                                                            )}
                                                         </div>
-                                                    </form>
-                                                    <p className="mt-3 text-[11px] leading-relaxed text-[#5B6474]">
-                                                        Anda juga dapat menggeser pin atau klik langsung pada peta di samping untuk mengisi koordinat secara otomatis.
-                                                    </p>
-                                                </div>
+                                                    ))}
+                                                    <div className="sm:col-span-2">
+                                                        <PrimaryButton type="submit" disabled={positionSaving} className="w-full sm:w-auto">
+                                                            {positionSaving ? 'Menyimpan...' : 'Perbarui Posisi'}
+                                                        </PrimaryButton>
+                                                    </div>
+                                                </form>
                                                 <div>
                                                     <p className="mb-1.5 text-xs font-medium text-[#5B6474]">Preview Posisi di Peta</p>
                                                     <DraggablePositionMap
@@ -2041,14 +2178,178 @@ export default function OperationsIndex({
                                                             setPositionErrors({});
                                                         }}
                                                     />
-                                                    <p className="mt-1.5 font-mono text-[10.5px] text-[#5B6474]">
-                                                        Koordinat terpilih: {positionPreview ? `${positionPreview[0].toFixed(6)}, ${positionPreview[1].toFixed(6)}` : '-'}
-                                                    </p>
+                                                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#5B6474]">
+                                                        <span className="font-mono">
+                                                            Koordinat terpilih: {positionPreview ? `${positionPreview[0].toFixed(6)}, ${positionPreview[1].toFixed(6)}` : '-'}
+                                                        </span>
+                                                        <span>Klik peta atau geser pin · scroll/pinch untuk zoom</span>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
                                     )}
 
+<Modal
+                show={voyageModalOpen}
+                onClose={() => setVoyageModalOpen(false)}
+                maxWidth="2xl"
+                stacked
+            >
+                {activeVoyage && (
+                    <form onSubmit={submitVoyageProgress} className="max-h-[90dvh] overflow-y-auto p-5 sm:p-6">
+                        <div className="mb-4 flex items-start justify-between gap-4">
+                            <div>
+                                <h3 className="text-lg font-semibold text-[#111827]">Perbarui Progres Perjalanan</h3>
+                                <p className="mt-0.5 text-sm text-[#5B6474]">
+                                    {activeVoyage.voyage_code} · {selectedVessel?.vessel_name} · Status saat ini:{' '}
+                                    <strong>{voyageStatusLabel(activeVoyage.voyage_status, activeVoyage.status_label)}</strong>
+                                </p>
+                            </div>
+                            <SecondaryButton type="button" onClick={() => setVoyageModalOpen(false)}>Tutup</SecondaryButton>
+                        </div>
+
+                        {(voyageFormErrors.to || voyageFormErrors.custom_status || voyageFormErrors.standby_duration_minutes || voyageFormErrors.lat || voyageFormErrors.lng || voyageFormErrors.note || voyageFormErrors.amount) && (
+                            <div className="mb-3 rounded-md border border-[#BA0C2F]/25 bg-[#BA0C2F]/5 p-3 text-xs font-medium text-[#BA0C2F]">
+                                {voyageFormErrors.to || voyageFormErrors.custom_status || voyageFormErrors.standby_duration_minutes || voyageFormErrors.lat || voyageFormErrors.lng || voyageFormErrors.note}
+                            </div>
+                        )}
+
+                        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_250px]">
+                            <div className="min-w-0 space-y-4">
+                                <div>
+                                    <label className="text-xs font-medium text-[#5B6474]">Pindah ke / Status Baru</label>
+                                    <select
+                                        value={voyageForm.to}
+                                        onChange={(e) => {
+                                            setVoyageForm((current) => ({ ...current, to: e.target.value }));
+                                            setVoyageFormErrors({});
+                                        }}
+                                        className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
+                                    >
+                                        {voyageModalChoices.map((code) => {
+                                            const optionLabel =
+                                                vesselStatusOptions.find((option: any) => option.code === code)?.label ??
+                                                voyageStatusLabel(code);
+                                            return (
+                                                <option key={code} value={code}>
+                                                    {code === activeVoyage.voyage_status
+                                                        ? `${optionLabel} (Update laporan / titik perjalanan)`
+                                                        : optionLabel}
+                                                </option>
+                                            );
+                                        })}
+                                        <option value="__custom__">Lainnya / Custom (ketik status baru)...</option>
+                                    </select>
+                                </div>
+
+                                {voyageForm.to === '__custom__' && (
+                                    <div>
+                                        <label className="text-xs font-medium text-[#5B6474]">Nama Status Baru *</label>
+                                        <Input
+                                            value={voyageForm.custom_status}
+                                            onChange={(e) => setVoyageForm((current) => ({ ...current, custom_status: e.target.value }))}
+                                            placeholder="mis. Menunggu Cuaca, Sandar Pelabuhan Asal..."
+                                        />
+                                        <p className="mt-1 text-[11px] text-[#5B6474]">Status baru disimpan dan muncul di dropdown status berikutnya.</p>
+                                    </div>
+                                )}
+
+                                {voyageModalNeedsStandby && (
+                                    <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Standby di Area BBM</p>
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                            <div>
+                                                <label className="text-xs font-medium text-[#5B6474]">Durasi Standby (menit) *</label>
+                                                <Input
+                                                    type="number"
+                                                    min="1"
+                                                    value={voyageForm.standby_duration_minutes}
+                                                    onChange={(e) => setVoyageForm((current) => ({ ...current, standby_duration_minutes: e.target.value }))}
+                                                    placeholder="mis. 60"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="text-xs font-medium text-[#5B6474]">Latitude *</label>
+                                                <Input
+                                                    type="number"
+                                                    step="0.000001"
+                                                    value={voyageForm.lat}
+                                                    onChange={(e) => setVoyageForm((current) => ({ ...current, lat: e.target.value }))}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="text-xs font-medium text-[#5B6474]">Longitude *</label>
+                                                <Input
+                                                    type="number"
+                                                    step="0.000001"
+                                                    value={voyageForm.lng}
+                                                    onChange={(e) => setVoyageForm((current) => ({ ...current, lng: e.target.value }))}
+                                                />
+                                            </div>
+                                        </div>
+                                        <p className="mt-2 text-[11px] text-[#5B6474]">Titik lokasi kapal diperbarui otomatis saat disimpan.</p>
+                                    </div>
+                                )}
+
+                                {voyageModalAllowsReporting && !voyageModalNeedsStandby && (
+                                    <div className="rounded-xl border border-[#E3E8F0] p-3">
+                                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Reporting Perjalanan / Update Titik Lokasi (opsional)</p>
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                            <div>
+                                                <label className="text-xs font-medium text-[#5B6474]">Latitude</label>
+                                                <Input
+                                                    type="number"
+                                                    step="0.000001"
+                                                    value={voyageForm.lat}
+                                                    onChange={(e) => setVoyageForm((current) => ({ ...current, lat: e.target.value }))}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="text-xs font-medium text-[#5B6474]">Longitude</label>
+                                                <Input
+                                                    type="number"
+                                                    step="0.000001"
+                                                    value={voyageForm.lng}
+                                                    onChange={(e) => setVoyageForm((current) => ({ ...current, lng: e.target.value }))}
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div>
+                                    <label className="text-xs font-medium text-[#5B6474]">
+                                        {voyageModalAllowsReporting ? 'Laporan Perjalanan / Catatan' : 'Catatan'}
+                                    </label>
+                                    <Input.TextArea
+                                        rows={3}
+                                        value={voyageForm.note}
+                                        onChange={(e) => setVoyageForm((current) => ({ ...current, note: e.target.value }))}
+                                        placeholder={voyageModalAllowsReporting ? 'mis. cuaca, posisi terkini, kendala perjalanan...' : 'Catatan opsional...'}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="min-w-0 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Progress Perjalanan</p>
+                                <div className="max-h-[330px] overflow-y-auto pr-1 [scrollbar-width:thin]">
+                                    <VoyageProgressSteps
+                                        statusOptions={vesselStatusOptions}
+                                        currentStatus={String(activeVoyage.voyage_status)}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="mt-5 flex justify-end gap-3">
+                            <SecondaryButton type="button" onClick={() => setVoyageModalOpen(false)}>Batal</SecondaryButton>
+                            <PrimaryButton type="submit" disabled={voyageSaving}>
+                                {voyageSaving ? 'Menyimpan...' : 'Simpan Progres'}
+                            </PrimaryButton>
+                        </div>
+                    </form>
+                )}
+            </Modal>
 <Modal
                 show={!!entryModal}
                 onClose={() => setEntryModal(null)}

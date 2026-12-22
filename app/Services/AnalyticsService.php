@@ -38,18 +38,19 @@ class AnalyticsService
 
     /** Label status voyage harus sama dengan VOYAGE_STATUS_LABELS di Voyage Management. */
     private const VOYAGE_STATUS_LABELS = [
-        'draft' => 'Draft',
         'planned' => 'Direncanakan',
-        'document_preparation' => 'Persiapan Dokumen',
-        'internal_review' => 'Pemeriksaan Internal',
-        'awaiting_external_approval' => 'Menunggu Persetujuan Eksternal',
+        'standby_bbm' => 'Standby di Area BBM',
+        'filling_bbm' => 'Proses Pengisian BBM',
+        'to_vessel_point' => 'Selesai Pengisian BBM / Menuju Titik Vessel',
+        'filling_vessel' => 'Pengisian Vessel',
+        'document_bbm' => 'Perlengkapan Dokumen BBM',
+        'document_voyage' => 'Perlengkapan Dokumen Perjalanan',
         'ready_for_departure' => 'Siap Berangkat',
         'departed' => 'Berangkat',
         'in_transit' => 'Dalam Pelayaran',
         'arrived' => 'Tiba',
-        'voyage_closure' => 'Penutupan Perjalanan',
         'completed' => 'Selesai',
-        'delayed' => 'Terlambat',
+        'delayed' => 'Tertunda',
         'cancelled' => 'Dibatalkan',
     ];
 

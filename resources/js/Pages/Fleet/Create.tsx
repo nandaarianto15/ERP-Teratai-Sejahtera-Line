@@ -48,13 +48,13 @@ export default function FleetCreate() {
                             className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#5B6474] transition-colors hover:text-[#BA0C2F]"
                         >
                             <ArrowLeft size={13} aria-hidden="true" />
-                            Registry Armada
+                            Register Armada
                         </Link>
                         <h1 className="mt-4 text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl">
                             Tambah Kapal.
                         </h1>
                         <p className="mt-2 text-sm leading-relaxed text-[#5B6474]">
-                            Daftarkan kapal baru ke dalam registry armada. Mulai dari
+                            Daftarkan kapal baru ke dalam register armada. Mulai dari
                             identitas pokok; rincian spesifikasi dan data mesin bisa
                             disempurnakan kapan saja setelah kapal tersimpan.
                         </p>

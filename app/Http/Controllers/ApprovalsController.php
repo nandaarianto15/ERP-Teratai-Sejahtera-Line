@@ -39,7 +39,7 @@ class ApprovalsController extends Controller
                 'action_url' => null,
             ]);
 
-        $pendingVoyages = Voyage::where('voyage_status', 'internal_review')
+        $pendingVoyages = Voyage::whereIn('voyage_status', \App\Services\VoyageWorkflowService::DOCUMENT_STATUSES)
             ->whereDoesntHave('approvals', function ($q) {
                 $q->where('approval_scope', 'internal')->where('approval_status', 'approved');
             })

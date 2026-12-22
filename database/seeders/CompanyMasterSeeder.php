@@ -21,6 +21,7 @@ class CompanyMasterSeeder extends Seeder
 
     public function run(): void
     {
+        $this->call(VoyageStatusSeeder::class);
         $this->seedCompanyAndSettings();
         $this->seedDocumentCategories();
         $this->seedDocumentRequirements();

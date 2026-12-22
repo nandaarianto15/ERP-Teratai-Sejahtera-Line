@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Account;
 use App\Models\AccountChangeRequest;
 use App\Models\BbmProduct;
+use App\Models\BbmTransaction;
+use App\Models\CashAccount;
 use App\Models\Document;
 use App\Models\DocumentCategory;
 use App\Models\InventoryItem;
@@ -374,6 +377,123 @@ class TerataiSejahteraLinesTest extends TestCase
         $this->post('/bbm/transactions', [...$basePayload, 'type' => 'purchase', 'qty_liters' => 3000])
             ->assertSessionHasNoErrors();
         $this->assertSame(4500.0, (float) $product->fresh()->stock_liters);
+    }
+
+    public function test_bbm_payment_status_is_linked_to_invoice_and_supports_partial_and_full_payment(): void
+    {
+        $product = BbmProduct::create([
+            'code' => 'SOLAR-PAY', 'name' => 'Solar Payment', 'unit' => 'Liter',
+            'price_per_liter' => 10000, 'cost_per_liter' => 9000, 'stock_liters' => 1000, 'min_stock' => 100, 'is_active' => true,
+        ]);
+        $account = Account::firstOrCreate(['code' => '1002'], [
+            'name' => 'Bank', 'type' => 'asset', 'normal_balance' => 'debit', 'is_cash' => true,
+        ]);
+        Account::firstOrCreate(['code' => '1100'], ['name' => 'Piutang Usaha', 'type' => 'asset', 'normal_balance' => 'debit']);
+        Account::firstOrCreate(['code' => '4300'], ['name' => 'Pendapatan Jasa Lain', 'type' => 'revenue', 'normal_balance' => 'credit']);
+        $cash = CashAccount::create([
+            'name' => 'Bank BBM', 'type' => 'bank', 'account_id' => $account->id, 'balance' => 0,
+        ]);
+
+        $this->actingAs($this->user('inventory'));
+        $this->post('/bbm/transactions', [
+            'bbm_product_id' => $product->id,
+            'type' => 'sale',
+            'date' => now()->toDateString(),
+            'qty_liters' => 100,
+            'price_per_liter' => 10000,
+            'party_name' => 'PT Pembeli BBM',
+        ])->assertSessionHasNoErrors();
+
+        $trx = BbmTransaction::firstOrFail();
+        $this->assertSame('belum_ditagihkan', $trx->payment_status);
+        $this->assertNull($trx->invoice_id);
+
+        // Terbitkan invoice -> status menunggu pembayaran, invoice tertaut.
+        $this->post("/bbm/transactions/{$trx->id}/status", ['payment_status' => 'menunggu_pembayaran'])
+            ->assertSessionHasNoErrors();
+        $trx->refresh();
+        $this->assertSame('menunggu_pembayaran', $trx->payment_status);
+        $this->assertNotNull($trx->invoice_id);
+        $invoice = Invoice::findOrFail($trx->invoice_id);
+        $this->assertSame('unpaid', $invoice->status);
+        $this->assertSame(1000000.0, (float) $invoice->total);
+
+        // Pembayaran sebagian.
+        $this->post("/bbm/transactions/{$trx->id}/status", [
+            'payment_status' => 'sebagian_dibayar',
+            'amount' => 400000,
+            'cash_account_id' => $cash->id,
+            'method' => 'transfer',
+            'date' => now()->toDateString(),
+        ])->assertSessionHasNoErrors();
+        $trx->refresh();
+        $invoice->refresh();
+        $this->assertSame('sebagian_dibayar', $trx->payment_status);
+        $this->assertSame('partial', $invoice->status);
+        $this->assertSame(400000.0, (float) $invoice->paid_amount);
+        $this->assertSame(400000.0, (float) $cash->fresh()->balance);
+
+        // Pelunasan.
+        $this->post("/bbm/transactions/{$trx->id}/status", [
+            'payment_status' => 'lunas',
+            'amount' => 600000,
+            'cash_account_id' => $cash->id,
+            'method' => 'transfer',
+            'date' => now()->toDateString(),
+        ])->assertSessionHasNoErrors();
+        $trx->refresh();
+        $invoice->refresh();
+        $this->assertSame('lunas', $trx->payment_status);
+        $this->assertSame('paid', $invoice->status);
+        $this->assertSame(1000000.0, (float) $invoice->paid_amount);
+        $this->assertNotNull($trx->paid_at);
+        $this->assertSame(1000000.0, (float) $cash->fresh()->balance);
+    }
+
+    public function test_voyage_workflow_supports_standby_progress_custom_status_and_reporting(): void
+    {
+        $vessel = Vessel::create([
+            'vessel_name' => 'TB Alur Baru', 'vessel_type' => 'tugboat', 'navigation_type' => 'laut',
+            'operational_status' => 'aktif', 'last_lat' => -0.5, 'last_lng' => 117.1, 'last_position_at' => now(),
+        ]);
+        $voyage = Voyage::create([
+            'voyage_code' => 'VYG-FLOW-0001', 'vessel_id' => $vessel->id, 'route_type' => 'laut',
+            'origin' => 'Samarinda', 'destination' => 'Bontang', 'planned_departure' => now()->addDay(),
+            'voyage_status' => 'planned', 'activity_type' => 'towing', 'person_in_charge' => 'Operator',
+        ]);
+
+        $this->actingAs($this->user('kepala_operasional'));
+
+        // Standby wajib durasi + titik lokasi.
+        $this->post("/perjalanan/{$voyage->id}/status", ['to' => 'standby_bbm'])->assertSessionHasErrors('standby_duration_minutes');
+        $this->post("/perjalanan/{$voyage->id}/status", [
+            'to' => 'standby_bbm', 'standby_duration_minutes' => 45, 'lat' => -0.5123, 'lng' => 117.1456,
+        ])->assertSessionHasNoErrors();
+        $voyage->refresh();
+        $this->assertSame('standby_bbm', $voyage->voyage_status);
+        $this->assertSame(45, (int) $voyage->standby_duration_minutes);
+        $this->assertSame(-0.5123, (float) $vessel->fresh()->last_lat);
+
+        // Status kustom tersimpan menjadi opsi dropdown dan dipakai sebagai status.
+        $this->post("/perjalanan/{$voyage->id}/status", [
+            'to' => '__custom__', 'custom_status' => 'Menunggu Cuaca',
+        ])->assertSessionHasNoErrors();
+        $voyage->refresh();
+        $this->assertSame('menunggu_cuaca', $voyage->voyage_status);
+        $this->assertDatabaseHas('voyage_statuses', ['code' => 'menunggu_cuaca', 'label' => 'Menunggu Cuaca', 'is_system' => false]);
+
+        // Update via route Operations (reporting + titik perjalanan tanpa ganti status).
+        $this->post("/operasional/perjalanan/{$voyage->id}/status", [
+            'to' => 'planned', 'note' => 'kembali ke rencana', 'lat' => -0.52, 'lng' => 117.15,
+        ])->assertSessionHasNoErrors();
+        $this->post("/operasional/perjalanan/{$voyage->id}/status", [
+            'to' => 'planned', 'note' => 'cuaca membaik', 'lat' => -0.53, 'lng' => 117.16,
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('voyage_events', ['voyage_id' => $voyage->id, 'description' => 'Reporting perjalanan (Direncanakan): cuaca membaik | Titik lokasi: -0.530000, 117.160000']);
+
+        $this->getJson("/operasional/kapal/{$vessel->id}/riwayat")->assertOk()
+            ->assertJsonPath('currentVoyage.voyage_status', 'planned')
+            ->assertJsonStructure(['currentVoyage' => ['allowed_transitions', 'transition_guidance'], 'statusOptions']);
     }
 
     public function test_operations_exposes_latest_voyage_status_and_history_for_vessel(): void

@@ -43,6 +43,7 @@ use App\Models\Voyage;
 use App\Models\VoyageChecklist;
 use App\Services\Dev\SystemInfoService;
 use App\Services\DocumentCompletenessService;
+use App\Services\VoyageWorkflowService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -166,7 +167,7 @@ class DashboardController extends Controller
             ])->values()->all();
 
         $voyages = Voyage::with('vessel:id,vessel_name')
-            ->where('voyage_status', 'internal_review')
+            ->whereIn('voyage_status', VoyageWorkflowService::DOCUMENT_STATUSES)
             ->whereDoesntHave('approvals', fn ($q) => $q->where('approval_scope', 'internal')->where('approval_status', 'approved'))
             ->latest('updated_at')->limit(5)->get()
             ->map(fn (Voyage $v) => [
@@ -187,7 +188,7 @@ class DashboardController extends Controller
     private function direktur(): array
     {
         $completeness = app(DocumentCompletenessService::class);
-        $activeStatuses = ['planned', 'document_preparation', 'internal_review', 'awaiting_external_approval', 'ready_for_departure', 'departed', 'in_transit', 'delayed'];
+        $activeStatuses = VoyageWorkflowService::ACTIVE_STATUSES;
 
         $vessels = Vessel::orderBy('vessel_name')->get();
         $vesselRows = $vessels->map(function (Vessel $v) use ($completeness) {
@@ -245,7 +246,7 @@ class DashboardController extends Controller
             ])->values()->all();
 
         $activeVoyages = Voyage::with('vessel:id,vessel_name')->whereIn('voyage_status', $activeStatuses)
-            ->orderByDesc('planned_departure')->limit(5)->get()
+            ->orderByDesc('planned_departure')->limit(6)->get()
             ->map(function (Voyage $v) {
                 $total = VoyageChecklist::where('voyage_id', $v->id)->count();
                 $done = VoyageChecklist::where('voyage_id', $v->id)->where('completion_status', 'terpenuhi')->count();
@@ -570,7 +571,7 @@ class DashboardController extends Controller
     private function kepalaOperasional(): array
     {
         $completeness = app(DocumentCompletenessService::class);
-        $activeStatuses = ['planned', 'document_preparation', 'internal_review', 'awaiting_external_approval', 'ready_for_departure', 'departed', 'in_transit', 'delayed'];
+        $activeStatuses = VoyageWorkflowService::ACTIVE_STATUSES;
 
         $vessels = Vessel::orderBy('vessel_name')->get();
         $vesselRows = $vessels->map(function (Vessel $v) use ($completeness) {
@@ -588,7 +589,7 @@ class DashboardController extends Controller
         })->values()->all();
 
         $activeVoyages = Voyage::with('vessel:id,vessel_name')->whereIn('voyage_status', $activeStatuses)
-            ->orderByDesc('planned_departure')->limit(5)->get()
+            ->orderByDesc('planned_departure')->limit(6)->get()
             ->map(function (Voyage $v) {
                 $total = VoyageChecklist::where('voyage_id', $v->id)->count();
                 $done = VoyageChecklist::where('voyage_id', $v->id)->where('completion_status', 'terpenuhi')->count();
@@ -639,7 +640,7 @@ class DashboardController extends Controller
                 'vessels_repair' => $vessels->whereIn('operational_status', ['dalam_perbaikan', 'dock'])->count(),
                 'voyages_active' => Voyage::whereIn('voyage_status', $activeStatuses)->count(),
                 'voyages_delayed' => Voyage::where('voyage_status', 'delayed')->count(),
-                'voyages_pending_approval' => Voyage::where('voyage_status', 'internal_review')->count(),
+                'voyages_pending_approval' => Voyage::whereIn('voyage_status', VoyageWorkflowService::DOCUMENT_STATUSES)->count(),
                 'docs_under_review' => Document::where('verification_status', 'under_review')->where('is_archived', false)->count(),
                 'docs_expiring' => Document::where('has_expiry', true)->whereNotNull('expiry_date')->where('is_archived', false)
                     ->whereDate('expiry_date', '>=', now()->toDateString())->whereDate('expiry_date', '<=', now()->addDays(30)->toDateString())->count(),

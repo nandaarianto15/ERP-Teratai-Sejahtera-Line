@@ -110,6 +110,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/operasional/kapal/{vessel}/riwayat', [OperationsController::class, 'vesselHistory'])
             ->name('operations.vessel-history');
         Route::post('/operasional/posisi', [OperationsController::class, 'storePosition'])->name('operations.position');
+        Route::post('/operasional/perjalanan/{voyage}/status', [VoyageController::class, 'updateStatus'])->name('operations.voyage.status');
         Route::post('/operasional/kondisi', [OperationsController::class, 'storeCondition'])->name('operations.condition');
         Route::post('/operasional/servis', [OperationsController::class, 'storeService'])->name('operations.service');
         Route::post('/operasional/bbm', [OperationsController::class, 'storeFuel'])->name('operations.fuel');
@@ -190,6 +191,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/bbm/products/{product}', [BbmController::class, 'saveBbmProduct'])->name('bbm.products.update');
         Route::post('/bbm/transactions', [BbmController::class, 'storeBbmTransaction'])->name('bbm.transactions');
         Route::delete('/bbm/transactions/{transaction}', [BbmController::class, 'deleteBbmTransaction'])->name('bbm.transactions.delete');
+        Route::post('/bbm/transactions/{transaction}/status', [BbmController::class, 'updatePaymentStatus'])->name('bbm.transactions.status');
         Route::get('/bbm/export', [BbmController::class, 'exportBbm'])->name('bbm.export');
     });
 

@@ -16,6 +16,7 @@ import {
 import { Head, Link, useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
+    ArrowLeft,
     Building2,
     CalendarClock,
     CheckCircle2,
@@ -287,7 +288,7 @@ export default function DocumentsCreate({
                             href="/dokumen"
                             className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#5B6474] transition-colors hover:text-[#BA0C2F]"
                         >
-                            <Route size={13} />
+                            <ArrowLeft size={13} />
                             Register Dokumen
                         </Link>
                         <h1 className="mt-4 text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl">

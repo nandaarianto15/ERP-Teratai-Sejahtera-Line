@@ -11,82 +11,201 @@ use App\Enums\VoyageStatus;
 use App\Models\Approval;
 use App\Models\Notification;
 use App\Models\Role;
+use App\Models\VesselPosition;
 use App\Models\Voyage;
 use App\Models\VoyageChecklist;
 use App\Models\VoyageEvent;
+use App\Models\VoyageStatusOption;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * Alur status perjalanan (13 status) + checklist dinamis + approval internal.
- * Status kesiapan = indikator INTERNAL - bukan persetujuan otoritas.
+ * Alur status perjalanan operasional + status kustom + checklist dinamis.
+ *
+ * Alur utama:
+ * Direncanakan -> Standby di Area BBM -> Proses Pengisian BBM ->
+ * Selesai Pengisian BBM / Menuju Titik Vessel -> Pengisian Vessel ->
+ * Perlengkapan Dokumen BBM -> Perlengkapan Dokumen Perjalanan ->
+ * Siap Berangkat -> Berangkat -> Dalam Pelayaran -> Tiba -> Selesai.
+ *
+ * Dari Siap Berangkat dapat kembali ke Proses Pengisian BBM atau langsung Berangkat.
+ * Status selain daftar sistem dapat dibuat pengguna (custom) dan tersimpan sebagai opsi dropdown.
  */
 class VoyageWorkflowService
 {
-    public const WORKFLOW_ORDER = [
-        VoyageStatus::Draft->value => 1,
-        VoyageStatus::Planned->value => 2,
-        VoyageStatus::DocumentPreparation->value => 3,
-        VoyageStatus::InternalReview->value => 4,
-        VoyageStatus::AwaitingExternalApproval->value => 5,
-        VoyageStatus::ReadyForDeparture->value => 6,
-        VoyageStatus::Departed->value => 7,
-        VoyageStatus::InTransit->value => 8,
-        VoyageStatus::Arrived->value => 9,
-        VoyageStatus::VoyageClosure->value => 10,
-        VoyageStatus::Completed->value => 11,
-        VoyageStatus::Delayed->value => 98,
-        VoyageStatus::Cancelled->value => 99,
+    public const ACTIVE_STATUSES = [
+        'planned', 'standby_bbm', 'filling_bbm', 'to_vessel_point', 'filling_vessel',
+        'document_bbm', 'document_voyage', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'delayed',
     ];
 
-    /** Transisi yang diizinkan (maju dan mundur sesuai aturan bisnis). */
+    public const DOCUMENT_STATUSES = ['document_bbm', 'document_voyage'];
+
+    public const WORKFLOW_ORDER = [
+        'planned' => 1,
+        'standby_bbm' => 2,
+        'filling_bbm' => 3,
+        'to_vessel_point' => 4,
+        'filling_vessel' => 5,
+        'document_bbm' => 6,
+        'document_voyage' => 7,
+        'ready_for_departure' => 8,
+        'departed' => 9,
+        'in_transit' => 10,
+        'arrived' => 11,
+        'completed' => 12,
+        'delayed' => 98,
+        'cancelled' => 99,
+    ];
+
+    public const STATUS_LABELS = [
+        'planned' => 'Direncanakan',
+        'standby_bbm' => 'Standby di Area BBM',
+        'filling_bbm' => 'Proses Pengisian BBM',
+        'to_vessel_point' => 'Selesai Pengisian BBM / Menuju Titik Vessel',
+        'filling_vessel' => 'Pengisian Vessel',
+        'document_bbm' => 'Perlengkapan Dokumen BBM',
+        'document_voyage' => 'Perlengkapan Dokumen Perjalanan',
+        'ready_for_departure' => 'Siap Berangkat',
+        'departed' => 'Berangkat',
+        'in_transit' => 'Dalam Pelayaran',
+        'arrived' => 'Tiba',
+        'completed' => 'Selesai',
+        'delayed' => 'Tertunda',
+        'cancelled' => 'Dibatalkan',
+    ];
+
+    /** Transisi status sistem yang diizinkan. Status custom selalu tersedia sebagai opsi tambahan. */
     public const TRANSITIONS = [
-        VoyageStatus::Draft->value => [VoyageStatus::Planned->value, VoyageStatus::Cancelled->value],
-        VoyageStatus::Planned->value => [VoyageStatus::DocumentPreparation->value, VoyageStatus::Draft->value, VoyageStatus::Delayed->value, VoyageStatus::Cancelled->value],
-        VoyageStatus::DocumentPreparation->value => [VoyageStatus::InternalReview->value, VoyageStatus::Planned->value, VoyageStatus::Delayed->value, VoyageStatus::Cancelled->value],
-        VoyageStatus::InternalReview->value => [VoyageStatus::AwaitingExternalApproval->value, VoyageStatus::DocumentPreparation->value, VoyageStatus::Planned->value, VoyageStatus::Cancelled->value],
-        VoyageStatus::AwaitingExternalApproval->value => [VoyageStatus::ReadyForDeparture->value, VoyageStatus::InternalReview->value, VoyageStatus::DocumentPreparation->value, VoyageStatus::Delayed->value, VoyageStatus::Cancelled->value],
-        VoyageStatus::ReadyForDeparture->value => [VoyageStatus::Departed->value, VoyageStatus::AwaitingExternalApproval->value, VoyageStatus::InternalReview->value, VoyageStatus::Delayed->value, VoyageStatus::Cancelled->value],
-        VoyageStatus::Departed->value => [VoyageStatus::InTransit->value, VoyageStatus::ReadyForDeparture->value, VoyageStatus::Delayed->value],
-        VoyageStatus::InTransit->value => [VoyageStatus::Arrived->value, VoyageStatus::Departed->value, VoyageStatus::Delayed->value],
-        VoyageStatus::Arrived->value => [VoyageStatus::VoyageClosure->value, VoyageStatus::InTransit->value, VoyageStatus::Delayed->value],
-        VoyageStatus::VoyageClosure->value => [VoyageStatus::Completed->value, VoyageStatus::Arrived->value, VoyageStatus::Delayed->value],
-        VoyageStatus::Completed->value => [VoyageStatus::VoyageClosure->value],
-        VoyageStatus::Delayed->value => [VoyageStatus::ReadyForDeparture->value, VoyageStatus::Departed->value, VoyageStatus::InTransit->value, VoyageStatus::Arrived->value, VoyageStatus::VoyageClosure->value, VoyageStatus::Cancelled->value],
-        VoyageStatus::Cancelled->value => [VoyageStatus::Draft->value, VoyageStatus::Planned->value],
+        'planned' => ['standby_bbm', 'delayed', 'cancelled'],
+        'standby_bbm' => ['filling_bbm', 'planned', 'cancelled'],
+        'filling_bbm' => ['to_vessel_point', 'standby_bbm', 'cancelled'],
+        'to_vessel_point' => ['filling_vessel', 'filling_bbm', 'cancelled'],
+        'filling_vessel' => ['document_bbm', 'to_vessel_point', 'cancelled'],
+        'document_bbm' => ['document_voyage', 'filling_vessel', 'cancelled'],
+        'document_voyage' => ['ready_for_departure', 'document_bbm', 'cancelled'],
+        'ready_for_departure' => ['standby_bbm', 'filling_bbm', 'departed', 'delayed', 'cancelled'],
+        'departed' => ['in_transit', 'ready_for_departure', 'delayed', 'cancelled'],
+        'in_transit' => ['arrived', 'departed', 'delayed'],
+        'arrived' => ['completed', 'in_transit', 'delayed'],
+        'completed' => ['arrived'],
+        'delayed' => ['planned', 'standby_bbm', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'cancelled'],
+        'cancelled' => ['planned'],
     ];
 
     public static function isBackwardTransition(string $from, string $to): bool
     {
+        if ($from === 'ready_for_departure' && in_array($to, ['standby_bbm', 'filling_bbm'], true)) {
+            return false; // cabang sah: kembali mengisi BBM sebelum berangkat
+        }
         $orderFrom = self::WORKFLOW_ORDER[$from] ?? 0;
         $orderTo = self::WORKFLOW_ORDER[$to] ?? 0;
 
-        if ($orderFrom > 0 && $orderFrom <= 11 && $orderTo > 0 && $orderTo <= 11) {
+        if ($orderFrom > 0 && $orderTo > 0) {
             return $orderTo < $orderFrom;
         }
 
         return false;
     }
 
+    public static function isSystemStatus(string $status): bool
+    {
+        return array_key_exists($status, self::STATUS_LABELS);
+    }
+
     public static function statusLabel(string $status): string
     {
-        return match ($status) {
-            VoyageStatus::Draft->value => 'Draf',
-            VoyageStatus::Planned->value => 'Direncanakan',
-            VoyageStatus::DocumentPreparation->value => 'Persiapan Dokumen',
-            VoyageStatus::InternalReview->value => 'Pemeriksaan Internal',
-            VoyageStatus::AwaitingExternalApproval->value => 'Menunggu Persetujuan Eksternal',
-            VoyageStatus::ReadyForDeparture->value => 'Siap Berangkat',
-            VoyageStatus::Departed->value => 'Berangkat',
-            VoyageStatus::InTransit->value => 'Dalam Pelayaran',
-            VoyageStatus::Arrived->value => 'Tiba di Tujuan',
-            VoyageStatus::VoyageClosure->value => 'Penutupan Pelayaran',
-            VoyageStatus::Completed->value => 'Selesai',
-            VoyageStatus::Delayed->value => 'Tertunda',
-            VoyageStatus::Cancelled->value => 'Dibatalkan',
-            default => ucfirst(str_replace('_', ' ', $status)),
-        };
+        try {
+            $label = VoyageStatusOption::where('code', $status)->value('label');
+            if ($label) {
+                return (string) $label;
+            }
+        } catch (\Throwable) {
+            // tabel belum dibuat (mis. saat migrasi awal)
+        }
+
+        return self::STATUS_LABELS[$status] ?? ucfirst(str_replace('_', ' ', $status));
+    }
+
+    /** @return list<array{code:string,label:string,is_system:bool,sort_order:int}> */
+    public function statusOptions(): array
+    {
+        try {
+            $rows = VoyageStatusOption::where('is_active', true)
+                ->orderBy('sort_order')->orderBy('id')->get();
+            if ($rows->isNotEmpty()) {
+                return $rows->map(fn (VoyageStatusOption $row) => [
+                    'code' => $row->code,
+                    'label' => $row->label,
+                    'is_system' => (bool) $row->is_system,
+                    'sort_order' => (int) $row->sort_order,
+                ])->values()->all();
+            }
+        } catch (\Throwable) {
+            // fallback di bawah
+        }
+
+        return collect(self::STATUS_LABELS)
+            ->map(fn ($label, $code) => [
+                'code' => $code,
+                'label' => $label,
+                'is_system' => true,
+                'sort_order' => self::WORKFLOW_ORDER[$code] ?? 50,
+            ])->values()->all();
+    }
+
+    /** @return list<string> kode status yang dapat dipilih dari status saat ini */
+    public function nextStatusCodes(Voyage $voyage): array
+    {
+        $current = $voyage->voyage_status;
+        $base = self::TRANSITIONS[$current] ?? array_values(array_diff(array_keys(self::STATUS_LABELS), [$current]));
+        $custom = [];
+        try {
+            $custom = VoyageStatusOption::where('is_active', true)
+                ->where('is_system', false)
+                ->where('code', '!=', $current)
+                ->orderBy('sort_order')->orderBy('id')->pluck('code')->all();
+        } catch (\Throwable) {
+            // abaikan
+        }
+
+        return array_values(array_unique([...$base, ...$custom]));
+    }
+
+    /** Buat (atau gunakan ulang) status kustom dan kembalikan kodenya. */
+    public function findOrCreateCustomStatus(string $label): string
+    {
+        $label = trim(preg_replace('/\s+/', ' ', $label));
+        if ($label === '') {
+            throw new InvalidArgumentException('Nama status kustom wajib diisi.');
+        }
+
+        $existing = VoyageStatusOption::whereRaw('LOWER(label) = ?', [mb_strtolower($label)])->first();
+        if ($existing) {
+            if (! $existing->is_active) {
+                $existing->update(['is_active' => true]);
+            }
+
+            return $existing->code;
+        }
+
+        $base = Str::slug($label, '_') ?: 'custom_status';
+        $base = substr($base, 0, 60);
+        $code = $base;
+        $i = 2;
+        while (VoyageStatusOption::where('code', $code)->exists() || self::isSystemStatus($code)) {
+            $code = $base.'_'.$i++;
+        }
+
+        VoyageStatusOption::create([
+            'code' => $code,
+            'label' => $label,
+            'sort_order' => 50,
+            'is_system' => false,
+            'is_active' => true,
+        ]);
+
+        return $code;
     }
 
     public function __construct(
@@ -94,7 +213,6 @@ class VoyageWorkflowService
         private ReminderService $reminders,
     ) {}
 
-    /** Bangun checklist dari requirement yang berlaku untuk perjalanan ini. */
     public function buildChecklist(Voyage $voyage): void
     {
         $voyage->checklists()->delete();
@@ -113,7 +231,6 @@ class VoyageWorkflowService
         $this->recordEvent($voyage, VoyageEventType::StatusChanged, 'Checklist dibuat otomatis berdasarkan jenis kapal, rute, dan muatan.');
     }
 
-    /** Detail checklist untuk UI (dengan pemetaan dokumen terpenuhi otomatis). */
     public function refreshChecklistCompletion(Voyage $voyage): void
     {
         $linkedDocCodes = $voyage->documents()->pluck('requirement_code')->filter()->unique();
@@ -129,12 +246,7 @@ class VoyageWorkflowService
         }
     }
 
-    /**
-     * Daftar alasan kenapa transisi status belum bisa dilakukan.
-     * Dipakai untuk memberi informasi prasyarat yang jelas di UI sebelum menyimpan.
-     *
-     * @return array<int, string>
-     */
+    /** @return array<int, string> */
     public function blockersFor(Voyage $voyage, string $to, ?string $reason = null): array
     {
         $from = $voyage->voyage_status;
@@ -142,196 +254,96 @@ class VoyageWorkflowService
             return [];
         }
 
-        $allowed = self::TRANSITIONS[$from] ?? [];
-        if (! in_array($to, $allowed, true)) {
+        if (! in_array($to, $this->nextStatusCodes($voyage), true)) {
             return ['Transisi status tidak valid: '.self::statusLabel($from).' ke '.self::statusLabel($to).'.'];
+        }
+        if (! self::isSystemStatus($to)) {
+            try {
+                if (! VoyageStatusOption::where('code', $to)->where('is_active', true)->exists()) {
+                    return ['Status tujuan tidak ditemukan.'];
+                }
+            } catch (\Throwable) {
+                return ['Status tujuan tidak ditemukan.'];
+            }
         }
 
         $blockers = [];
-        $isBackward = self::isBackwardTransition($from, $to);
-        $cleanReason = trim((string) ($reason ?? ''));
-
-        if ($isBackward && $cleanReason === '') {
+        if (self::isBackwardTransition($from, $to) && trim((string) ($reason ?? '')) === '') {
             $blockers[] = 'Alasan perubahan wajib diisi jika status dimundurkan.';
         }
 
-        if (! $isBackward) {
-            if ($to === VoyageStatus::InternalReview->value) {
-                $this->refreshChecklistCompletion($voyage);
-            }
-
-            if ($to === VoyageStatus::AwaitingExternalApproval->value) {
-                if (! $voyage->approvals()
-                    ->where('approval_scope', 'internal')
-                    ->where('approval_status', ApprovalStatus::Approved->value)
-                    ->exists()) {
-                    $blockers[] = 'Persetujuan internal (Direktur) belum diberikan. Buka menu Approvals lalu beri keputusan Setujui terlebih dahulu.';
-                }
-
-                $this->refreshChecklistCompletion($voyage);
-                $unmet = $voyage->checklists()->with('requirement')
-                    ->where('applicability', ChecklistApplicability::Wajib->value)
-                    ->where('completion_status', '!=', ChecklistCompletion::Terpenuhi->value)
-                    ->get();
-                if ($unmet->isNotEmpty()) {
-                    $names = $unmet->map(fn ($c) => $c->requirement?->name ?? ('Item #'.$c->id))->take(5)->implode(', ');
-                    $blockers[] = "Checklist wajib belum lengkap ({$unmet->count()} item): {$names}.";
-                }
-            }
-
-            if ($to === VoyageStatus::ReadyForDeparture->value) {
-                $vesselForGate = $voyage->vessel;
-                if ($vesselForGate
-                    && ($vesselForGate->vessel_type === 'tugboat' || $vesselForGate->vessel_name === 'KM Prince Soya')) {
-                    $readiness = app(\App\Services\CrewComplianceService::class)->forVessel($vesselForGate);
-                    if (! $readiness['ok'] && $cleanReason === '') {
-                        $missing = implode(', ', array_map(fn ($m) => $m['label'].' -'.$m['need'], $readiness['missing']));
-                        $blockers[] = "Kesiapan awak kapal belum lengkap ({$readiness['percent']}% - kurang: {$missing}). Isi kolom Catatan sebagai alasan override untuk melanjutkan.";
-                    }
-                }
-                if ($voyage->external_approval_status === 'menunggu') {
-                    $blockers[] = 'Persetujuan eksternal masih menunggu. Konfirmasi persetujuan eksternal dengan lampiran bukti terlebih dahulu.';
-                }
-                if ($voyage->external_approval_status === 'terkonfirmasi' && ! $voyage->external_approval_evidence) {
-                    $blockers[] = 'Persetujuan eksternal menuntut bukti/berkas lampiran yang sah.';
-                }
-                if (! $voyage->approvals()
-                    ->where('approval_scope', 'internal')
-                    ->where('approval_status', ApprovalStatus::Approved->value)
-                    ->exists()) {
-                    $blockers[] = 'Persetujuan internal (Direktur) belum diberikan.';
-                }
-            }
-
-            if ($to === VoyageStatus::Completed->value) {
-                $missingClosure = $voyage->checklists()->with('requirement')->get()
-                    ->filter(fn ($c) => $c->requirement?->group_code === 'F'
-                        && $c->applicability === ChecklistApplicability::Wajib->value
-                        && $c->completion_status !== ChecklistCompletion::Terpenuhi->value);
-                if ($missingClosure->isNotEmpty()) {
-                    $blockers[] = 'Penutupan perjalanan menuntut bukti kelompok F (laporan berangkat/tiba/penutupan) yang lengkap.';
-                }
-            }
-        }
-
-        return array_values(array_unique($blockers));
+        return $blockers;
     }
 
-    /**
-     * Pindah status dengan validasi server-side.
-     *
-     * @throws InvalidArgumentException
-     */
-    public function transition(Voyage $voyage, string $to, ?string $note = null, ?string $reason = null): void
+    public function transition(Voyage $voyage, string $to, ?string $note = null, ?string $reason = null, array $extra = []): void
     {
         $from = $voyage->voyage_status;
         if ($from === $to) {
             return;
         }
 
-        $allowed = self::TRANSITIONS[$from] ?? [];
-        if (! in_array($to, $allowed, true)) {
-            $fromLabel = self::statusLabel($from);
-            $toLabel = self::statusLabel($to);
-            throw new InvalidArgumentException("Transisi status tidak valid: {$fromLabel} ke {$toLabel}.");
+        if (! in_array($to, $this->nextStatusCodes($voyage), true)) {
+            throw new InvalidArgumentException('Transisi status tidak valid: '.self::statusLabel($from).' ke '.self::statusLabel($to).'.');
+        }
+
+        $targetExists = self::isSystemStatus($to)
+            || VoyageStatusOption::where('code', $to)->where('is_active', true)->exists();
+        if (! $targetExists) {
+            throw new InvalidArgumentException('Status tujuan tidak ditemukan: '.$to.'.');
         }
 
         $isBackward = self::isBackwardTransition($from, $to);
-        $cleanReason = trim($note ?? $reason ?? '');
-
+        $cleanReason = trim((string) ($note ?? $reason ?? ''));
         if ($isBackward && $cleanReason === '') {
             throw new InvalidArgumentException('Alasan perubahan wajib diisi jika status dimundurkan.');
         }
 
-        // Validasi prasyarat (hanya diperiksa saat status maju)
-        if (! $isBackward) {
-            if ($to === VoyageStatus::InternalReview->value) {
-                $this->refreshChecklistCompletion($voyage);
-            }
+        $lat = isset($extra['lat']) && $extra['lat'] !== '' && $extra['lat'] !== null ? (float) $extra['lat'] : null;
+        $lng = isset($extra['lng']) && $extra['lng'] !== '' && $extra['lng'] !== null ? (float) $extra['lng'] : null;
+        if ($lat !== null && ($lat < -90 || $lat > 90)) {
+            throw new InvalidArgumentException('Latitude harus antara -90 sampai 90.');
+        }
+        if ($lng !== null && ($lng < -180 || $lng > 180)) {
+            throw new InvalidArgumentException('Longitude harus antara -180 sampai 180.');
+        }
+        $duration = isset($extra['standby_duration_minutes']) && $extra['standby_duration_minutes'] !== '' && $extra['standby_duration_minutes'] !== null
+            ? (int) $extra['standby_duration_minutes']
+            : null;
+        $reportNote = trim((string) ($extra['report_note'] ?? ''));
 
-            if ($to === VoyageStatus::AwaitingExternalApproval->value) {
-                if (! $voyage->approvals()
-                    ->where('approval_scope', 'internal')
-                    ->where('approval_status', ApprovalStatus::Approved->value)
-                    ->exists()) {
-                    throw new InvalidArgumentException('Persetujuan internal (Direktur) wajib diberikan sebelum maju ke tahap menunggu persetujuan eksternal.');
-                }
-                $this->refreshChecklistCompletion($voyage);
-                $unmet = $voyage->checklists()
-                    ->where('applicability', ChecklistApplicability::Wajib->value)
-                    ->where('completion_status', '!=', ChecklistCompletion::Terpenuhi->value)
-                    ->count();
-                if ($unmet > 0) {
-                    throw new InvalidArgumentException("Masih ada {$unmet} item checklist wajib belum terpenuhi.");
-                }
+        if ($to === 'standby_bbm') {
+            if ($duration === null || $duration < 1) {
+                throw new InvalidArgumentException('Durasi standby wajib diisi (minimal 1 menit).');
             }
-
-            if ($to === VoyageStatus::ReadyForDeparture->value) {
-                // Gate awak kapal (materi CREWING: TABLE CREW 11 jabatan) -
-                // berlaku utk tugboat (TB/Tata) & KM Prince Soya (yang punya
-                // komposisi wajib di materi); tongkang & kapal lain dikecualikan.
-                // warning + override dengan alasan (tercatat di voyage_events).
-                $vesselForGate = $voyage->vessel;
-                if ($vesselForGate
-                    && ($vesselForGate->vessel_type === 'tugboat' || $vesselForGate->vessel_name === 'KM Prince Soya')) {
-                    $readiness = app(\App\Services\CrewComplianceService::class)->forVessel($vesselForGate);
-                    if (! $readiness['ok']) {
-                        $missing = implode(', ', array_map(fn ($m) => $m['label'].' ×'.$m['need'], $readiness['missing']));
-                        if ($cleanReason === '') {
-                            throw new InvalidArgumentException(
-                                "Kesiapan awak kapal belum lengkap ({$readiness['percent']}% - kurang: {$missing}). ".
-                                'Isi alasan override pada perubahan status untuk melanjutkan.'
-                            );
-                        }
-                        $this->recordEvent(
-                            $voyage,
-                            VoyageEventType::StatusChanged,
-                            "Override kesiapan awak kapal ({$readiness['percent']}%): {$cleanReason} - belum lengkap: {$missing}"
-                        );
-                    }
-                }
-                if ($voyage->external_approval_status === 'menunggu') {
-                    throw new InvalidArgumentException('Persetujuan eksternal berstatus menunggu - wajib dikonfirmasi dengan lampiran bukti terlebih dahulu.');
-                }
-                if ($voyage->external_approval_status === 'terkonfirmasi' && ! $voyage->external_approval_evidence) {
-                    throw new InvalidArgumentException('Persetujuan eksternal menuntut bukti/berkas lampiran yang sah.');
-                }
-                if (! $voyage->approvals()
-                    ->where('approval_scope', 'internal')
-                    ->where('approval_status', ApprovalStatus::Approved->value)
-                    ->exists()) {
-                    throw new InvalidArgumentException('Persetujuan internal wajib ada sebelum status Siap Berangkat.');
-                }
-            }
-
-            if ($to === VoyageStatus::Completed->value) {
-                // Bukti kelompok F (laporan tiba/penutupan) harus lengkap
-                $missingClosure = $voyage->checklists()->with('requirement')->get()
-                    ->filter(fn ($c) => $c->requirement?->group_code === 'F'
-                        && $c->applicability === ChecklistApplicability::Wajib->value
-                        && $c->completion_status !== ChecklistCompletion::Terpenuhi->value);
-                if ($missingClosure->isNotEmpty()) {
-                    throw new InvalidArgumentException('Penutupan perjalanan menuntut bukti kelompok F (laporan berangkat/tiba/penutupan) yang lengkap.');
-                }
+            if ($lat === null || $lng === null) {
+                throw new InvalidArgumentException('Titik lokasi (latitude & longitude) wajib diisi saat standby di area BBM.');
             }
         }
 
         $updates = ['voyage_status' => $to];
         $now = now();
-        match ($to) {
-            VoyageStatus::Departed->value => $updates['actual_departure'] = $voyage->actual_departure ?? $now,
-            VoyageStatus::Arrived->value => $updates['actual_arrival'] = $voyage->actual_arrival ?? $now,
-            default => null,
-        };
+        if ($to === 'standby_bbm' && $duration !== null) {
+            $updates['standby_duration_minutes'] = $duration;
+        }
+        if ($to === 'departed') {
+            $updates['actual_departure'] = $voyage->actual_departure ?? $now;
+        }
+        if ($to === 'arrived') {
+            $updates['actual_arrival'] = $voyage->actual_arrival ?? $now;
+        }
 
         $voyage->update($updates);
 
+        if ($lat !== null && $lng !== null) {
+            $this->updateVesselLocation($voyage, $lat, $lng);
+        }
+
         $eventType = match (true) {
-            $to === VoyageStatus::Arrived->value => VoyageEventType::Arrived,
-            $to === VoyageStatus::Departed->value => VoyageEventType::Departed,
-            $to === VoyageStatus::Completed->value => VoyageEventType::Closed,
-            $to === VoyageStatus::Cancelled->value => VoyageEventType::Cancelled,
-            $to === VoyageStatus::Delayed->value => VoyageEventType::Delayed,
+            $to === 'arrived' => VoyageEventType::Arrived,
+            $to === 'departed' => VoyageEventType::Departed,
+            $to === 'completed' => VoyageEventType::Closed,
+            $to === 'cancelled' => VoyageEventType::Cancelled,
+            $to === 'delayed' => VoyageEventType::Delayed,
             default => VoyageEventType::StatusChanged,
         };
 
@@ -342,33 +354,95 @@ class VoyageWorkflowService
         if ($cleanReason !== '') {
             $description .= " (Alasan: {$cleanReason})";
         }
-
-        $this->recordEvent(
-            $voyage,
-            $eventType,
-            $description,
-            [
-                'from' => $from,
-                'to' => $to,
-                'from_label' => $fromLabel,
-                'to_label' => $toLabel,
-                'is_backward' => $isBackward,
-                'reason' => $cleanReason !== '' ? $cleanReason : null,
-                'user_name' => auth()->user()?->name ?? 'Sistem',
-            ],
-        );
-
-        if (in_array($to, [VoyageStatus::InTransit->value, VoyageStatus::Arrived->value], true)) {
-            $missingArrivalDocs = $voyage->checklists()->with('requirement')->get()
-                ->filter(fn ($c) => $c->requirement?->code === 'F_LAPORAN_TIBA'
-                    && $c->completion_status !== ChecklistCompletion::Terpenuhi->value);
-            if ($missingArrivalDocs->isNotEmpty()) {
-                $this->notifyRoles(['kepala_operasional', 'direktur'], NotificationType::ArrivalReportMissing, 'Laporan kedatangan belum diisi', "Perjalanan {$voyage->voyage_code} membutuhkan laporan kedatangan.", 'voyage', $voyage->id);
-            }
+        if ($to === 'standby_bbm' && $duration !== null) {
+            $description .= " | Durasi standby: {$duration} menit";
         }
+        if ($lat !== null && $lng !== null) {
+            $description .= ' | Titik lokasi: '.number_format($lat, 6, '.', '').', '.number_format($lng, 6, '.', '');
+        }
+        if ($reportNote !== '') {
+            $description .= ' | Laporan: '.$reportNote;
+        }
+
+        $this->recordEvent($voyage, $eventType, $description, [
+            'from' => $from,
+            'to' => $to,
+            'from_label' => $fromLabel,
+            'to_label' => $toLabel,
+            'is_backward' => $isBackward,
+            'reason' => $cleanReason !== '' ? $cleanReason : null,
+            'standby_duration_minutes' => $duration,
+            'lat' => $lat,
+            'lng' => $lng,
+            'report_note' => $reportNote !== '' ? $reportNote : null,
+            'user_name' => auth()->user()?->name ?? 'Sistem',
+        ]);
     }
 
-    /** Persetujuan internal Direktur. */
+    /** Reporting perjalanan / update titik lokasi tanpa mengubah status. */
+    public function reportProgress(Voyage $voyage, ?string $note, ?float $lat, ?float $lng): void
+    {
+        $note = trim((string) $note);
+        if ($note === '' && ($lat === null || $lng === null)) {
+            throw new InvalidArgumentException('Isi laporan atau titik lokasi (latitude/longitude) untuk memperbarui progres perjalanan.');
+        }
+        if ($lat !== null && ($lat < -90 || $lat > 90)) {
+            throw new InvalidArgumentException('Latitude harus antara -90 sampai 90.');
+        }
+        if ($lng !== null && ($lng < -180 || $lng > 180)) {
+            throw new InvalidArgumentException('Longitude harus antara -180 sampai 180.');
+        }
+
+        if ($lat !== null && $lng !== null) {
+            $this->updateVesselLocation($voyage, $lat, $lng);
+        }
+
+        $status = $voyage->voyage_status;
+        $label = self::statusLabel($status);
+        $description = 'Reporting perjalanan ('.$label.')';
+        if ($note !== '') {
+            $description .= ': '.$note;
+        }
+        if ($lat !== null && $lng !== null) {
+            $description .= ' | Titik lokasi: '.number_format($lat, 6, '.', '').', '.number_format($lng, 6, '.', '');
+        }
+
+        $this->recordEvent($voyage, VoyageEventType::StatusChanged, $description, [
+            'from' => $status,
+            'to' => $status,
+            'from_label' => $label,
+            'to_label' => $label,
+            'is_backward' => false,
+            'reason' => null,
+            'report_note' => $note !== '' ? $note : null,
+            'lat' => $lat,
+            'lng' => $lng,
+            'user_name' => auth()->user()?->name ?? 'Sistem',
+        ]);
+    }
+
+    private function updateVesselLocation(Voyage $voyage, float $lat, float $lng): void
+    {
+        $vessel = $voyage->vessel;
+        if (! $vessel) {
+            return;
+        }
+
+        $recordedAt = now();
+        VesselPosition::create([
+            'vessel_id' => $vessel->id,
+            'lat' => $lat,
+            'lng' => $lng,
+            'recorded_at' => $recordedAt,
+            'source' => 'manual',
+        ]);
+        $vessel->update([
+            'last_lat' => $lat,
+            'last_lng' => $lng,
+            'last_position_at' => $recordedAt,
+        ]);
+    }
+
     public function approveInternal(Voyage $voyage, string $status, ?string $comment, ?string $reason = null): Approval
     {
         $approval = Approval::create([
@@ -406,7 +480,6 @@ class VoyageWorkflowService
         return $approval;
     }
 
-    /** Catat persetujuan eksternal - hanya dengan bukti lampiran sah. */
     public function confirmExternalApproval(Voyage $voyage, ?UploadedFile $evidence, string $sourceNote): void
     {
         if (! $evidence) {

@@ -119,20 +119,27 @@ export function visibleNavGroups(userRoles: string[], permissions: string[] = []
 
 // label status (pusat, dipakai seluruh UI)
 export const VOYAGE_STATUS_LABELS: Record<string, string> = {
-    draft: 'Draft',
     planned: 'Direncanakan',
-    document_preparation: 'Persiapan Dokumen',
-    internal_review: 'Pemeriksaan Internal',
-    awaiting_external_approval: 'Menunggu Persetujuan Eksternal',
+    standby_bbm: 'Standby di Area BBM',
+    filling_bbm: 'Proses Pengisian BBM',
+    to_vessel_point: 'Selesai Pengisian BBM / Menuju Titik Vessel',
+    filling_vessel: 'Pengisian Vessel',
+    document_bbm: 'Perlengkapan Dokumen BBM',
+    document_voyage: 'Perlengkapan Dokumen Perjalanan',
     ready_for_departure: 'Siap Berangkat',
     departed: 'Berangkat',
     in_transit: 'Dalam Pelayaran',
     arrived: 'Tiba',
-    voyage_closure: 'Penutupan Perjalanan',
     completed: 'Selesai',
-    delayed: 'Terlambat',
+    delayed: 'Tertunda',
     cancelled: 'Dibatalkan',
 };
+
+export function voyageStatusLabel(status?: string | null, options?: Array<{ code: string; label: string }>, fallback?: string | null): string {
+    if (!status) return '-';
+    const custom = options?.find((option) => option.code === status)?.label;
+    return custom ?? fallback ?? VOYAGE_STATUS_LABELS[status] ?? status.replaceAll('_', ' ');
+}
 
 export const VERIFICATION_STATUS_LABELS: Record<string, string> = {
     missing: 'Belum Ada',

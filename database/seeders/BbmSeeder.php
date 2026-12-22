@@ -67,6 +67,8 @@ class BbmSeeder extends Seeder
                     'total' => round($qty * $unitPrice, 2),
                     'party_name' => $party,
                     'payment_method' => $method,
+                    'payment_status' => $type === 'sale' ? 'belum_ditagihkan' : 'lunas',
+                    'paid_at' => $type === 'purchase' ? now()->subDays($daysAgo)->toDateString() : null,
                     'notes' => $note,
                     'user_id' => $ops->id,
                     'created_at' => now()->subDays($daysAgo),

@@ -1100,6 +1100,11 @@ class FinanceController extends Controller
                 ] : []),
             ]);
 
+            \App\Models\BbmTransaction::where('invoice_id', $invoice->id)->update([
+                'payment_status' => $isPaid ? 'lunas' : 'sebagian_dibayar',
+                'paid_at' => $isPaid ? $data['date'] : null,
+            ]);
+
             $cash = CashAccount::findOrFail($data['cash_account_id']);
             $cash->increment('balance', $net);
 
@@ -1726,6 +1731,11 @@ class FinanceController extends Controller
             $this->deleteJournalFor('invoice', $invoice->id);
             $this->syncInvoiceWithholding($invoice->fresh() ?? $invoice); // masih punya pph? -> setelah delete kita hapus manual:
             WithholdingTax::where('ref_type', 'invoice')->where('ref_id', $invoice->id)->delete();
+            \App\Models\BbmTransaction::where('invoice_id', $invoice->id)->update([
+                'invoice_id' => null,
+                'payment_status' => 'belum_ditagihkan',
+                'paid_at' => null,
+            ]);
             $invoice->items()->delete();
             $invoice->delete();
         });
@@ -1747,8 +1757,11 @@ class FinanceController extends Controller
 
             $invoice->decrement('paid_amount', $payment->amount);
             $paid = (float) $invoice->fresh()->paid_amount;
-            $invoice->update([
-                'status' => $paid <= 0.01 ? 'unpaid' : ($paid >= (float) $invoice->total - 0.01 ? 'paid' : 'partial'),
+            $newStatus = $paid <= 0.01 ? 'unpaid' : ($paid >= (float) $invoice->total - 0.01 ? 'paid' : 'partial');
+            $invoice->update(['status' => $newStatus]);
+            \App\Models\BbmTransaction::where('invoice_id', $invoice->id)->update([
+                'payment_status' => $newStatus === 'paid' ? 'lunas' : ($newStatus === 'partial' ? 'sebagian_dibayar' : 'menunggu_pembayaran'),
+                'paid_at' => $newStatus === 'paid' ? $invoice->paid_at?->toDateString() : null,
             ]);
 
             $payment->delete();

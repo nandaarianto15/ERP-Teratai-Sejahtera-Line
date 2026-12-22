@@ -5,6 +5,7 @@ import SearchableSelect from '@/Components/SearchableSelect';
 import SecondaryButton from '@/Components/SecondaryButton';
 import Card from '@/Components/ui/Card';
 import { Link, useForm } from '@inertiajs/react';
+import { Anchor, CalendarClock } from 'lucide-react';
 import { FormEvent } from 'react';
 import { Divider, Typography, Input } from 'antd';
 
@@ -110,8 +111,11 @@ export default function VoyageForm({
         }
     };
 
+    const ringkasanSiap = Boolean(data.vessel_id && data.origin && data.destination && data.planned_departure && data.person_in_charge);
+
     return (
-        <form onSubmit={submit} className="max-w-4xl space-y-5">
+        <form onSubmit={submit} className="grid grid-cols-1 items-start gap-5 xl:grid-cols-3">
+            <div className="min-w-0 space-y-5 xl:col-span-2">
             <Card title="Vessel & Kegiatan">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
@@ -422,13 +426,75 @@ export default function VoyageForm({
                 </div>
             </Card>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
                 <PrimaryButton type="submit" disabled={processing}>
                     {isEdit ? 'Simpan Perubahan' : 'Simpan & Buat Checklist'}
                 </PrimaryButton>
                 <Link href="/perjalanan">
                     <SecondaryButton type="button">Batal</SecondaryButton>
                 </Link>
+            </div>
+            </div>
+
+            <div className="min-w-0 space-y-5 xl:sticky xl:top-6">
+                <Card title="Pratinjau Perjalanan" actions={<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6474]">Langsung</span>}>
+                    <div className="rounded-xl border border-[#E3E8F0] bg-[#F5F7FA] p-4">
+                        <div className="flex items-start gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: '#00205B' }}>
+                                <Anchor size={18} aria-hidden="true" />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                                <p className="break-words text-sm font-semibold text-[#111827]">
+                                    {selectedVessel?.vessel_name ?? <span className="text-[#5B6474]">Pilih kapal terlebih dahulu</span>}
+                                </p>
+                                <p className="mt-0.5 truncate text-[11px] text-[#5B6474]">
+                                    {data.origin || 'Asal'} {data.destination ? `→ ${data.destination}` : '→ Tujuan'}
+                                </p>
+                            </div>
+                        </div>
+                        <div className="mt-3.5 space-y-2 border-t border-[#E3E8F0] pt-3.5 text-xs">
+                            <div className="flex items-center justify-between gap-3">
+                                <span className="text-[#5B6474]">Jenis kegiatan</span>
+                                <span className="font-medium capitalize text-[#111827]">{String(data.activity_type || '-').replace('_', ' ')}</span>
+                            </div>
+                            <div className="flex items-center justify-between gap-3">
+                                <span className="text-[#5B6474]">Jadwal berangkat</span>
+                                <span className="font-mono font-medium text-[#111827]">{data.planned_departure ? data.planned_departure.replace('T', ' ') : '-'}</span>
+                            </div>
+                            <div className="flex items-center justify-between gap-3">
+                                <span className="text-[#5B6474]">PIC</span>
+                                <span className="truncate font-medium text-[#111827]">{data.person_in_charge || '-'}</span>
+                            </div>
+                            <div className="flex items-center justify-between gap-3">
+                                <span className="text-[#5B6474]">Customer</span>
+                                <span className="truncate font-medium text-[#111827]">
+                                    {customers.find((c) => String(c.id) === String(data.customer_id))?.name ?? '-'}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </Card>
+
+                <Card title="Kelengkapan Data" actions={<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6474]">{ringkasanSiap ? 'Siap' : 'Belum lengkap'}</span>}>
+                    <ul className="space-y-2.5 text-sm">
+                        {[
+                            { label: 'Kapal dipilih', siap: Boolean(data.vessel_id) },
+                            { label: 'Kegiatan dipilih', siap: Boolean(data.activity_type) },
+                            { label: 'Asal & tujuan', siap: Boolean(data.origin && data.destination) },
+                            { label: 'Jadwal berangkat', siap: Boolean(data.planned_departure) },
+                            { label: 'Penanggung jawab', siap: Boolean(data.person_in_charge) },
+                        ].map((item) => (
+                            <li key={item.label} className="flex items-center gap-2.5">
+                                <span className={`h-2 w-2 shrink-0 rounded-full ${item.siap ? 'bg-[#15803D]' : 'bg-[#D6DCE6]'}`} />
+                                <span className={item.siap ? 'text-[#111827]' : 'text-[#5B6474]'}>{item.label}</span>
+                            </li>
+                        ))}
+                    </ul>
+                    <div className="mt-4 flex items-start gap-2 rounded-lg bg-[#00205B]/5 p-3 text-[11px] leading-relaxed text-[#5B6474]">
+                        <CalendarClock size={14} className="mt-0.5 shrink-0 text-[#00205B]" />
+                        Checklist dokumen wajib dibuat otomatis setelah perjalanan disimpan.
+                    </div>
+                </Card>
             </div>
         </form>
     );

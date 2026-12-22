@@ -13,6 +13,7 @@ class BbmTransaction extends Model
         'qty_liters' => 'float',
         'price_per_liter' => 'float',
         'total' => 'float',
+        'paid_at' => 'date:Y-m-d',
     ];
 
     public function product()
@@ -23,5 +24,10 @@ class BbmTransaction extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function invoice()
+    {
+        return $this->belongsTo(Invoice::class);
     }
 }

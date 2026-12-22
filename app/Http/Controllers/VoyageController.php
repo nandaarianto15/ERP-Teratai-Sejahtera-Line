@@ -35,16 +35,8 @@ class VoyageController extends Controller
         $query = Voyage::with('vessel')->orderByDesc('planned_departure');
 
         match ($group) {
-            'aktif' => $query->whereIn('voyage_status', [
-                VoyageStatus::Planned->value, VoyageStatus::DocumentPreparation->value,
-                VoyageStatus::InternalReview->value, VoyageStatus::AwaitingExternalApproval->value,
-                VoyageStatus::ReadyForDeparture->value, VoyageStatus::Departed->value,
-                VoyageStatus::InTransit->value, VoyageStatus::Delayed->value,
-            ]),
-            'pending_review' => $query->whereIn('voyage_status', [
-                VoyageStatus::DocumentPreparation->value, VoyageStatus::InternalReview->value,
-                VoyageStatus::AwaitingExternalApproval->value,
-            ]),
+            'aktif' => $query->whereIn('voyage_status', VoyageWorkflowService::ACTIVE_STATUSES),
+            'pending_review' => $query->whereIn('voyage_status', VoyageWorkflowService::DOCUMENT_STATUSES),
             'completed' => $query->where('voyage_status', VoyageStatus::Completed->value),
             'cancelled' => $query->where('voyage_status', VoyageStatus::Cancelled->value),
             default => null,
@@ -69,19 +61,12 @@ class VoyageController extends Controller
             'filters' => $request->only(['status', 'vessel_id', 'search']),
             'vessels' => Vessel::orderBy('vessel_name')->get(['id', 'vessel_name', 'vessel_type', 'vessel_type_custom']),
             'statusCounts' => [
-                'aktif' => Voyage::whereIn('voyage_status', [
-                    VoyageStatus::Planned->value, VoyageStatus::DocumentPreparation->value,
-                    VoyageStatus::InternalReview->value, VoyageStatus::AwaitingExternalApproval->value,
-                    VoyageStatus::ReadyForDeparture->value, VoyageStatus::Departed->value,
-                    VoyageStatus::InTransit->value, VoyageStatus::Delayed->value,
-                ])->count(),
-                'pending_review' => Voyage::whereIn('voyage_status', [
-                    VoyageStatus::DocumentPreparation->value, VoyageStatus::InternalReview->value,
-                    VoyageStatus::AwaitingExternalApproval->value,
-                ])->count(),
+                'aktif' => Voyage::whereIn('voyage_status', VoyageWorkflowService::ACTIVE_STATUSES)->count(),
+                'pending_review' => Voyage::whereIn('voyage_status', VoyageWorkflowService::DOCUMENT_STATUSES)->count(),
                 'completed' => Voyage::where('voyage_status', VoyageStatus::Completed->value)->count(),
                 'cancelled' => Voyage::where('voyage_status', VoyageStatus::Cancelled->value)->count(),
             ],
+            'statusOptions' => $this->workflow->statusOptions(),
             'canCreate' => auth()->user()?->can('create', Voyage::class),
         ]);
     }
@@ -167,7 +152,8 @@ class VoyageController extends Controller
                 'destination' => $data['destination'],
                 'planned_departure' => $data['planned_departure'],
                 'estimated_arrival' => $data['estimated_arrival'] ?? null,
-                'voyage_status' => VoyageStatus::Draft->value,
+                'voyage_status' => VoyageStatus::Planned->value,
+                'standby_duration_minutes' => null,
                 'activity_type' => $data['activity_type'],
                 'person_in_charge' => $data['person_in_charge'],
                 'customer_id' => $data['customer_id'] ?? null,
@@ -251,6 +237,11 @@ class VoyageController extends Controller
                 'actual_departure' => $voyage->actual_departure?->toDateTimeString(),
                 'actual_arrival' => $voyage->actual_arrival?->toDateTimeString(),
                 'voyage_status' => $voyage->voyage_status,
+                'status_label' => VoyageWorkflowService::statusLabel($voyage->voyage_status),
+                'standby_duration_minutes' => $voyage->standby_duration_minutes,
+                'vessel_last_lat' => $voyage->vessel?->last_lat,
+                'vessel_last_lng' => $voyage->vessel?->last_lng,
+                'vessel_last_position_at' => $voyage->vessel?->last_position_at?->toDateTimeString(),
                 'spal_number' => $voyage->spal_number,
                 'spal_date' => $voyage->spal_date?->toDateString(),
                 'payment_terms' => $voyage->payment_terms ?? '',
@@ -290,14 +281,19 @@ class VoyageController extends Controller
                 'dsr_mt' => $voyage->dsr_mt,
                 'dsr_date' => $voyage->dsr_date?->toDateString(),
                 'charter_stage' => $voyage->charter_stage,
-                'allowed_transitions' => VoyageWorkflowService::TRANSITIONS[$voyage->voyage_status] ?? [],
-                'transition_guidance' => collect(VoyageWorkflowService::TRANSITIONS[$voyage->voyage_status] ?? [])
+                'allowed_transitions' => $this->workflow->nextStatusCodes($voyage),
+                'transition_guidance' => collect($this->workflow->nextStatusCodes($voyage))
                     ->mapWithKeys(fn ($target) => [
                         $target => [
                             'label' => VoyageWorkflowService::statusLabel($target),
                             'blockers' => $this->workflow->blockersFor($voyage, $target),
+                            'is_backward' => VoyageWorkflowService::isBackwardTransition($voyage->voyage_status, $target),
+                            'requires_standby' => $target === 'standby_bbm',
+                            'allows_reporting' => in_array($target, ['departed', 'in_transit', 'arrived'], true)
+                                || in_array($voyage->voyage_status, ['departed', 'in_transit', 'arrived'], true),
                         ],
                     ])->all(),
+                'status_options' => $this->workflow->statusOptions(),
             ],
             'fuelLogs' => $voyage->fuelLogs()->orderByDesc('trip_date')->get()->map(fn ($fl) => [
                 'id' => $fl->id,
@@ -418,13 +414,13 @@ class VoyageController extends Controller
                 'can_update' => $user?->can('update', $voyage),
                 'can_transition' => $user && ($user->can('update', $voyage) || $user->can('approve', $voyage)),
                 'can_approve' => $user?->can('approve', $voyage)
-                    && $voyage->voyage_status === VoyageStatus::InternalReview->value
+                    && in_array($voyage->voyage_status, VoyageWorkflowService::DOCUMENT_STATUSES, true)
                     && ! $voyage->approvals()
                         ->where('approval_scope', 'internal')
                         ->where('approval_status', ApprovalStatus::Approved->value)
                         ->exists(),
                 'can_confirm_external' => $user?->can('update', $voyage)
-                    && $voyage->voyage_status === VoyageStatus::AwaitingExternalApproval->value
+                    && $voyage->voyage_status === 'document_voyage'
                     && $voyage->external_approval_status !== 'terkonfirmasi',
             ],
         ]);
@@ -439,29 +435,73 @@ class VoyageController extends Controller
         );
 
         $data = $request->validate([
-            'to' => ['required', 'string'],
+            'to' => ['required', 'string', 'max:80'],
+            'custom_status' => ['nullable', 'string', 'max:80'],
             'note' => ['nullable', 'string', 'max:1000'],
+            'standby_duration_minutes' => ['nullable', 'integer', 'min:1', 'max:10080'],
+            'lat' => ['nullable', 'numeric', 'between:-90,90'],
+            'lng' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
 
         $from = $voyage->voyage_status;
-        $to = $data['to'];
-        $note = trim($data['note'] ?? '');
-        $isBackward = VoyageWorkflowService::isBackwardTransition($from, $to);
-
-        if ($isBackward && $note === '') {
-            $message = 'Alasan perubahan wajib diisi jika status dimundurkan.';
-
-            return back()->withErrors(['to' => $message])->with('error', $message);
-        }
-
+        $note = trim((string) ($data['note'] ?? ''));
         try {
-            $this->workflow->transition($voyage, $to, $note);
+            if ($data['to'] === '__custom__') {
+                $customLabel = trim((string) ($data['custom_status'] ?? ''));
+                if ($customLabel === '') {
+                    throw ValidationException::withMessages(['custom_status' => 'Nama status kustom wajib diisi.']);
+                }
+                $to = $this->workflow->findOrCreateCustomStatus($customLabel);
+            } else {
+                $to = $data['to'];
+            }
+
+            $extra = [
+                'standby_duration_minutes' => $data['standby_duration_minutes'] ?? null,
+                'lat' => $data['lat'] ?? null,
+                'lng' => $data['lng'] ?? null,
+                'report_note' => $note,
+            ];
+
+            if ($to === 'standby_bbm') {
+                $missing = [];
+                if (empty($data['standby_duration_minutes'])) {
+                    $missing['standby_duration_minutes'] = 'Durasi standby wajib diisi (menit).';
+                }
+                if (! isset($data['lat']) || $data['lat'] === '' || ! isset($data['lng']) || $data['lng'] === '') {
+                    $missing['lat'] = 'Titik lokasi (latitude & longitude) wajib diisi saat standby di area BBM.';
+                }
+                if ($missing) {
+                    throw ValidationException::withMessages($missing);
+                }
+            }
+
+            if ($to === $from) {
+                $lat = isset($data['lat']) && $data['lat'] !== '' && $data['lat'] !== null ? (float) $data['lat'] : null;
+                $lng = isset($data['lng']) && $data['lng'] !== '' && $data['lng'] !== null ? (float) $data['lng'] : null;
+                $this->workflow->reportProgress($voyage, $note, $lat, $lng);
+                AuditService::log('voyage_reported', 'voyage', $voyage->id, null, ['note' => $note, 'lat' => $lat, 'lng' => $lng], "Reporting perjalanan {$voyage->voyage_code}");
+
+                return back()->with('success', 'Laporan & titik lokasi perjalanan diperbarui.');
+            }
+
+            $isBackward = VoyageWorkflowService::isBackwardTransition($from, $to);
+            if ($isBackward && $note === '') {
+                $message = 'Alasan perubahan wajib diisi jika status dimundurkan.';
+
+                return back()->withErrors(['to' => $message])->with('error', $message);
+            }
+
+            $this->workflow->transition($voyage, $to, $note, null, $extra);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (InvalidArgumentException $e) {
             return back()->withErrors(['to' => $e->getMessage()])->with('error', $e->getMessage());
         }
 
         $label = VoyageWorkflowService::statusLabel($to);
         $action = $isBackward ? 'dimundurkan ke' : 'diperbarui ke';
+        AuditService::log('status_changed', 'voyage', $voyage->id, ['from' => $from], ['to' => $to], "Status perjalanan {$voyage->voyage_code} {$action} {$label}");
 
         return back()->with('success', "Status perjalanan {$action}: {$label}");
     }
@@ -494,9 +534,8 @@ class VoyageController extends Controller
             $request->string('comments')->toString(),
         );
 
-        if ($request->string('decision')->toString() === 'approved'
-            && $voyage->voyage_status === VoyageStatus::InternalReview->value) {
-            // tetap di internal_review - operator maju manual ke awaiting external
+        if ($request->string('decision')->toString() === 'approved') {
+            // keputusan internal dicatat; operator melanjutkan status operasional secara manual.
         }
 
         return back()->with('success', 'Keputusan persetujuan internal tersimpan.');
@@ -633,6 +672,8 @@ class VoyageController extends Controller
             'origin' => $v->origin,
             'destination' => $v->destination,
             'voyage_status' => $v->voyage_status,
+            'status_label' => VoyageWorkflowService::statusLabel($v->voyage_status),
+            'standby_duration_minutes' => $v->standby_duration_minutes,
             'activity_type' => $v->activity_type,
             'planned_departure' => $v->planned_departure?->toDateTimeString(),
             'actual_arrival' => $v->actual_arrival?->toDateTimeString(),

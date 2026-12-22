@@ -26,17 +26,20 @@ import {
 } from './shared';
 
 const TONE_BY_STATUS: Record<string, 'success' | 'danger' | 'warning' | 'navy' | 'neutral'> = {
+    planned: 'neutral',
+    standby_bbm: 'warning',
+    filling_bbm: 'warning',
+    to_vessel_point: 'navy',
+    filling_vessel: 'navy',
+    document_bbm: 'warning',
+    document_voyage: 'warning',
+    ready_for_departure: 'success',
+    departed: 'navy',
+    in_transit: 'navy',
+    arrived: 'success',
     completed: 'success',
     delayed: 'danger',
     cancelled: 'danger',
-    ready_for_departure: 'success',
-    in_transit: 'navy',
-    departed: 'navy',
-    internal_review: 'navy',
-    awaiting_external_approval: 'warning',
-    document_preparation: 'warning',
-    planned: 'neutral',
-    draft: 'neutral',
 };
 
 export default function DirekturDashboard({ data, user }: { data: any; user: any }) {
@@ -155,7 +158,7 @@ export default function DirekturDashboard({ data, user }: { data: any; user: any
             </div>
 
             <div className="mb-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
-                <Panel className="h-full xl:col-span-2" title="Perjalanan Aktif" description="Maksimal 5 voyage terkini" action={<SeeAll href="/perjalanan" />}>
+                <Panel className="h-full xl:col-span-2" title="Perjalanan Aktif" description="Maksimal 6 voyage terkini" action={<SeeAll href="/perjalanan" />}>
                     {(data.activeVoyages ?? []).length ? (
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[620px] text-left">

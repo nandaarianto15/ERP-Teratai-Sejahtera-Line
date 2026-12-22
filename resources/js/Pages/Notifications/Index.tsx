@@ -33,6 +33,10 @@ const TYPE_META: Record<string, { label: string; tone: BadgeTone; icon: any }> =
     perjalanan_terlambat: { label: 'Keterlambatan', tone: 'danger', icon: Fuel },
     laporan_kedatangan_belum_diisi: { label: 'Laporan Kedatangan', tone: 'warning', icon: ClipboardCheck },
     penutupan_perjalanan_belum_selesai: { label: 'Penutupan', tone: 'warning', icon: ClipboardCheck },
+    invoice_jatuh_tempo: { label: 'Invoice Jatuh Tempo', tone: 'danger', icon: Clock },
+    bill_jatuh_tempo: { label: 'Tagihan Jatuh Tempo', tone: 'danger', icon: Clock },
+    approval_pending: { label: 'Menunggu Persetujuan', tone: 'info', icon: ClipboardCheck },
+    pembayaran_bbm_jatuh_tempo: { label: 'Pembayaran BBM Jatuh Tempo', tone: 'danger', icon: Fuel },
 };
 
 const GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E")`;
@@ -268,7 +272,7 @@ export default function NotificationsIndex({
                                 <ul className="space-y-2.5">
                                     {g.items.map((n) => {
                                         const meta = TYPE_META[n.notification_type] ?? {
-                                            label: n.notification_type,
+                                            label: 'Notifikasi',
                                             tone: 'neutral' as BadgeTone,
                                             icon: Bell,
                                         };

@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Approval;
 use App\Models\Customer;
 use App\Models\DocumentCategory;
 use App\Models\Notification;
@@ -15,7 +14,6 @@ use App\Services\DocumentCompletenessService;
 use App\Services\VoyageWorkflowService;
 use Database\Seeders\Concerns\SeedsTerataiData;
 use Illuminate\Database\Seeder;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 
 class VoyageSeeder extends Seeder
@@ -36,16 +34,17 @@ class VoyageSeeder extends Seeder
         $cat = fn (string $group) => DocumentCategory::where('group_code', $group)->value('id');
 
         $specs = [
-            ['draft', 'Bontang', 'batu_bara', 1500, 7],
-            ['planned', 'Balikpapan', 'batu_bara', 1800, 6],
-            ['document_preparation', 'Sangatta', 'batu_bara', 1600, 5],
-            ['internal_review', 'Bontang', 'batu_bara', 1500, 4],
-            ['awaiting_external_approval', 'Tanjung Redeb', 'sawit', 900, 3],
-            ['ready_for_departure', 'Taboneo', 'batu_bara', 1400, 2],
-            ['departed', 'Marunda', 'semen', 1200, -1],
+            ['planned', 'Bontang', 'batu_bara', 1500, 7],
+            ['standby_bbm', 'Balikpapan', 'batu_bara', 1800, 6],
+            ['filling_bbm', 'Sangatta', 'batu_bara', 1600, 5],
+            ['to_vessel_point', 'Bontang', 'batu_bara', 1500, 4],
+            ['filling_vessel', 'Tanjung Redeb', 'sawit', 900, 3],
+            ['document_bbm', 'Taboneo', 'batu_bara', 1400, 2],
+            ['document_voyage', 'Marunda', 'semen', 1200, 1],
+            ['ready_for_departure', 'Bontang', 'batu_bara', 1500, 2],
+            ['departed', 'Balikpapan', 'batu_bara', 1700, -1],
             ['in_transit', 'Bontang', 'batu_bara', 1500, -2],
-            ['arrived', 'Balikpapan', 'batu_bara', 1700, -3],
-            ['voyage_closure', 'Sangatta', 'batu_bara', 1100, -5],
+            ['arrived', 'Sangatta', 'batu_bara', 1100, -4],
             ['completed', 'Bontang', 'batu_bara', 1500, -18],
             ['completed', 'Taboneo', 'curah_lain', 800, -36],
             ['completed', 'Balikpapan', 'batu_bara', 1650, -52],
@@ -53,6 +52,7 @@ class VoyageSeeder extends Seeder
             ['cancelled', 'Penajam', 'semen', 700, -8],
         ];
 
+        $flow = ['planned', 'standby_bbm', 'filling_bbm', 'to_vessel_point', 'filling_vessel', 'document_bbm', 'document_voyage', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'completed'];
         $year = now()->year;
         $roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][(int) now()->format('n') - 1];
 
@@ -72,15 +72,15 @@ class VoyageSeeder extends Seeder
                 'destination' => $dest,
                 'planned_departure' => $departAt,
                 'estimated_arrival' => $departAt->copy()->addDays(2),
-                'voyage_status' => 'draft',
+                'voyage_status' => 'planned',
                 'activity_type' => 'towing',
                 'person_in_charge' => 'Andi Pratama (Operasional)',
                 'customer_id' => $customerId,
                 'contract_no' => 'KTR-TSL-'.str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT),
-                'external_approval_status' => $target === 'draft' ? 'tidak_diperlukan' : 'menunggu',
+                'external_approval_status' => 'tidak_diperlukan',
                 'notes' => 'DEMO DATA perjalanan towing TB Syukur 01 - BG Syukur 03.',
-                'spal_number' => $target === 'draft' ? null : sprintf('%03d/TSL/FC/TB01/%s/%d', $i + 1, $roman, $year),
-                'spal_date' => $target === 'draft' ? null : $departAt->copy()->subDays(4)->toDateString(),
+                'spal_number' => $target === 'planned' ? null : sprintf('%03d/TSL/FC/TB01/%s/%d', $i + 1, $roman, $year),
+                'spal_date' => $target === 'planned' ? null : $departAt->copy()->subDays(4)->toDateString(),
                 'payment_terms' => 'DP 50% - Pelunasan 50%',
                 'payment_terms_note' => 'DP dibayar setelah SPAL ditandatangani; pelunasan setelah DSR final.',
                 'freight_rate' => 185000,
@@ -91,9 +91,9 @@ class VoyageSeeder extends Seeder
                 'jetty_discharge' => 'Jetty '.$dest,
                 'shipper' => self::COMPANY,
                 'consignee' => Customer::find($customerId ?? 0)?->name,
-                'dsr_mt' => in_array($target, ['arrived', 'voyage_closure', 'completed'], true) ? $ton : null,
-                'dsr_date' => in_array($target, ['arrived', 'voyage_closure', 'completed'], true) ? $departAt->copy()->addDays(2)->toDateString() : null,
-                'charter_stage' => $target === 'completed' ? 'closing' : ($target === 'draft' ? 'penerimaan_si' : 'berjalan'),
+                'dsr_mt' => in_array($target, ['arrived', 'completed'], true) ? $ton : null,
+                'dsr_date' => in_array($target, ['arrived', 'completed'], true) ? $departAt->copy()->addDays(2)->toDateString() : null,
+                'charter_stage' => $target === 'completed' ? 'closing' : ($target === 'planned' ? 'penerimaan_si' : 'berjalan'),
             ]);
 
             VesselRelationship::create([
@@ -111,85 +111,59 @@ class VoyageSeeder extends Seeder
 
             $workflow->buildChecklist($voyage);
 
-            $fullDocs = in_array($target, ['awaiting_external_approval', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'voyage_closure', 'completed'], true);
+            $fullDocs = in_array($target, ['document_bbm', 'document_voyage', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'completed'], true);
             $applicable = app(DocumentCompletenessService::class)->applicableVoyageRequirements($voyage->fresh());
 
-            foreach ($applicable as $req) {
-                if (in_array($req->code, ['E_MANIFEST_PENUMPANG', 'E_REKAP_TIKET'], true)) {
-                    continue;
-                }
-                $group = $req->group_code;
-                $isWajib = ! $req->is_conditional;
-                $take = $fullDocs || ($isWajib && in_array($target, ['internal_review', 'document_preparation'], true) && $group === 'E' && in_array($req->code, ['E_SPB'], true));
-                if (! $take) {
-                    continue;
-                }
-                $doc = $this->createSeededDocument([
-                    'document_name' => $req->name.' - '.$voyage->voyage_code,
-                    'category_id' => $cat($group),
-                    'document_number' => $voyage->voyage_code.'-'.str_replace(['E_', 'F_'], '', $req->code),
-                    'owner_type' => 'vessel',
-                    'owner_id' => $tug->id,
-                    'requirement_code' => $req->code,
-                    'issue_date' => $departAt->copy()->subDays(2)->toDateString(),
-                    'has_expiry' => false,
-                    'verification_status' => $fullDocs ? 'verified' : 'uploaded',
-                    'uploaded_by' => $ops->id,
-                    'responsible_person' => 'Kepala Operasional',
-                    'archive_number' => $archive->nextArchiveNumber($req->code),
-                ], $ops, 'Dokumen perjalanan '.$voyage->voyage_code, $req->name.' - '.$voyage->voyage_code);
+            if ($fullDocs) {
+                foreach ($applicable as $req) {
+                    if (in_array($req->code, ['E_MANIFEST_PENUMPANG', 'E_REKAP_TIKET'], true)) {
+                        continue;
+                    }
+                    $doc = $this->createSeededDocument([
+                        'document_name' => $req->name.' - '.$voyage->voyage_code,
+                        'category_id' => $cat($req->group_code),
+                        'document_number' => $voyage->voyage_code.'-'.str_replace(['E_', 'F_'], '', $req->code),
+                        'owner_type' => 'vessel',
+                        'owner_id' => $tug->id,
+                        'requirement_code' => $req->code,
+                        'issue_date' => $departAt->copy()->subDays(2)->toDateString(),
+                        'has_expiry' => false,
+                        'verification_status' => 'verified',
+                        'uploaded_by' => $ops->id,
+                        'responsible_person' => 'Kepala Operasional',
+                        'archive_number' => $archive->nextArchiveNumber($req->code),
+                    ], $ops, 'Dokumen perjalanan '.$voyage->voyage_code, $req->name.' - '.$voyage->voyage_code);
 
-                $voyage->documents()->syncWithoutDetaching([$doc->id]);
+                    $voyage->documents()->syncWithoutDetaching([$doc->id]);
+                }
             }
             $workflow->refreshChecklistCompletion($voyage);
-
             if ($fullDocs) {
                 $voyage->checklists()->where('applicability', 'wajib')->update(['completion_status' => 'terpenuhi']);
             }
 
-            $forward = ['draft', 'planned', 'document_preparation', 'internal_review', 'awaiting_external_approval', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'voyage_closure', 'completed'];
-            $postExternal = ['ready_for_departure', 'departed', 'in_transit', 'arrived', 'voyage_closure', 'completed'];
-
-            if (in_array($target, ['awaiting_external_approval', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'voyage_closure', 'completed'], true)) {
-                foreach (array_slice($forward, 0, 5) as $s) {
-                    if ($s === 'internal_review') {
-                        $workflow->transition($voyage, $s);
-                        Approval::create([
-                            'approvable_type' => 'voyage',
-                            'approvable_id' => $voyage->id,
-                            'approver_id' => $direktur->id,
-                            'approval_scope' => 'internal',
-                            'approval_status' => 'approved',
-                            'comments' => 'Berkas & checklist lengkap - disetujui (DEMO DATA)',
-                            'decision_timestamp' => $departAt->copy()->subDay(),
-                        ]);
-                        continue;
-                    }
-                    $workflow->transition($voyage, $s);
-                }
-
-                if (in_array($target, $postExternal, true)) {
-                    $evidence = UploadedFile::fake()->create('persetujuan-eksternal-'.($i + 1).'.pdf', 48, 'application/pdf');
-                    $workflow->confirmExternalApproval($voyage, $evidence, 'Surat Persetujuan KSOP Samarinda No. '.($i + 100).'/KSOP/'.now()->year);
-                    $startIdx = array_search('ready_for_departure', $forward, true);
-                    $endIdx = array_search($target, $forward, true);
-                    foreach (array_slice($forward, $startIdx, $endIdx - $startIdx + 1) as $s) {
-                        $workflow->transition($voyage, $s);
-                    }
-                }
-            } elseif ($target === 'delayed') {
-                $workflow->transition($voyage, 'planned');
-                $workflow->transition($voyage->fresh(), 'delayed', 'Cuaca buruk & gelombang tinggi di muara Mahakam.');
+            // Jalankan transisi sesuai target status baru.
+            if ($target === 'delayed') {
+                $workflow->transition($voyage, 'planned', 'Perjalanan direncanakan.');
+                $workflow->transition($voyage, 'delayed', 'Cuaca buruk & gelombang tinggi di muara Mahakam.');
             } elseif ($target === 'cancelled') {
-                $workflow->transition($voyage->fresh(), 'cancelled', 'Permintaan pembatalan dari pelanggan - jadwal bentrok.');
-            } else {
-                $steps = array_slice($forward, 0, array_search($target, $forward, true) + 1);
-                foreach ($steps as $s) {
-                    $workflow->transition($voyage, $s);
+                $workflow->transition($voyage, 'cancelled', 'Permintaan pembatalan dari pelanggan - jadwal bentrok.');
+            } elseif (in_array($target, $flow, true)) {
+                $targetIdx = array_search($target, $flow, true);
+                for ($s = 1; $s <= $targetIdx; $s++) {
+                    $step = $flow[$s];
+                    $extra = [];
+                    if ($step === 'standby_bbm') {
+                        $extra = ['standby_duration_minutes' => 45, 'lat' => -0.502, 'lng' => 117.153];
+                    }
+                    if (in_array($step, ['departed', 'in_transit'], true)) {
+                        $extra = ['lat' => -0.510 + ($i * 0.001), 'lng' => 117.160 + ($i * 0.001)];
+                    }
+                    $workflow->transition($voyage->fresh(), $step, null, null, $extra);
                 }
             }
 
-            if (in_array($target, ['arrived', 'voyage_closure', 'completed'], true)) {
+            if (in_array($target, ['arrived', 'completed'], true)) {
                 $voyage->fresh()->update([
                     'actual_departure' => $departAt,
                     'actual_arrival' => $departAt->copy()->addDays(2),
@@ -215,7 +189,7 @@ class VoyageSeeder extends Seeder
             }
         }
 
-        $pendingVoyage = Voyage::where('voyage_status', 'internal_review')->first();
+        $pendingVoyage = Voyage::where('voyage_status', 'document_voyage')->first();
         if ($pendingVoyage) {
             Notification::firstOrCreate(
                 [
@@ -225,8 +199,8 @@ class VoyageSeeder extends Seeder
                     'reference_id' => $pendingVoyage->id,
                 ],
                 [
-                    'title' => 'Perjalanan menunggu persetujuan internal',
-                    'message' => "Perjalanan {$pendingVoyage->voyage_code} ({$pendingVoyage->origin} - {$pendingVoyage->destination}) menunggu pemeriksaan & persetujuan Direktur.",
+                    'title' => 'Perjalanan menunggu pemeriksaan dokumen',
+                    'message' => "Perjalanan {$pendingVoyage->voyage_code} ({$pendingVoyage->origin} - {$pendingVoyage->destination}) menunggu pemeriksaan dokumen & persetujuan.",
                     'read_status' => false,
                     'created_at' => now(),
                 ]

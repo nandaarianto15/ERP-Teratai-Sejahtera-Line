@@ -1,7 +1,7 @@
 import Badge, { type BadgeTone } from '@/Components/ui/Badge';
 import PageHeader from '@/Components/ui/PageHeader';
 import TabNav from '@/Components/ui/TabNav';
-import { VOYAGE_STATUS_LABELS } from '@/Constants/navigation';
+import { voyageStatusLabel } from '@/Constants/navigation';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { type PageProps } from '@/types';
@@ -20,25 +20,21 @@ import { Button, Col, Input, Row, Select } from 'antd';
 import { useState } from 'react';
 
 const STATUS_TONES: Record<string, BadgeTone> = {
-    draft: 'neutral',
     planned: 'info',
-    document_preparation: 'warning',
-    internal_review: 'info',
-    awaiting_external_approval: 'warning',
+    standby_bbm: 'warning',
+    filling_bbm: 'warning',
+    to_vessel_point: 'info',
+    filling_vessel: 'info',
+    document_bbm: 'warning',
+    document_voyage: 'warning',
     ready_for_departure: 'success',
     departed: 'info',
     in_transit: 'info',
     arrived: 'success',
-    voyage_closure: 'info',
     completed: 'success',
     delayed: 'danger',
     cancelled: 'danger',
 };
-
-const STATUS_OPTIONS = [
-    { value: '', label: 'Semua Status' },
-    ...Object.entries(VOYAGE_STATUS_LABELS).map(([value, label]) => ({ value, label })),
-];
 
 const EASE = 'cubic-bezier(0.22,1,0.36,1)';
 
@@ -48,6 +44,7 @@ export default function VoyagesIndex({
     filters,
     vessels = [],
     statusCounts,
+    statusOptions = [],
     canCreate,
 }: PageProps<{
     voyages: Array<Record<string, any>>;
@@ -55,8 +52,13 @@ export default function VoyagesIndex({
     filters: Record<string, any>;
     vessels?: Array<{ id: number; vessel_name: string }>;
     statusCounts: { aktif: number; pending_review: number; completed: number; cancelled: number };
+    statusOptions?: Array<{ code: string; label: string; is_system?: boolean }>;
     canCreate?: boolean;
 }>) {
+    const statusFilterOptions = [
+        { value: '', label: 'Semua Status' },
+        ...statusOptions.map((option) => ({ value: option.code, label: option.label })),
+    ];
     const [search, setSearch] = useState(filters.search ?? '');
 
     const apply = (patch: Record<string, any> = {}) => {
@@ -79,7 +81,7 @@ export default function VoyagesIndex({
     const tabs = [
         { key: 'semua', label: 'Semua', icon: Anchor },
         { key: 'aktif', label: 'Aktif', count: statusCounts.aktif, icon: Ship },
-        { key: 'pending_review', label: 'Menunggu Pemeriksaan', count: statusCounts.pending_review, icon: ClipboardCheck },
+        { key: 'pending_review', label: 'Persiapan Dokumen', count: statusCounts.pending_review, icon: ClipboardCheck },
         { key: 'completed', label: 'Selesai', count: statusCounts.completed, icon: CheckCircle2 },
         { key: 'cancelled', label: 'Dibatalkan', count: statusCounts.cancelled, icon: XCircle },
     ];
@@ -109,12 +111,12 @@ export default function VoyagesIndex({
             `}</style>
 
             <PageHeader
-                eyebrow="Registry Perjalanan"
+                eyebrow="Register Perjalanan"
                 title={headline}
                 description="Perencanaan hingga penutupan perjalanan: checklist dinamis, persetujuan internal, dan bukti persetujuan eksternal dalam satu register."
                 metrics={[
                     { label: 'Perjalanan Aktif', value: formatNumber(statusCounts.aktif), sub: 'sedang berjalan', tone: 'primary' },
-                    { label: 'Menunggu Pemeriksaan', value: formatNumber(statusCounts.pending_review), sub: 'persetujuan internal', tone: 'warning' },
+                    { label: 'Persiapan Dokumen', value: formatNumber(statusCounts.pending_review), sub: 'dokumen BBM & perjalanan', tone: 'warning' },
                     { label: 'Selesai', value: formatNumber(statusCounts.completed), sub: 'tertutup', tone: 'success' },
                     { label: 'Dibatalkan', value: formatNumber(statusCounts.cancelled), sub: 'status batal', tone: 'danger' },
                 ]}
@@ -159,7 +161,7 @@ export default function VoyagesIndex({
                         <Select
                             value={filters.status ?? ''}
                             onChange={(value) => apply({ status: value || undefined })}
-                            options={STATUS_OPTIONS}
+                            options={statusFilterOptions}
                             className="w-full"
                             placeholder="Status"
                         />
@@ -295,7 +297,7 @@ export default function VoyagesIndex({
                                             </td>
                                             <td className="px-4 py-3.5 align-middle">
                                                 <Badge tone={STATUS_TONES[row.voyage_status] ?? 'neutral'}>
-                                                    {VOYAGE_STATUS_LABELS[row.voyage_status] ?? row.voyage_status}
+                                                    {voyageStatusLabel(row.voyage_status, statusOptions, row.status_label)}
                                                 </Badge>
                                             </td>
                                             <td className="px-4 py-3.5 align-middle">

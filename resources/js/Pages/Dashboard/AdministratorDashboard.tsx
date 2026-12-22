@@ -187,10 +187,10 @@ export default function AdministratorDashboard({ data, user }: { data: any; user
                     />
                 </Panel>
 
-                <Panel title="Perjalanan Aktif" description="Maksimal 5 voyage terkini" action={<SeeAll href="/perjalanan" />} className="h-full">
+                <Panel title="Perjalanan Aktif" description="Maksimal 6 voyage terkini" action={<SeeAll href="/perjalanan" />} className="h-full">
                     {(data.activeVoyages ?? []).length ? (
                         <ul className="space-y-3">
-                            {data.activeVoyages.slice(0, 5).map((v: any) => (
+                            {data.activeVoyages.slice(0, 6).map((v: any) => (
                                 <li key={v.id}>
                                     <Link href={`/perjalanan/${v.id}`} className="block rounded-xl border border-[#E3E8F0] p-3 transition-colors hover:border-[#BA0C2F]/35">
                                         <div className="flex items-start justify-between gap-2">

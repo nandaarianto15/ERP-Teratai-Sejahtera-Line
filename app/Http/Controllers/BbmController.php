@@ -4,7 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\BbmProduct;
 use App\Models\BbmTransaction;
+use App\Models\CashAccount;
+use App\Models\CashTransaction;
+use App\Models\Customer;
+use App\Models\Invoice;
+use App\Models\InvoiceItem;
+use App\Models\Payment;
 use App\Services\AuditService;
+use App\Services\JournalService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -15,11 +22,20 @@ use Inertia\Response;
 
 class BbmController extends Controller
 {
+    public const PAYMENT_STATUS_LABELS = [
+        'belum_ditagihkan' => 'Belum Ditagihkan',
+        'menunggu_pembayaran' => 'Menunggu Pembayaran',
+        'sebagian_dibayar' => 'Dibayar Sebagian',
+        'lunas' => 'Lunas',
+        'jatuh_tempo' => 'Jatuh Tempo',
+    ];
+
     public function index(Request $request): Response
     {
         Gate::authorize('menu.bbm');
         Gate::authorize('bbm.view');
 
+        $this->syncOverdueStatuses();
         $bbmProducts = BbmProduct::orderBy('name')->get();
         $bbmFilters = [
             'from' => $request->string('from')->toString(),
@@ -27,7 +43,7 @@ class BbmController extends Controller
             'type' => $request->string('type')->toString(),
             'product_id' => $request->string('product_id')->toString(),
         ];
-        $bbmQuery = BbmTransaction::with(['product', 'user'])
+        $bbmQuery = BbmTransaction::with(['product', 'user', 'invoice'])
             ->when($bbmFilters['from'], fn ($q) => $q->whereDate('date', '>=', $bbmFilters['from']))
             ->when($bbmFilters['to'], fn ($q) => $q->whereDate('date', '<=', $bbmFilters['to']))
             ->when(in_array($bbmFilters['type'], ['sale', 'purchase'], true), fn ($q) => $q->where('type', $bbmFilters['type']))
@@ -70,6 +86,16 @@ class BbmController extends Controller
                     'total' => $t->total,
                     'party_name' => $t->party_name,
                     'payment_method' => $t->payment_method,
+                    'payment_status' => $t->payment_status ?? ($t->type === 'purchase' ? 'lunas' : 'belum_ditagihkan'),
+                    'payment_status_label' => self::PAYMENT_STATUS_LABELS[$t->payment_status ?? 'belum_ditagihkan'] ?? $t->payment_status,
+                    'paid_at' => $t->paid_at?->toDateString(),
+                    'invoice_id' => $t->invoice_id,
+                    'invoice_number' => $t->invoice?->number,
+                    'invoice_status' => $t->invoice?->status,
+                    'invoice_due_date' => $t->invoice?->due_date?->toDateString(),
+                    'invoice_total' => $t->invoice ? (float) $t->invoice->total : null,
+                    'invoice_paid_amount' => $t->invoice ? (float) $t->invoice->paid_amount : null,
+                    'invoice_remaining' => $t->invoice ? max(0, (float) $t->invoice->total - (float) $t->invoice->paid_amount) : null,
                     'notes' => $t->notes,
                     'user_name' => $t->user?->name,
                 ]),
@@ -90,6 +116,16 @@ class BbmController extends Controller
                 'filters' => $bbmFilters,
             ],
             'canManage' => auth()->user()?->can('bbm.manage') ?? false,
+            'paymentStatuses' => collect(self::PAYMENT_STATUS_LABELS)
+                ->map(fn ($label, $code) => ['code' => $code, 'label' => $label])->values(),
+            'cashAccounts' => CashAccount::with('account')->orderBy('name')->get()
+                ->map(fn (CashAccount $cash) => [
+                    'id' => $cash->id,
+                    'name' => $cash->name,
+                    'type' => $cash->type,
+                    'account_number' => $cash->account_number,
+                    'account_code' => $cash->account?->code,
+                ])->values(),
         ]);
     }
 
@@ -173,6 +209,8 @@ class BbmController extends Controller
                 'total' => round($qty * $price, 2),
                 'party_name' => $data['party_name'] ?? null,
                 'payment_method' => $data['payment_method'] ?? null,
+                'payment_status' => $data['type'] === 'sale' ? 'belum_ditagihkan' : 'lunas',
+                'paid_at' => $data['type'] === 'purchase' ? $data['date'] : null,
                 'notes' => $data['notes'] ?? null,
                 'user_id' => auth()->id(),
             ]);
@@ -187,6 +225,9 @@ class BbmController extends Controller
     public function deleteBbmTransaction(BbmTransaction $transaction)
     {
         Gate::authorize('bbm.manage');
+        if ($transaction->invoice_id) {
+            return back()->with('error', 'Transaksi BBM sudah memiliki invoice tertaut. Hapus/batalkan invoice terlebih dahulu di modul Keuangan.');
+        }
         try {
             DB::transaction(function () use ($transaction) {
                 $product = BbmProduct::lockForUpdate()->findOrFail($transaction->bbm_product_id);
@@ -206,6 +247,258 @@ class BbmController extends Controller
         }
 
         return back()->with('success', 'Transaksi BBM dibatalkan & stok disesuaikan.');
+    }
+
+    public function updatePaymentStatus(Request $request, BbmTransaction $transaction)
+    {
+        Gate::authorize('bbm.manage');
+
+        if ($transaction->type !== 'sale') {
+            return back()->withErrors(['payment_status' => 'Status pembayaran hanya berlaku untuk transaksi penjualan BBM.']);
+        }
+
+        $data = $request->validate([
+            'payment_status' => ['required', 'in:belum_ditagihkan,menunggu_pembayaran,sebagian_dibayar,lunas,jatuh_tempo'],
+            'amount' => ['nullable', 'numeric', 'min:0.01'],
+            'cash_account_id' => ['nullable', 'exists:cash_accounts,id'],
+            'method' => ['nullable', 'in:transfer,cash,giro'],
+            'date' => ['nullable', 'date'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        DB::transaction(function () use ($data, $transaction) {
+            $transaction = BbmTransaction::with('product')->lockForUpdate()->findOrFail($transaction->id);
+            $target = $data['payment_status'];
+            $date = $data['date'] ?? now()->toDateString();
+
+            if ($target === 'belum_ditagihkan') {
+                if ($transaction->invoice_id) {
+                    throw ValidationException::withMessages(['payment_status' => 'Invoice sudah terbit untuk transaksi ini. Status tidak dapat dikembalikan ke Belum Ditagihkan.']);
+                }
+                $transaction->update(['payment_status' => 'belum_ditagihkan', 'paid_at' => null]);
+
+                return;
+            }
+
+            $invoice = $transaction->invoice_id
+                ? Invoice::withTrashed()->lockForUpdate()->find($transaction->invoice_id)
+                : null;
+
+            if (! $invoice) {
+                $invoice = $this->createBbmInvoice($transaction, $date);
+                $transaction->update(['invoice_id' => $invoice->id]);
+            }
+
+            if ($target === 'menunggu_pembayaran') {
+                if ($invoice->status === 'paid') {
+                    throw ValidationException::withMessages(['payment_status' => 'Invoice sudah lunas.']);
+                }
+                if ((float) $invoice->paid_amount > 0.01) {
+                    throw ValidationException::withMessages(['payment_status' => 'Invoice sudah memiliki pembayaran; gunakan status Dibayar Sebagian atau Lunas.']);
+                }
+                $invoice->update(['status' => 'unpaid']);
+                $transaction->update(['payment_status' => 'menunggu_pembayaran', 'paid_at' => null]);
+
+                return;
+            }
+
+            if ($target === 'jatuh_tempo') {
+                if ($invoice->status === 'paid') {
+                    throw ValidationException::withMessages(['payment_status' => 'Invoice sudah lunas, tidak dapat ditandai jatuh tempo.']);
+                }
+                $transaction->update(['payment_status' => 'jatuh_tempo']);
+
+                return;
+            }
+
+            // sebagian_dibayar / lunas -> catat pembayaran nyata pada invoice tertaut.
+            if ($invoice->status === 'paid') {
+                $transaction->update(['payment_status' => 'lunas', 'paid_at' => $invoice->paid_at?->toDateString() ?? $date]);
+
+                return;
+            }
+
+            $remaining = round((float) $invoice->total - (float) $invoice->paid_amount, 2);
+            if ($remaining <= 0.01) {
+                $transaction->update(['payment_status' => 'lunas', 'paid_at' => $date]);
+
+                return;
+            }
+
+            $amount = isset($data['amount']) ? round((float) $data['amount'], 2) : ($target === 'lunas' ? $remaining : 0.0);
+            if ($target === 'sebagian_dibayar') {
+                if ($amount <= 0) {
+                    throw ValidationException::withMessages(['amount' => 'Nominal pembayaran wajib diisi untuk status Dibayar Sebagian.']);
+                }
+                if ($amount >= $remaining - 0.01) {
+                    throw ValidationException::withMessages(['amount' => 'Nominal mencapai sisa tagihan. Gunakan status Lunas untuk pelunasan penuh.']);
+                }
+            }
+            if ($amount <= 0) {
+                throw ValidationException::withMessages(['amount' => 'Nominal pembayaran tidak valid.']);
+            }
+            if ($amount > $remaining + 0.01) {
+                throw ValidationException::withMessages(['amount' => 'Nominal pembayaran melebihi sisa tagihan (Rp '.number_format($remaining, 0, ',', '.').').']);
+            }
+            if ($target === 'lunas' && $amount < $remaining - 0.01) {
+                throw ValidationException::withMessages(['amount' => 'Nominal pelunasan harus sama dengan sisa tagihan (Rp '.number_format($remaining, 0, ',', '.').').']);
+            }
+
+            $cashAccountId = $data['cash_account_id'] ?? CashAccount::orderBy('id')->value('id');
+            if (! $cashAccountId) {
+                throw ValidationException::withMessages(['cash_account_id' => 'Rekening kas/bank belum tersedia.']);
+            }
+            $cash = CashAccount::with('account')->lockForUpdate()->findOrFail($cashAccountId);
+            $method = $data['method'] ?? 'transfer';
+            $reference = 'BBM-'.$transaction->id;
+
+            $payment = Payment::create([
+                'invoice_id' => $invoice->id,
+                'date' => $date,
+                'amount' => $amount,
+                'method' => $method,
+                'reference' => $reference,
+                'cash_account_id' => $cash->id,
+                'notes' => $data['notes'] ?? ('Pembayaran BBM transaksi #'.$transaction->id),
+            ]);
+
+            $paid = round((float) $invoice->paid_amount + $amount, 2);
+            $isPaid = $paid >= (float) $invoice->total - 0.01;
+            $invoice->update([
+                'paid_amount' => $paid,
+                'status' => $isPaid ? 'paid' : 'partial',
+                ...($isPaid ? [
+                    'paid_at' => $date,
+                    'paid_method' => $method,
+                    'paid_ref' => $reference,
+                ] : []),
+            ]);
+
+            $cash->increment('balance', $amount);
+            $cashTx = CashTransaction::create([
+                'cash_account_id' => $cash->id,
+                'direction' => 'in',
+                'amount' => $amount,
+                'gross_amount' => $amount,
+                'fee_amount' => 0,
+                'date' => $date,
+                'category' => 'pendapatan',
+                'reference' => $invoice->number,
+                'notes' => 'Pembayaran invoice BBM '.$invoice->number.' (transaksi #'.$transaction->id.')',
+                'created_by' => auth()->id(),
+            ]);
+
+            $entry = app(JournalService::class)->post(
+                [
+                    ['account' => $cash->account?->code ?? '1002', 'debit' => $amount],
+                    ['account' => '1100', 'credit' => $amount],
+                ],
+                "Pembayaran invoice BBM {$invoice->number}",
+                'payment',
+                $invoice->id,
+                $date,
+            );
+            $payment->update(['journal_entry_id' => $entry->id]);
+            $cashTx->update(['journal_entry_id' => $entry->id]);
+
+            $transaction->update([
+                'payment_status' => $isPaid ? 'lunas' : 'sebagian_dibayar',
+                'paid_at' => $isPaid ? $date : null,
+            ]);
+        });
+
+        $label = self::PAYMENT_STATUS_LABELS[$transaction->fresh()->payment_status] ?? $transaction->fresh()->payment_status;
+
+        return back()->with('success', "Status BBM diperbarui: {$label}.");
+    }
+
+    private function createBbmInvoice(BbmTransaction $transaction, string $fallbackDate): Invoice
+    {
+        $name = trim((string) ($transaction->party_name ?: 'Pelanggan BBM Umum'));
+        $customer = Customer::whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
+        if (! $customer) {
+            $customer = Customer::create([
+                'name' => $name,
+                'notes' => 'Customer otomatis dari transaksi BBM #'.$transaction->id,
+            ]);
+        }
+
+        $issueDate = $transaction->date?->toDateString() ?? $fallbackDate;
+        $dueDate = \Carbon\Carbon::parse($issueDate)->addDays(14)->toDateString();
+        $number = $this->nextBbmInvoiceNumber();
+        $total = (float) $transaction->total;
+        $productName = $transaction->product?->name ?? 'BBM';
+        $desc = 'Penjualan '.$productName.' '.number_format((float) $transaction->qty_liters, 2, ',', '.').' L @ Rp '.number_format((float) $transaction->price_per_liter, 0, ',', '.');
+
+        $invoice = Invoice::create([
+            'number' => $number,
+            'customer_id' => $customer->id,
+            'issue_date' => $issueDate,
+            'due_date' => $dueDate,
+            'status' => 'unpaid',
+            'subtotal' => $total,
+            'jasa_total' => $total,
+            'material_total' => 0,
+            'dpp' => $total,
+            'ppn_rate' => 0,
+            'ppn_amount' => 0,
+            'pph_rate' => 0,
+            'pph23_amount' => 0,
+            'total' => $total,
+            'paid_amount' => 0,
+            'invoice_kind' => 'umum',
+            'notes' => 'Invoice otomatis dari penjualan BBM #'.$transaction->id.' ('.$productName.')',
+            'created_by' => auth()->id(),
+        ]);
+
+        InvoiceItem::create([
+            'invoice_id' => $invoice->id,
+            'description' => $desc,
+            'qty' => 1,
+            'price' => $total,
+            'amount' => $total,
+            'kind' => 'jasa',
+        ]);
+
+        app(JournalService::class)->post(
+            [
+                ['account' => '1100', 'debit' => $total],
+                ['account' => '4300', 'credit' => $total],
+            ],
+            "Invoice BBM {$number}",
+            'invoice',
+            $invoice->id,
+            $issueDate,
+        );
+
+        AuditService::log('created', 'invoice', $invoice->id, null, ['bbm_transaction_id' => $transaction->id], "Invoice BBM {$number} terbit dari transaksi #{$transaction->id}");
+
+        return $invoice;
+    }
+
+    private function nextBbmInvoiceNumber(): string
+    {
+        $prefix = 'INV-BBM-'.now()->format('Ymd').'-';
+        $last = Invoice::withTrashed()
+            ->where('number', 'like', $prefix.'%')
+            ->pluck('number')
+            ->map(fn ($n) => (int) substr((string) $n, strlen($prefix)))
+            ->max() ?? 0;
+
+        return $prefix.str_pad((string) ($last + 1), 4, '0', STR_PAD_LEFT);
+    }
+
+    private function syncOverdueStatuses(): void
+    {
+        BbmTransaction::where('type', 'sale')
+            ->whereNotNull('invoice_id')
+            ->whereIn('payment_status', ['menunggu_pembayaran', 'sebagian_dibayar'])
+            ->whereHas('invoice', function ($query) {
+                $query->where('status', '!=', 'paid')
+                    ->whereNotNull('due_date')
+                    ->whereDate('due_date', '<', now()->toDateString());
+            })
+            ->update(['payment_status' => 'jatuh_tempo']);
     }
 
     public function exportBbm(Request $request)
