@@ -167,7 +167,7 @@ class OperationsController extends Controller
                 'status_label' => \App\Services\VoyageWorkflowService::statusLabel($voy->voyage_status),
                 'standby_duration_minutes' => $voy->standby_duration_minutes,
                 'allowed_transitions' => $workflow->nextStatusCodes($voy),
-                'transition_guidance' => collect($workflow->nextStatusCodes($voy))->mapWithKeys(fn ($target) => [
+                'transition_guidance' => collect($workflow->guidanceTargets($voy))->mapWithKeys(fn ($target) => [
                     $target => [
                         'label' => \App\Services\VoyageWorkflowService::statusLabel($target),
                         'blockers' => $workflow->blockersFor($voy, $target),
@@ -175,6 +175,7 @@ class OperationsController extends Controller
                         'requires_standby' => $target === 'standby_bbm',
                         'allows_reporting' => in_array($target, ['departed', 'in_transit', 'arrived'], true)
                             || in_array($voy->voyage_status, ['departed', 'in_transit', 'arrived'], true),
+                        'preparation_checklist' => $workflow->preparationChecklist($voy, $target),
                     ],
                 ])->all(),
             ] : null,
@@ -257,6 +258,7 @@ class OperationsController extends Controller
         $latestVoyage = $vesselVoyages->first();
         $workflow = app(\App\Services\VoyageWorkflowService::class);
         $nextCodes = $latestVoyage ? $workflow->nextStatusCodes($latestVoyage) : [];
+        $guidanceTargets = $latestVoyage ? $workflow->guidanceTargets($latestVoyage) : [];
 
         return response()->json([
             'conditions' => VesselCondition::with('user')
@@ -348,7 +350,7 @@ class OperationsController extends Controller
                 'actual_arrival' => $latestVoyage->actual_arrival,
                 'updated_at' => $latestVoyage->updated_at,
                 'allowed_transitions' => $nextCodes,
-                'transition_guidance' => collect($nextCodes)->mapWithKeys(fn ($target) => [
+                'transition_guidance' => collect($guidanceTargets)->mapWithKeys(fn ($target) => [
                     $target => [
                         'label' => \App\Services\VoyageWorkflowService::statusLabel($target),
                         'blockers' => $workflow->blockersFor($latestVoyage, $target),
@@ -356,6 +358,7 @@ class OperationsController extends Controller
                         'requires_standby' => $target === 'standby_bbm',
                         'allows_reporting' => in_array($target, ['departed', 'in_transit', 'arrived'], true)
                             || in_array($latestVoyage->voyage_status, ['departed', 'in_transit', 'arrived'], true),
+                        'preparation_checklist' => $workflow->preparationChecklist($latestVoyage, $target),
                     ],
                 ])->all(),
             ] : null,

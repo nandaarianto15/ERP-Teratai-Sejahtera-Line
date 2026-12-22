@@ -3,12 +3,14 @@ import Card from '@/Components/ui/Card';
 import ConfirmModal from '@/Components/ui/ConfirmModal';
 import EmptyState from '@/Components/ui/EmptyState';
 import Modal from '@/Components/Modal';
+import OperationsMapCanvas from '@/Components/OperationsMapCanvas';
 import PageHeader from '@/Components/ui/PageHeader';
 import NumericInput from '@/Components/NumericInput';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SearchableSelect from '@/Components/SearchableSelect';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TabNav from '@/Components/ui/TabNav';
+import VoyagePreparationChecklist from '@/Components/VoyagePreparationChecklist';
 import VoyageProgressSteps from '@/Components/VoyageProgressSteps';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { VOYAGE_STATUS_LABELS } from '@/Constants/navigation';
@@ -41,7 +43,7 @@ import {
 } from 'lucide-react';
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react';
 import { divIcon } from 'leaflet';
-import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Button, Col, Divider, Input, InputNumber, Progress, Row, Select as AntSelect, Skeleton, Switch, Tag, Timeline, Tooltip, Typography } from 'antd';
 
@@ -327,163 +329,6 @@ function voyageTone(status?: string | null): BadgeTone {
 function voyageStatusLabel(status?: string | null, labelOverride?: string | null): string {
     if (!status) return 'Belum ada perjalanan';
     return labelOverride || VOYAGE_STATUS_LABELS[status] || status.replaceAll('_', ' ');
-}
-
-function VesselPinIcon(color = '#BA0C2F') {
-    return divIcon({
-        className: 'fleet-vessel-pin',
-        html: `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 48 60" aria-hidden="true"><path d="M24 3 4 55 24 43 44 55Z" fill="${color}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>`,
-        iconSize: [26, 34],
-        iconAnchor: [13, 17],
-        popupAnchor: [0, -14],
-    });
-}
-
-/** Peta kecil: hanya menampilkan posisi kapal yang sedang dibuka, gaya sama dengan peta utama Operations. */
-function MiniVesselMap({
-    position,
-    vesselName,
-    statusLabel,
-    className = 'h-[230px]',
-}: {
-    position: [number, number] | null;
-    vesselName: string;
-    statusLabel?: string;
-    className?: string;
-}) {
-    const [layer, setLayer] = useState<'satellite' | 'street'>('satellite');
-
-    if (!position) {
-        return (
-            <div className={`flex items-center justify-center rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] text-xs text-[#5B6474] ${className}`}>
-                Posisi kapal belum tercatat.
-            </div>
-        );
-    }
-
-    return (
-        <div className={`relative overflow-hidden rounded-xl border border-[#E3E8F0] ${className}`} style={{ isolation: 'isolate' }}>
-            <MapContainer
-                key={`mini-${vesselName}-${position[0]}-${position[1]}`}
-                center={position}
-                zoom={15}
-                style={{ height: '100%', width: '100%' }}
-                scrollWheelZoom
-                zoomControl
-            >
-                {layer === 'satellite' ? (
-                    <TileLayer
-                        key="mini-satellite"
-                        attribution='&copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community'
-                        url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-                        maxZoom={19}
-                    />
-                ) : (
-                    <TileLayer
-                        key="mini-street"
-                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                    />
-                )}
-                <MapResize trigger={`${position[0]},${position[1]}-${layer}`} />
-                <Marker position={position} icon={VesselPinIcon()}>
-                    <Popup>
-                        <div className="min-w-[170px] text-xs">
-                            <strong className="text-[#111827]">{vesselName}</strong>
-                            <p className="mt-0.5 text-[11px] text-[#5B6474]">{statusLabel ?? 'Status perjalanan terkini'}</p>
-                            <p className="mt-1 font-mono text-[10px] text-[#5B6474]">
-                                {Number(position[0]).toFixed(5)}, {Number(position[1]).toFixed(5)}
-                            </p>
-                        </div>
-                    </Popup>
-                </Marker>
-            </MapContainer>
-            <div className="absolute right-2 top-2 z-[500] flex overflow-hidden rounded-lg border border-[#E3E8F0] bg-white/95 shadow-md">
-                {[
-                    { key: 'satellite' as const, label: 'Satelit' },
-                    { key: 'street' as const, label: 'Peta' },
-                ].map((opt) => (
-                    <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => setLayer(opt.key)}
-                        className={`px-2 py-1 text-[10px] font-semibold ${
-                            layer === opt.key ? 'bg-[#BA0C2F] text-white' : 'text-[#5B6474] hover:bg-[#F5F7FA]'
-                        }`}
-                    >
-                        {opt.label}
-                    </button>
-                ))}
-            </div>
-        </div>
-    );
-}
-
-function PickerMapEvents({ onChange }: { onChange: (lat: number, lng: number) => void }) {
-    useMapEvents({
-        click(event) {
-            onChange(Number(event.latlng.lat.toFixed(6)), Number(event.latlng.lng.toFixed(6)));
-        },
-    });
-    return null;
-}
-
-function PickerMapSync({ position }: { position: [number, number] }) {
-    const map = useMap();
-    useEffect(() => {
-        const center = map.getCenter();
-        if (Math.abs(center.lat - position[0]) > 0.000002 || Math.abs(center.lng - position[1]) > 0.000002) {
-            map.panTo(position, { animate: true });
-        }
-    }, [map, position[0], position[1]]);
-    return null;
-}
-
-/** Peta interaktif untuk update posisi: klik peta atau geser pin. */
-function DraggablePositionMap({
-    position,
-    onChange,
-}: {
-    position: [number, number] | null;
-    onChange: (lat: number, lng: number) => void;
-}) {
-    const fallback: [number, number] = [-0.502, 117.153];
-    const center = position ?? fallback;
-
-    return (
-        <div className="relative h-[320px] overflow-hidden rounded-xl border border-[#E3E8F0]" style={{ isolation: 'isolate' }}>
-            <MapContainer
-                center={center}
-                zoom={15}
-                style={{ height: '100%', width: '100%' }}
-                scrollWheelZoom
-                zoomControl
-            >
-                <TileLayer
-                    attribution='&copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community'
-                    url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-                    maxZoom={19}
-                />
-                <MapResize trigger={position ? `${position[0]},${position[1]}` : 'empty'} />
-                <PickerMapEvents onChange={onChange} />
-                <PickerMapSync position={center} />
-                <Marker
-                    position={center}
-                    draggable
-                    icon={VesselPinIcon('#00205B')}
-                    eventHandlers={{
-                        dragend: (event: any) => {
-                            const latLng = event.target.getLatLng();
-                            onChange(Number(latLng.lat.toFixed(6)), Number(latLng.lng.toFixed(6)));
-                        },
-                    }}
-                />
-            </MapContainer>
-            <div className="pointer-events-none absolute left-3 top-3 z-[500] rounded-md border border-[#E3E8F0] bg-white/95 px-2 py-1 text-[10px] font-medium text-[#5B6474] shadow-sm">
-                Klik peta atau geser pin
-            </div>
-        </div>
-    );
 }
 
 function MapFocus({ position }: { position: [number, number] | null }) {
@@ -853,6 +698,27 @@ export default function OperationsIndex({
             ...((activeVoyage?.allowed_transitions as string[] | undefined) ?? []),
         ]),
     );
+    const activeBlockers: string[] = Array.isArray(activeTransitionGuidance?.blockers)
+        ? activeTransitionGuidance.blockers
+        : [];
+    const activePreparationChecklist: Array<Record<string, any>> = Array.isArray(
+        activeTransitionGuidance?.preparation_checklist,
+    )
+        ? activeTransitionGuidance.preparation_checklist
+        : voyageForm.to === '__custom__'
+          ? [{ key: 'custom_status', label: 'Ketik status baru', dynamic: 'custom_status' }]
+          : [];
+    const parsedVoyageLat = voyageForm.lat !== '' ? Number(voyageForm.lat) : NaN;
+    const parsedVoyageLng = voyageForm.lng !== '' ? Number(voyageForm.lng) : NaN;
+    const voyageFormPosition: [number, number] | null =
+        Number.isFinite(parsedVoyageLat) &&
+        Number.isFinite(parsedVoyageLng) &&
+        parsedVoyageLat >= -90 &&
+        parsedVoyageLat <= 90 &&
+        parsedVoyageLng >= -180 &&
+        parsedVoyageLng <= 180
+            ? [parsedVoyageLat, parsedVoyageLng]
+            : focusedPosition;
     let currentStatusEventIdx = -1;
     currentVoyageEvents.forEach((event, index) => {
         if (activeVoyage?.voyage_status && event.to_status === activeVoyage.voyage_status) currentStatusEventIdx = index;
@@ -1221,6 +1087,9 @@ export default function OperationsIndex({
                 onStart: () => setVoyageSaving(true),
                 onError: (errors) => setVoyageFormErrors(errors),
                 onSuccess: () => {
+                    if (voyageForm.lat !== '' && voyageForm.lng !== '') {
+                        setPositionForm({ lat: voyageForm.lat, lng: voyageForm.lng });
+                    }
                     setVoyageModalOpen(false);
                     setHistoryRefresh((current) => current + 1);
                 },
@@ -1793,20 +1662,22 @@ export default function OperationsIndex({
                                                         )}
                                                     </div>
                                                 </div>
-                                                                                                <span className="shrink-0 self-start rounded-full bg-[#BA0C2F]/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#BA0C2F]">
-                                                    Status Terkini
-                                                </span>
                                             </div>
                                             {activeVoyage && (
                                                 <div className="mt-4 flex flex-col items-end gap-2 border-t border-[#E3E8F0] pt-3">
                                                     <a
                                                         href={`/perjalanan/${activeVoyage.id}`}
-                                                        className="btn btn-secondary btn-sm shrink-0"
+                                                        className="btn btn-secondary btn-sm inline-flex !h-8 w-[230px] shrink-0 items-center justify-center"
                                                     >
                                                         Buka Voyage Management
                                                     </a>
                                                     {canManage && (
-                                                        <Button type="primary" size="small" onClick={openVoyageProgressModal}>
+                                                        <Button
+                                                            type="primary"
+                                                            size="small"
+                                                            className="!h-8 w-[230px]"
+                                                            onClick={openVoyageProgressModal}
+                                                        >
                                                             Perbarui Progres Perjalanan
                                                         </Button>
                                                     )}
@@ -1853,6 +1724,11 @@ export default function OperationsIndex({
                                                                                         Status Mundur
                                                                                     </span>
                                                                                 )}
+                                                                                {isCurrent && (
+                                                                                    <span className="ml-auto shrink-0 rounded-full bg-[#BA0C2F]/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#BA0C2F]">
+                                                                                        Status Terkini
+                                                                                    </span>
+                                                                                )}
                                                                             </div>
                                                                             {hasStatusChange && (
                                                                                 <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
@@ -1897,7 +1773,8 @@ export default function OperationsIndex({
                                                     </div>
                                                 </div>
                                             </div>
-                                            <MiniVesselMap
+                                            <OperationsMapCanvas
+                                                mode="preview"
                                                 position={focusedPosition}
                                                 vesselName={selectedVessel.vessel_name}
                                                 statusLabel={voyageStatusLabel(activeVoyage?.voyage_status, activeVoyage?.status_label)}
@@ -2171,8 +2048,10 @@ export default function OperationsIndex({
                                                 </form>
                                                 <div>
                                                     <p className="mb-1.5 text-xs font-medium text-[#5B6474]">Preview Posisi di Peta</p>
-                                                    <DraggablePositionMap
+                                                    <OperationsMapCanvas
+                                                        mode="picker"
                                                         position={positionPreview}
+                                                        showSeamarksToggle
                                                         onChange={(lat, lng) => {
                                                             setPositionForm({ lat: String(lat), lng: String(lng) });
                                                             setPositionErrors({});
@@ -2238,19 +2117,30 @@ export default function OperationsIndex({
                                                 </option>
                                             );
                                         })}
-                                        <option value="__custom__">Lainnya / Custom (ketik status baru)...</option>
+                                        <option value="__custom__">Lainnya/Other</option>
                                     </select>
                                 </div>
 
                                 {voyageForm.to === '__custom__' && (
                                     <div>
-                                        <label className="text-xs font-medium text-[#5B6474]">Nama Status Baru *</label>
+                                        <label className="text-xs font-medium text-[#5B6474]">Ketik status</label>
                                         <Input
                                             value={voyageForm.custom_status}
                                             onChange={(e) => setVoyageForm((current) => ({ ...current, custom_status: e.target.value }))}
-                                            placeholder="mis. Menunggu Cuaca, Sandar Pelabuhan Asal..."
+                                            placeholder="Ketik status"
                                         />
                                         <p className="mt-1 text-[11px] text-[#5B6474]">Status baru disimpan dan muncul di dropdown status berikutnya.</p>
+                                    </div>
+                                )}
+
+                                {activeBlockers.length > 0 && (
+                                    <div className="rounded-md border border-[#B45309]/25 bg-[#B45309]/5 p-3 text-xs text-[#B45309]">
+                                        <p className="font-semibold">Perhatian sebelum melanjutkan:</p>
+                                        <ul className="mt-1 list-disc space-y-1 pl-4">
+                                            {activeBlockers.map((blocker, index) => (
+                                                <li key={index}>{blocker}</li>
+                                            ))}
+                                        </ul>
                                     </div>
                                 )}
 
@@ -2287,6 +2177,27 @@ export default function OperationsIndex({
                                                 />
                                             </div>
                                         </div>
+                                        <div className="mt-3">
+                                            <p className="mb-1.5 text-xs font-medium text-[#5B6474]">Peta Titik Lokasi</p>
+                                            <OperationsMapCanvas
+                                                mode="picker"
+                                                position={voyageFormPosition}
+                                                showSeamarksToggle
+                                                onChange={(lat, lng) => {
+                                                    setVoyageForm((current) => ({
+                                                        ...current,
+                                                        lat: String(lat),
+                                                        lng: String(lng),
+                                                    }));
+                                                    setVoyageFormErrors((current) => ({
+                                                        ...current,
+                                                        lat: '',
+                                                        lng: '',
+                                                    }));
+                                                }}
+                                                className="h-[240px]"
+                                            />
+                                        </div>
                                         <p className="mt-2 text-[11px] text-[#5B6474]">Titik lokasi kapal diperbarui otomatis saat disimpan.</p>
                                     </div>
                                 )}
@@ -2314,6 +2225,27 @@ export default function OperationsIndex({
                                                 />
                                             </div>
                                         </div>
+                                        <div className="mt-3">
+                                            <p className="mb-1.5 text-xs font-medium text-[#5B6474]">Peta Titik Lokasi</p>
+                                            <OperationsMapCanvas
+                                                mode="picker"
+                                                position={voyageFormPosition}
+                                                showSeamarksToggle
+                                                onChange={(lat, lng) => {
+                                                    setVoyageForm((current) => ({
+                                                        ...current,
+                                                        lat: String(lat),
+                                                        lng: String(lng),
+                                                    }));
+                                                    setVoyageFormErrors((current) => ({
+                                                        ...current,
+                                                        lat: '',
+                                                        lng: '',
+                                                    }));
+                                                }}
+                                                className="h-[240px]"
+                                            />
+                                        </div>
                                     </div>
                                 )}
 
@@ -2328,6 +2260,17 @@ export default function OperationsIndex({
                                         placeholder={voyageModalAllowsReporting ? 'mis. cuaca, posisi terkini, kendala perjalanan...' : 'Catatan opsional...'}
                                     />
                                 </div>
+
+                                <VoyagePreparationChecklist
+                                    items={activePreparationChecklist as any}
+                                    values={{
+                                        standby_duration_minutes: voyageForm.standby_duration_minutes,
+                                        lat: voyageForm.lat,
+                                        lng: voyageForm.lng,
+                                        note: voyageForm.note,
+                                        custom_status: voyageForm.custom_status,
+                                    }}
+                                />
                             </div>
 
                             <div className="min-w-0 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">

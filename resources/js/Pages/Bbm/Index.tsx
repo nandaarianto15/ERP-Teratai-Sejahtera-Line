@@ -23,7 +23,7 @@ import {
     Plus,
     Trash2,
 } from 'lucide-react';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 
 const BBM_TONES: Record<string, BadgeTone> = { sale: 'success', purchase: 'info' };
 
@@ -68,9 +68,21 @@ export default function BbmIndex({
     const [bbmFilter, setBbmFilter] = useState({
         from: String(bbm.filters?.from ?? ''),
         to: String(bbm.filters?.to ?? ''),
+        period: String(bbm.filters?.period ?? ''),
         type: String(bbm.filters?.type ?? ''),
         product_id: String(bbm.filters?.product_id ?? ''),
     });
+    const bbmFilterSignature = JSON.stringify(bbm.filters ?? {});
+    useEffect(() => {
+        setBbmFilter({
+            from: String(bbm.filters?.from ?? ''),
+            to: String(bbm.filters?.to ?? ''),
+            period: String(bbm.filters?.period ?? ''),
+            type: String(bbm.filters?.type ?? ''),
+            product_id: String(bbm.filters?.product_id ?? ''),
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [bbmFilterSignature]);
     const bbmQueryString = new URLSearchParams(
         Object.entries(bbmFilter).filter(([, v]) => v) as [string, string][],
     ).toString();
@@ -109,6 +121,21 @@ export default function BbmIndex({
             {
                 ...(bbmFilter.from ? { from: bbmFilter.from } : {}),
                 ...(bbmFilter.to ? { to: bbmFilter.to } : {}),
+                ...(bbmFilter.period ? { period: bbmFilter.period } : {}),
+                ...(bbmFilter.type ? { type: bbmFilter.type } : {}),
+                ...(bbmFilter.product_id ? { product_id: bbmFilter.product_id } : {}),
+            },
+            { preserveState: true, preserveScroll: true },
+        );
+    };
+
+    const applyBbmPeriod = (period: 'hari_ini' | 'sebulan' | 'setahun') => {
+        const nextPeriod = bbmFilter.period === period ? '' : period;
+        setBbmFilter({ ...bbmFilter, from: '', to: '', period: nextPeriod });
+        router.get(
+            '/bbm',
+            {
+                ...(nextPeriod ? { period: nextPeriod } : {}),
                 ...(bbmFilter.type ? { type: bbmFilter.type } : {}),
                 ...(bbmFilter.product_id ? { product_id: bbmFilter.product_id } : {}),
             },
@@ -602,11 +629,32 @@ export default function BbmIndex({
             >
                 <div className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
                     <div>
+                        <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Periode Cepat</label>
+                        <div className="flex flex-wrap gap-1.5">
+                            {[
+                                { key: 'hari_ini' as const, label: 'Hari Ini' },
+                                { key: 'sebulan' as const, label: 'Sebulan' },
+                                { key: 'setahun' as const, label: 'Setahun' },
+                            ].map((option) => (
+                                <Button
+                                    key={option.key}
+                                    size="small"
+                                    type={bbmFilter.period === option.key ? 'primary' : 'default'}
+                                    onClick={() => applyBbmPeriod(option.key)}
+                                >
+                                    {option.label}
+                                </Button>
+                            ))}
+                        </div>
+                    </div>
+                    <div>
                         <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Dari Tanggal</label>
                         <Input
                             type="date"
                             value={bbmFilter.from}
-                            onChange={(e) => setBbmFilter({ ...bbmFilter, from: e.target.value })}
+                            onChange={(e) =>
+                                setBbmFilter({ ...bbmFilter, from: e.target.value, period: '' })
+                            }
                         />
                     </div>
                     <div>
@@ -614,7 +662,9 @@ export default function BbmIndex({
                         <Input
                             type="date"
                             value={bbmFilter.to}
-                            onChange={(e) => setBbmFilter({ ...bbmFilter, to: e.target.value })}
+                            onChange={(e) =>
+                                setBbmFilter({ ...bbmFilter, to: e.target.value, period: '' })
+                            }
                         />
                     </div>
                     <div>
@@ -647,7 +697,7 @@ export default function BbmIndex({
                     </Button>
                     <Button
                         onClick={() => {
-                            setBbmFilter({ from: '', to: '', type: '', product_id: '' });
+                            setBbmFilter({ from: '', to: '', period: '', type: '', product_id: '' });
                             router.get('/bbm', {}, { preserveState: true, preserveScroll: true });
                         }}
                     >
@@ -656,21 +706,21 @@ export default function BbmIndex({
                 </div>
                 <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <div className="rounded-lg border border-[#E3E8F0] px-3 py-2">
-                        <p className="text-[11px] text-[#5B6474]">Total Penjualan (filter)</p>
+                        <p className="text-[11px] text-[#5B6474]">Total Penjualan</p>
                         <p className="font-mono text-sm font-semibold tabular-nums text-[#15803D]">
                             {formatRupiah(bbm.summary.filter_sales_total ?? 0)}
                         </p>
                         <p className="text-[11px] text-[#5B6474]">{formatQty(bbm.summary.filter_sales_liters ?? 0)} liter</p>
                     </div>
                     <div className="rounded-lg border border-[#E3E8F0] px-3 py-2">
-                        <p className="text-[11px] text-[#5B6474]">Total Pembelian (filter)</p>
+                        <p className="text-[11px] text-[#5B6474]">Total Pembelian</p>
                         <p className="font-mono text-sm font-semibold tabular-nums text-[#00205B]">
                             {formatRupiah(bbm.summary.filter_purchase_total ?? 0)}
                         </p>
                         <p className="text-[11px] text-[#5B6474]">{formatQty(bbm.summary.filter_purchase_liters ?? 0)} liter</p>
                     </div>
                     <div className="rounded-lg border border-[#E3E8F0] px-3 py-2">
-                        <p className="text-[11px] text-[#5B6474]">Margin Kotor (filter)</p>
+                        <p className="text-[11px] text-[#5B6474]">Margin Kotor</p>
                         <p className="font-mono text-sm font-semibold tabular-nums text-[#111827]">
                             {formatRupiah(
                                 Number(bbm.summary.filter_sales_total ?? 0) - Number(bbm.summary.filter_purchase_total ?? 0),

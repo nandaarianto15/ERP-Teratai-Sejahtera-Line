@@ -450,6 +450,52 @@ class TerataiSejahteraLinesTest extends TestCase
         $this->assertSame(1000000.0, (float) $cash->fresh()->balance);
     }
 
+    public function test_bbm_report_period_filters_limit_transactions_and_summary(): void
+    {
+        $product = BbmProduct::create([
+            'code' => 'SOLAR-PERIOD', 'name' => 'Solar Period', 'unit' => 'Liter',
+            'price_per_liter' => 10000, 'cost_per_liter' => 8000, 'stock_liters' => 1000, 'min_stock' => 100, 'is_active' => true,
+        ]);
+        $user = $this->user('inventory');
+        $make = fn (string $type, string $date, float $qty, float $price) => BbmTransaction::create([
+            'bbm_product_id' => $product->id,
+            'type' => $type,
+            'date' => $date,
+            'qty_liters' => $qty,
+            'price_per_liter' => $price,
+            'total' => $qty * $price,
+            'payment_status' => $type === 'sale' ? 'belum_ditagihkan' : 'lunas',
+            'user_id' => $user->id,
+        ]);
+
+        $make('sale', now()->toDateString(), 10, 10000); // 100.000 hari ini
+        $make('purchase', now()->toDateString(), 5, 8000); // 40.000 hari ini
+        $make('sale', now()->subDays(10)->toDateString(), 20, 10000); // 200.000 dalam sebulan
+        $make('sale', now()->subDays(400)->toDateString(), 30, 10000); // 300.000 lebih dari setahun
+
+        $this->actingAs($user);
+
+        $this->get('/bbm?period=hari_ini')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Bbm/Index')
+            ->where('bbm.filters.period', 'hari_ini')
+            ->where('bbm.filters.from', now()->toDateString())
+            ->where('bbm.summary.filter_sales_total', 100000)
+            ->where('bbm.summary.filter_purchase_total', 40000));
+
+        $this->get('/bbm?period=sebulan')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('bbm.filters.period', 'sebulan')
+            ->where('bbm.summary.filter_sales_total', 300000)
+            ->where('bbm.summary.filter_purchase_total', 40000));
+
+        $this->get('/bbm?period=setahun')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('bbm.filters.period', 'setahun')
+            ->where('bbm.summary.filter_sales_total', 300000)
+            ->where('bbm.summary.filter_purchase_total', 40000));
+
+        $this->get('/bbm')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('bbm.summary.filter_sales_total', 600000));
+    }
+
     public function test_voyage_workflow_supports_standby_progress_custom_status_and_reporting(): void
     {
         $vessel = Vessel::create([
@@ -493,6 +539,8 @@ class TerataiSejahteraLinesTest extends TestCase
 
         $this->getJson("/operasional/kapal/{$vessel->id}/riwayat")->assertOk()
             ->assertJsonPath('currentVoyage.voyage_status', 'planned')
+            ->assertJsonPath('currentVoyage.transition_guidance.standby_bbm.preparation_checklist.0.key', 'standby_duration')
+            ->assertJsonPath('currentVoyage.transition_guidance.standby_bbm.preparation_checklist.1.key', 'standby_location')
             ->assertJsonStructure(['currentVoyage' => ['allowed_transitions', 'transition_guidance'], 'statusOptions']);
     }
 

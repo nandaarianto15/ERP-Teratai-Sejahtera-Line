@@ -5,9 +5,9 @@ import SearchableSelect from '@/Components/SearchableSelect';
 import SecondaryButton from '@/Components/SecondaryButton';
 import Card from '@/Components/ui/Card';
 import { Link, useForm } from '@inertiajs/react';
-import { Anchor, CalendarClock } from 'lucide-react';
+import { Anchor, CalendarClock, CheckCircle2, Circle, Info } from 'lucide-react';
 import { FormEvent } from 'react';
-import { Divider, Typography, Input } from 'antd';
+import { Divider, Typography, Input, Progress } from 'antd';
 
 const { Text } = Typography;
 
@@ -111,12 +111,33 @@ export default function VoyageForm({
         }
     };
 
-    const ringkasanSiap = Boolean(data.vessel_id && data.origin && data.destination && data.planned_departure && data.person_in_charge);
+    const kelengkapan = [
+        { label: 'Kapal dipilih', siap: Boolean(data.vessel_id) },
+        { label: 'Kegiatan dipilih', siap: Boolean(data.activity_type) },
+        { label: 'Asal & tujuan', siap: Boolean(data.origin && data.destination) },
+        { label: 'Jadwal berangkat', siap: Boolean(data.planned_departure) },
+        { label: 'Penanggung jawab', siap: Boolean(data.person_in_charge) },
+    ];
+    const jumlahSiap = kelengkapan.filter((item) => item.siap).length;
+    const ringkasanSiap = jumlahSiap === kelengkapan.length;
 
     return (
         <form onSubmit={submit} className="grid grid-cols-1 items-start gap-5 xl:grid-cols-3">
             <div className="min-w-0 space-y-5 xl:col-span-2">
-            <Card title="Vessel & Kegiatan">
+            <Card
+                title={
+                    <span className="inline-flex items-center gap-2">
+                        <span
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg font-mono text-xs font-semibold"
+                            style={{ background: '#F5F7FA', color: '#BA0C2F' }}
+                        >
+                            01
+                        </span>
+                        Vessel & Kegiatan
+                    </span>
+                }
+                className="rounded-2xl border border-[#E3E8F0] shadow-sm"
+            >
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
                         <FormLabel>Vessel *</FormLabel>
@@ -259,7 +280,21 @@ export default function VoyageForm({
             </Card>
 
             {!isPassengerVessel && (
-                <Card title="Kontrak SPAL (Charter)" description="Surat Perjanjian Angkutan Laut. Nomor SPAL dibuat otomatis bila dikosongkan.">
+                <Card
+                    title={
+                        <span className="inline-flex items-center gap-2">
+                            <span
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg font-mono text-xs font-semibold"
+                                style={{ background: '#F5F7FA', color: '#BA0C2F' }}
+                            >
+                                02
+                            </span>
+                            Kontrak SPAL (Charter)
+                        </span>
+                    }
+                    description="Surat Perjanjian Angkutan Laut. Nomor SPAL dibuat otomatis bila dikosongkan."
+                    className="rounded-2xl border border-[#E3E8F0] shadow-sm"
+                >
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                         <div>
                             <FormLabel>No. SPAL (otomatis bila kosong)</FormLabel>
@@ -336,7 +371,20 @@ export default function VoyageForm({
                 </Card>
             )}
 
-            <Card title="Rute & Jadwal">
+            <Card
+                title={
+                    <span className="inline-flex items-center gap-2">
+                        <span
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg font-mono text-xs font-semibold"
+                            style={{ background: '#F5F7FA', color: '#BA0C2F' }}
+                        >
+                            {!isPassengerVessel ? '03' : '02'}
+                        </span>
+                        Rute & Jadwal
+                    </span>
+                }
+                className="rounded-2xl border border-[#E3E8F0] shadow-sm"
+            >
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                     <div>
                         <FormLabel>Jenis Rute *</FormLabel>
@@ -426,21 +474,46 @@ export default function VoyageForm({
                 </div>
             </Card>
 
-            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
-                <PrimaryButton type="submit" disabled={processing}>
-                    {isEdit ? 'Simpan Perubahan' : 'Simpan & Buat Checklist'}
-                </PrimaryButton>
-                <Link href="/perjalanan">
-                    <SecondaryButton type="button">Batal</SecondaryButton>
-                </Link>
+            <div
+                className="flex flex-col gap-4 rounded-2xl border bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+                style={{ borderColor: '#E3E8F0' }}
+            >
+                <div className="min-w-0">
+                    {ringkasanSiap ? (
+                        <div className="flex items-center gap-2 text-xs" style={{ color: '#5B6474' }}>
+                            <CheckCircle2 size={14} aria-hidden="true" className="shrink-0" style={{ color: '#15803D' }} />
+                            <span className="truncate">Data utama lengkap, perjalanan siap disimpan.</span>
+                        </div>
+                    ) : (
+                        <div className="flex items-center gap-2 text-xs" style={{ color: '#5B6474' }}>
+                            <Info size={14} aria-hidden="true" className="shrink-0" />
+                            Lengkapi data kapal, rute, jadwal, dan PIC sebelum menyimpan.
+                        </div>
+                    )}
+                </div>
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+                    <Link href="/perjalanan">
+                        <SecondaryButton type="button">Batal</SecondaryButton>
+                    </Link>
+                    <PrimaryButton type="submit" disabled={processing}>
+                        {isEdit ? 'Simpan Perubahan' : 'Simpan & Buat Checklist'}
+                    </PrimaryButton>
+                </div>
             </div>
             </div>
 
             <div className="min-w-0 space-y-5 xl:sticky xl:top-6">
-                <Card title="Pratinjau Perjalanan" actions={<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6474]">Langsung</span>}>
-                    <div className="rounded-xl border border-[#E3E8F0] bg-[#F5F7FA] p-4">
+                <Card
+                    title="Pratinjau Perjalanan"
+                    actions={<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6474]">Langsung</span>}
+                    className="rounded-2xl border border-[#E3E8F0] shadow-sm"
+                >
+                    <div className="rounded-xl border p-4" style={{ borderColor: '#E3E8F0', background: '#F5F7FA' }}>
                         <div className="flex items-start gap-3">
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: '#00205B' }}>
+                            <span
+                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white shadow-[0_10px_22px_-12px_rgba(186,12,47,0.55)]"
+                                style={{ background: '#BA0C2F', color: '#fff' }}
+                            >
                                 <Anchor size={18} aria-hidden="true" />
                             </span>
                             <div className="min-w-0 flex-1">
@@ -448,7 +521,7 @@ export default function VoyageForm({
                                     {selectedVessel?.vessel_name ?? <span className="text-[#5B6474]">Pilih kapal terlebih dahulu</span>}
                                 </p>
                                 <p className="mt-0.5 truncate text-[11px] text-[#5B6474]">
-                                    {data.origin || 'Asal'} {data.destination ? `→ ${data.destination}` : '→ Tujuan'}
+                                    {data.origin || 'Asal'} ke {data.destination || 'Tujuan'}
                                 </p>
                             </div>
                         </div>
@@ -475,17 +548,29 @@ export default function VoyageForm({
                     </div>
                 </Card>
 
-                <Card title="Kelengkapan Data" actions={<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6474]">{ringkasanSiap ? 'Siap' : 'Belum lengkap'}</span>}>
-                    <ul className="space-y-2.5 text-sm">
-                        {[
-                            { label: 'Kapal dipilih', siap: Boolean(data.vessel_id) },
-                            { label: 'Kegiatan dipilih', siap: Boolean(data.activity_type) },
-                            { label: 'Asal & tujuan', siap: Boolean(data.origin && data.destination) },
-                            { label: 'Jadwal berangkat', siap: Boolean(data.planned_departure) },
-                            { label: 'Penanggung jawab', siap: Boolean(data.person_in_charge) },
-                        ].map((item) => (
+                <Card
+                    title="Kelengkapan Data"
+                    actions={
+                        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6474]">
+                            {jumlahSiap} dari {kelengkapan.length}
+                        </span>
+                    }
+                    className="rounded-2xl border border-[#E3E8F0] shadow-sm"
+                >
+                    <Progress
+                        percent={Math.round((jumlahSiap / kelengkapan.length) * 100)}
+                        showInfo={false}
+                        strokeColor={{ from: '#BA0C2F', to: '#00205B' }}
+                        trailColor="#E3E8F0"
+                    />
+                    <ul className="mt-4 space-y-2.5 text-sm">
+                        {kelengkapan.map((item) => (
                             <li key={item.label} className="flex items-center gap-2.5">
-                                <span className={`h-2 w-2 shrink-0 rounded-full ${item.siap ? 'bg-[#15803D]' : 'bg-[#D6DCE6]'}`} />
+                                {item.siap ? (
+                                    <CheckCircle2 size={15} aria-hidden="true" className="shrink-0" style={{ color: '#15803D' }} />
+                                ) : (
+                                    <Circle size={15} aria-hidden="true" className="shrink-0" style={{ color: 'rgba(91,100,116,0.5)' }} />
+                                )}
                                 <span className={item.siap ? 'text-[#111827]' : 'text-[#5B6474]'}>{item.label}</span>
                             </li>
                         ))}

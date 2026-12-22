@@ -9,8 +9,8 @@ export default function Card({
     className = '',
     noPadding = false,
 }: {
-    title?: string;
-    description?: string;
+    title?: ReactNode;
+    description?: ReactNode;
     actions?: ReactNode;
     children: ReactNode;
     className?: string;

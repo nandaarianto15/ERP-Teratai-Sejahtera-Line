@@ -69,7 +69,11 @@ export default function Modal({
                     leaveFrom="opacity-100"
                     leaveTo="opacity-0"
                 >
-                    <div className={`fixed inset-0 ${stacked ? 'z-[1100]' : 'z-[1000]'} bg-[#111827]/55 backdrop-blur-[1px]`} />
+                    <div
+                        onClick={close}
+                        aria-hidden="true"
+                        className={`fixed inset-0 ${stacked ? 'z-[1100]' : 'z-[1000]'} bg-[#111827]/55 backdrop-blur-[1px]`}
+                    />
                 </TransitionChild>
 
                 <TransitionChild

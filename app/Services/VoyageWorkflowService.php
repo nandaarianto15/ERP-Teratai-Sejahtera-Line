@@ -172,6 +172,127 @@ class VoyageWorkflowService
         return array_values(array_unique([...$base, ...$custom]));
     }
 
+    /**
+     * Target status yang guidance-nya perlu dikirim ke UI. Termasuk status saat ini
+     * ketika sedang dalam pelayaran agar modal bisa menampilkan checklist reporting.
+     *
+     * @return list<string>
+     */
+    public function guidanceTargets(Voyage $voyage): array
+    {
+        $targets = $this->nextStatusCodes($voyage);
+        if (in_array($voyage->voyage_status, ['departed', 'in_transit', 'arrived'], true)) {
+            $targets[] = $voyage->voyage_status;
+        }
+
+        return array_values(array_unique($targets));
+    }
+
+    /**
+     * Checklist persiapan sebelum berpindah ke status tujuan.
+     * Item dengan `dynamic` dievaluasi di frontend berdasarkan isian form.
+     *
+     * @return list<array{key:string,label:string,ready:bool,dynamic:?string}>
+     */
+    public function preparationChecklist(Voyage $voyage, string $to): array
+    {
+        $from = $voyage->voyage_status;
+        $items = [];
+        $hasDynamicNote = false;
+
+        $add = static function (string $key, string $label, bool $ready = false, ?string $dynamic = null) use (&$items, &$hasDynamicNote): void {
+            if (collect($items)->contains('key', $key)) {
+                return;
+            }
+            if ($dynamic === 'note') {
+                $hasDynamicNote = true;
+            }
+            $items[] = [
+                'key' => $key,
+                'label' => $label,
+                'ready' => $ready,
+                'dynamic' => $dynamic,
+            ];
+        };
+
+        $routeReady = filled($voyage->origin) && filled($voyage->destination);
+        $scheduleReady = $voyage->planned_departure !== null;
+        $vessel = $voyage->vessel;
+        $vesselLocationReady = $vessel !== null && $vessel->last_lat !== null && $vessel->last_lng !== null;
+
+        $checklists = $voyage->relationLoaded('checklists')
+            ? $voyage->checklists
+            : $voyage->checklists()->get();
+        $required = $checklists->where('applicability', ChecklistApplicability::Wajib->value);
+        $requiredDone = $required->where('completion_status', ChecklistCompletion::Terpenuhi->value)->count();
+        $documentsReady = $required->isEmpty() || $requiredDone >= $required->count();
+
+        $isReporting = $from === $to;
+        $isCustomTarget = ! self::isSystemStatus($to);
+
+        if ($isCustomTarget) {
+            $add('custom_status', 'Ketik status baru', false, 'custom_status');
+        }
+
+        if ($to === 'standby_bbm') {
+            $add('standby_duration', 'Durasi standby diisi (minimal 1 menit)', false, 'standby_duration');
+            $add('standby_location', 'Titik koordinat standby ditandai di peta', false, 'coordinates');
+        } elseif ($isReporting) {
+            $add('report_note', 'Laporan perjalanan diisi (atau titik lokasi diperbarui)', false, 'note');
+            $add('location', 'Titik lokasi kapal diperbarui di peta', false, 'coordinates');
+        } elseif ($to === 'departed') {
+            $add('departure_note', 'Laporan keberangkatan diisi', false, 'note');
+            $add('location', 'Titik lokasi kapal diperbarui di peta', false, 'coordinates');
+        } elseif ($to === 'in_transit') {
+            $add('transit_note', 'Laporan perjalanan diisi', false, 'note');
+            $add('location', 'Titik lokasi kapal diperbarui di peta', false, 'coordinates');
+        } elseif ($to === 'arrived') {
+            $add('arrival_note', 'Laporan kedatangan diisi', false, 'note');
+            $add('location', 'Titik lokasi kapal diperbarui di peta', false, 'coordinates');
+        } elseif ($to === 'delayed') {
+            $add('delay_note', 'Alasan penundaan diisi pada catatan', false, 'note');
+        } elseif ($to === 'cancelled') {
+            $add('cancel_note', 'Alasan pembatalan diisi pada catatan', false, 'note');
+        } elseif ($to === 'completed') {
+            $add('completion_note', 'Catatan penyelesaian perjalanan diisi', false, 'note');
+        }
+
+        if (in_array($to, ['document_bbm', 'document_voyage', 'ready_for_departure'], true)) {
+            $label = $required->isEmpty()
+                ? 'Checklist dokumen wajib tersedia'
+                : 'Seluruh dokumen wajib terpenuhi ('.$requiredDone.'/'.$required->count().')';
+            $add('documents', $label, $documentsReady);
+        }
+
+        if ($to === 'completed') {
+            $add('documents', 'Dokumen perjalanan lengkap', $documentsReady);
+        }
+
+        if (
+            ! $isReporting
+            && in_array($to, ['planned', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'delayed', 'completed'], true)
+        ) {
+            $add('route', 'Rute asal dan tujuan sudah ditetapkan', $routeReady);
+            $add('schedule', 'Jadwal keberangkatan tersedia', $scheduleReady);
+        }
+
+        if (in_array($to, ['ready_for_departure', 'completed'], true)) {
+            $add('vessel_location', 'Titik lokasi terakhir kapal tersedia', $vesselLocationReady);
+        }
+
+        if (self::isBackwardTransition($from, $to) && $from !== $to && ! $hasDynamicNote) {
+            $add('reason', 'Alasan perubahan status diisi pada catatan', false, 'note');
+        }
+
+        if ($items === []) {
+            $add('vessel', 'Kapal sudah ditetapkan', $voyage->vessel_id !== null);
+            $add('route', 'Rute asal dan tujuan sudah ditetapkan', $routeReady);
+            $add('schedule', 'Jadwal keberangkatan tersedia', $scheduleReady);
+        }
+
+        return array_values($items);
+    }
+
     /** Buat (atau gunakan ulang) status kustom dan kembalikan kodenya. */
     public function findOrCreateCustomStatus(string $label): string
     {

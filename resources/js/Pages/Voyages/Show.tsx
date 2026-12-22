@@ -6,6 +6,8 @@ import NumericInput from '@/Components/NumericInput';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import ConfirmModal from '@/Components/ui/ConfirmModal';
+import OperationsMapCanvas from '@/Components/OperationsMapCanvas';
+import VoyagePreparationChecklist from '@/Components/VoyagePreparationChecklist';
 import VoyageProgressSteps from '@/Components/VoyageProgressSteps';
 import { VOYAGE_STATUS_LABELS, voyageStatusLabel } from '@/Constants/navigation';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -221,6 +223,26 @@ export default function VoyagesShow({
         statusForm.data.to === voyage.voyage_status ||
         REPORTING_STATUSES.includes(statusForm.data.to) ||
         Boolean(selectedGuidance?.allows_reporting);
+    const selectedPreparationChecklist: Array<Record<string, any>> = Array.isArray(
+        selectedGuidance?.preparation_checklist,
+    )
+        ? selectedGuidance.preparation_checklist
+        : statusForm.data.to === '__custom__'
+          ? [{ key: 'custom_status', label: 'Ketik status baru', dynamic: 'custom_status' }]
+          : [];
+    const parsedStatusLat = statusForm.data.lat !== '' ? Number(statusForm.data.lat) : NaN;
+    const parsedStatusLng = statusForm.data.lng !== '' ? Number(statusForm.data.lng) : NaN;
+    const statusPickerPosition: [number, number] | null =
+        Number.isFinite(parsedStatusLat) &&
+        Number.isFinite(parsedStatusLng) &&
+        parsedStatusLat >= -90 &&
+        parsedStatusLat <= 90 &&
+        parsedStatusLng >= -180 &&
+        parsedStatusLng <= 180
+            ? [parsedStatusLat, parsedStatusLng]
+            : voyage.vessel_last_lat != null && voyage.vessel_last_lng != null
+              ? [Number(voyage.vessel_last_lat), Number(voyage.vessel_last_lng)]
+              : null;
     const statusFormError =
         statusForm.errors.to ||
         statusForm.errors.custom_status ||
@@ -1478,17 +1500,17 @@ export default function VoyagesShow({
                                             </option>
                                         );
                                     })}
-                                    <option value="__custom__">Lainnya / Custom (ketik status baru)...</option>
+                                    <option value="__custom__">Lainnya/Other</option>
                                 </select>
                             </div>
 
                             {statusForm.data.to === '__custom__' && (
                                 <div>
-                                    <label className="text-sm font-medium text-[#111827]">Nama Status Baru *</label>
+                                    <label className="text-sm font-medium text-[#111827]">Ketik status</label>
                                     <input
                                         value={statusForm.data.custom_status}
                                         onChange={(e) => statusForm.setData('custom_status', e.target.value)}
-                                        placeholder="mis. Menunggu Cuaca, Sandar Pelabuhan Asal..."
+                                        placeholder="Ketik status"
                                         className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
                                     />
                                     <p className="mt-1 text-[11px] text-[#5B6474]">Status baru akan disimpan dan muncul di dropdown status berikutnya.</p>
@@ -1550,11 +1572,27 @@ export default function VoyagesShow({
                                             />
                                         </div>
                                     </div>
+                                    <div className="mt-3">
+                                        <p className="mb-1.5 text-xs font-medium text-[#5B6474]">Peta Titik Lokasi</p>
+                                        <OperationsMapCanvas
+                                            mode="picker"
+                                            position={statusPickerPosition}
+                                            showSeamarksToggle
+                                            onChange={(lat, lng) => {
+                                                statusForm.setData({
+                                                    ...statusForm.data,
+                                                    lat: String(lat),
+                                                    lng: String(lng),
+                                                });
+                                            }}
+                                            className="h-[240px]"
+                                        />
+                                    </div>
                                     <p className="mt-2 text-[11px] text-[#5B6474]">Titik lokasi kapal akan diperbarui otomatis saat status disimpan.</p>
                                 </div>
                             )}
 
-                            {targetAllowsReporting && (
+                            {targetAllowsReporting && !targetNeedsStandby && (
                                 <div className="rounded-xl border border-[#E3E8F0] p-3">
                                     <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Reporting Perjalanan / Update Titik Lokasi (opsional)</p>
                                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1578,6 +1616,22 @@ export default function VoyagesShow({
                                                 className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none"
                                             />
                                         </div>
+                                    </div>
+                                    <div className="mt-3">
+                                        <p className="mb-1.5 text-xs font-medium text-[#5B6474]">Peta Titik Lokasi</p>
+                                        <OperationsMapCanvas
+                                            mode="picker"
+                                            position={statusPickerPosition}
+                                            showSeamarksToggle
+                                            onChange={(lat, lng) => {
+                                                statusForm.setData({
+                                                    ...statusForm.data,
+                                                    lat: String(lat),
+                                                    lng: String(lng),
+                                                });
+                                            }}
+                                            className="h-[240px]"
+                                        />
                                     </div>
                                 </div>
                             )}
@@ -1604,6 +1658,17 @@ export default function VoyagesShow({
                                     className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
                                 />
                             </div>
+
+                            <VoyagePreparationChecklist
+                                items={selectedPreparationChecklist as any}
+                                values={{
+                                    standby_duration_minutes: statusForm.data.standby_duration_minutes,
+                                    lat: statusForm.data.lat,
+                                    lng: statusForm.data.lng,
+                                    note: statusForm.data.note,
+                                    custom_status: statusForm.data.custom_status,
+                                }}
+                            />
                         </div>
 
                         <div className="min-w-0 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">

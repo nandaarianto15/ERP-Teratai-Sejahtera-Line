@@ -282,7 +282,7 @@ class VoyageController extends Controller
                 'dsr_date' => $voyage->dsr_date?->toDateString(),
                 'charter_stage' => $voyage->charter_stage,
                 'allowed_transitions' => $this->workflow->nextStatusCodes($voyage),
-                'transition_guidance' => collect($this->workflow->nextStatusCodes($voyage))
+                'transition_guidance' => collect($this->workflow->guidanceTargets($voyage))
                     ->mapWithKeys(fn ($target) => [
                         $target => [
                             'label' => VoyageWorkflowService::statusLabel($target),
@@ -291,6 +291,7 @@ class VoyageController extends Controller
                             'requires_standby' => $target === 'standby_bbm',
                             'allows_reporting' => in_array($target, ['departed', 'in_transit', 'arrived'], true)
                                 || in_array($voyage->voyage_status, ['departed', 'in_transit', 'arrived'], true),
+                            'preparation_checklist' => $this->workflow->preparationChecklist($voyage, $target),
                         ],
                     ])->all(),
                 'status_options' => $this->workflow->statusOptions(),

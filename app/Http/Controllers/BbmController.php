@@ -40,9 +40,21 @@ class BbmController extends Controller
         $bbmFilters = [
             'from' => $request->string('from')->toString(),
             'to' => $request->string('to')->toString(),
+            'period' => $request->string('period')->toString(),
             'type' => $request->string('type')->toString(),
             'product_id' => $request->string('product_id')->toString(),
         ];
+        if (in_array($bbmFilters['period'], ['hari_ini', 'sebulan', 'setahun'], true)) {
+            $periodEnd = now()->toDateString();
+            $bbmFilters['from'] = match ($bbmFilters['period']) {
+                'hari_ini' => $periodEnd,
+                'sebulan' => now()->subMonth()->toDateString(),
+                'setahun' => now()->subYear()->toDateString(),
+            };
+            $bbmFilters['to'] = $periodEnd;
+        } else {
+            $bbmFilters['period'] = '';
+        }
         $bbmQuery = BbmTransaction::with(['product', 'user', 'invoice'])
             ->when($bbmFilters['from'], fn ($q) => $q->whereDate('date', '>=', $bbmFilters['from']))
             ->when($bbmFilters['to'], fn ($q) => $q->whereDate('date', '<=', $bbmFilters['to']))
@@ -507,6 +519,15 @@ class BbmController extends Controller
         Gate::authorize('bbm.view');
         $from = $request->string('from')->toString();
         $to = $request->string('to')->toString();
+        $period = $request->string('period')->toString();
+        if (in_array($period, ['hari_ini', 'sebulan', 'setahun'], true)) {
+            $to = now()->toDateString();
+            $from = match ($period) {
+                'hari_ini' => $to,
+                'sebulan' => now()->subMonth()->toDateString(),
+                'setahun' => now()->subYear()->toDateString(),
+            };
+        }
         $type = $request->string('type')->toString();
         $productId = $request->string('product_id')->toString();
         $transactions = BbmTransaction::with(['product', 'user'])
