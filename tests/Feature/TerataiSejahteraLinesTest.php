@@ -9,6 +9,7 @@ use App\Models\BbmTransaction;
 use App\Models\CashAccount;
 use App\Models\Document;
 use App\Models\DocumentCategory;
+use App\Models\FuelLog;
 use App\Models\InventoryItem;
 use App\Models\Invoice;
 use App\Models\Permission;
@@ -542,6 +543,91 @@ class TerataiSejahteraLinesTest extends TestCase
             ->assertJsonPath('currentVoyage.transition_guidance.standby_bbm.preparation_checklist.0.key', 'standby_duration')
             ->assertJsonPath('currentVoyage.transition_guidance.standby_bbm.preparation_checklist.1.key', 'standby_location')
             ->assertJsonStructure(['currentVoyage' => ['allowed_transitions', 'transition_guidance'], 'statusOptions']);
+    }
+
+    public function test_operations_fuel_monitoring_syncs_with_voyage_and_fleet_baseline(): void
+    {
+        $vessel = Vessel::create([
+            'vessel_name' => 'TB Fuel Sync', 'vessel_type' => 'tugboat', 'navigation_type' => 'laut',
+            'operational_status' => 'aktif', 'fuel_baseline_lph' => 100,
+        ]);
+        $otherVessel = Vessel::create([
+            'vessel_name' => 'TB Lain', 'vessel_type' => 'tugboat', 'navigation_type' => 'laut',
+            'operational_status' => 'aktif', 'fuel_baseline_lph' => 80,
+        ]);
+        $voyage = Voyage::create([
+            'voyage_code' => 'VYG-FUEL-0001', 'vessel_id' => $vessel->id, 'route_type' => 'laut',
+            'origin' => 'Samarinda', 'destination' => 'Bontang', 'planned_departure' => now()->addDay(),
+            'voyage_status' => 'in_transit', 'activity_type' => 'towing', 'person_in_charge' => 'Operator',
+        ]);
+        $otherVoyage = Voyage::create([
+            'voyage_code' => 'VYG-FUEL-OTHER', 'vessel_id' => $otherVessel->id, 'route_type' => 'laut',
+            'origin' => 'Balikpapan', 'destination' => 'Sangatta', 'planned_departure' => now()->addDay(),
+            'voyage_status' => 'in_transit', 'activity_type' => 'towing', 'person_in_charge' => 'Operator',
+        ]);
+
+        $this->actingAs($this->user('kepala_operasional'));
+
+        $this->post('/operasional/bbm', [
+            'vessel_id' => $vessel->id,
+            'voyage_id' => $voyage->id,
+            'trip_date' => now()->toDateString(),
+            'duration_hours' => 10,
+            'liters' => 1050,
+            'cost' => 10500000,
+        ])->assertSessionHasNoErrors();
+
+        $log = FuelLog::firstOrFail();
+        $this->assertSame($voyage->id, $log->voyage_id);
+        $this->assertSame($vessel->id, $log->vessel_id);
+        $this->assertSame(100.0, (float) $log->baseline_lph_snapshot);
+        $this->assertSame('normal', $log->analysis_status);
+        $this->assertSame('Samarinda -> Bontang', $log->route);
+        $this->assertDatabaseHas('voyage_events', ['voyage_id' => $voyage->id]);
+        $this->assertStringContainsString(
+            'Monitoring BBM dicatat',
+            (string) \App\Models\VoyageEvent::where('voyage_id', $voyage->id)->latest('id')->value('description'),
+        );
+
+        // Voyage kapal lain harus ditolak agar tautan Monitoring BBM tidak salah data.
+        $this->post('/operasional/bbm', [
+            'vessel_id' => $vessel->id,
+            'voyage_id' => $otherVoyage->id,
+            'trip_date' => now()->toDateString(),
+            'route' => 'Balikpapan -> Sangatta',
+            'duration_hours' => 10,
+            'liters' => 1000,
+        ])->assertSessionHasErrors('voyage_id');
+        $this->assertSame(1, FuelLog::count());
+
+        // Baseline Fleet Management dan log Monitoring BBM tampil di Voyage Management.
+        $this->get("/perjalanan/{$voyage->id}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Voyages/Show')
+            ->where('voyage.vessel_fuel_baseline_lph', 100)
+            ->has('fuelLogs', 1)
+            ->where('fuelLogs.0.liters', 1050)
+            ->where('fuelLogs.0.baseline_lph', 100));
+
+        // Riwayat Operations menampilkan tautan voyage + ringkasan BBM voyage.
+        $this->getJson("/operasional/kapal/{$vessel->id}/riwayat")->assertOk()
+            ->assertJsonPath('logs.0.voyage_id', $voyage->id)
+            ->assertJsonPath('logs.0.voyage_code', 'VYG-FUEL-0001')
+            ->assertJsonPath('currentVoyage.fuel_summary.count', 1);
+
+        // Edit log menyinkronkan ulang analisis terhadap baseline kapal dan voyage.
+        $this->put("/operasional/bbm/{$log->id}", [
+            'vessel_id' => $vessel->id,
+            'voyage_id' => $voyage->id,
+            'trip_date' => now()->toDateString(),
+            'route' => 'Samarinda -> Bontang',
+            'duration_hours' => 10,
+            'liters' => 1300,
+            'cost' => 13000000,
+            'explanation' => 'Arus kuat dan cuaca buruk.',
+        ])->assertSessionHasNoErrors();
+        $log->refresh();
+        $this->assertSame('tidak_normal', $log->analysis_status);
+        $this->assertSame(100.0, (float) $log->baseline_lph_snapshot);
     }
 
     public function test_operations_exposes_latest_voyage_status_and_history_for_vessel(): void

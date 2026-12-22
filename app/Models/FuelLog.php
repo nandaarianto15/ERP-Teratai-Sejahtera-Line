@@ -24,4 +24,14 @@ class FuelLog extends Model
     {
         return $this->belongsTo(Vessel::class);
     }
+
+    public function voyage()
+    {
+        return $this->belongsTo(Voyage::class);
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
 }

@@ -245,13 +245,14 @@ class OperationsController extends Controller
             'ready_for_departure', 'departed', 'in_transit', 'delayed',
         ];
         $activePlaceholders = implode(',', array_fill(0, count($activeStatuses), '?'));
-        $vesselVoyages = Voyage::where(function ($query) use ($vessel) {
-            $query->where('vessel_id', $vessel->id)
-                ->orWhereHas('relationships', function ($relationshipQuery) use ($vessel) {
-                    $relationshipQuery->where('tugboat_id', $vessel->id)
-                        ->orWhere('barge_id', $vessel->id);
-                });
-        })
+        $vesselVoyages = Voyage::with('cargo')
+            ->where(function ($query) use ($vessel) {
+                $query->where('vessel_id', $vessel->id)
+                    ->orWhereHas('relationships', function ($relationshipQuery) use ($vessel) {
+                        $relationshipQuery->where('tugboat_id', $vessel->id)
+                            ->orWhere('barge_id', $vessel->id);
+                    });
+            })
             ->orderByRaw("CASE WHEN voyage_status IN ({$activePlaceholders}) THEN 0 ELSE 1 END", $activeStatuses)
             ->orderByDesc('planned_departure')->orderByDesc('id')
             ->get();
@@ -295,7 +296,8 @@ class OperationsController extends Controller
                         'qty' => $item->qty,
                     ]),
                 ]),
-            'logs' => FuelLog::where('vessel_id', $vessel->id)
+            'logs' => FuelLog::with('voyage')
+                ->where('vessel_id', $vessel->id)
                 ->orderByDesc('trip_date')->orderByDesc('id')->get()
                 ->map(fn ($fuel) => [
                     'id' => $fuel->id,
@@ -317,6 +319,11 @@ class OperationsController extends Controller
                     'speed_knots' => $fuel->speed_knots,
                     'delay_hours' => $fuel->delay_hours,
                     'voyage_id' => $fuel->voyage_id,
+                    'voyage_code' => $fuel->voyage?->voyage_code,
+                    'voyage_status' => $fuel->voyage?->voyage_status,
+                    'voyage_status_label' => $fuel->voyage
+                        ? \App\Services\VoyageWorkflowService::statusLabel($fuel->voyage->voyage_status)
+                        : null,
                 ]),
             'items' => \App\Models\InventoryItem::orderBy('name')->get(['id', 'sku', 'name', 'unit'])
                 ->map(fn ($item) => [
@@ -332,8 +339,12 @@ class OperationsController extends Controller
                 'voyage_code' => $voyage->voyage_code,
                 'vessel_id' => $voyage->vessel_id,
                 'voyage_status' => $voyage->voyage_status,
+                'status_label' => \App\Services\VoyageWorkflowService::statusLabel($voyage->voyage_status),
                 'origin' => $voyage->origin,
                 'destination' => $voyage->destination,
+                'route' => trim(($voyage->origin ?? '').' -> '.($voyage->destination ?? ''), ' -'),
+                'cargo_type' => $voyage->cargo->first()?->commodity_type,
+                'planned_departure' => $voyage->planned_departure,
             ])->values(),
             'currentVoyage' => $latestVoyage ? [
                 'id' => $latestVoyage->id,
@@ -343,12 +354,20 @@ class OperationsController extends Controller
                 'standby_duration_minutes' => $latestVoyage->standby_duration_minutes,
                 'origin' => $latestVoyage->origin,
                 'destination' => $latestVoyage->destination,
+                'cargo_type' => $latestVoyage->cargo->first()?->commodity_type,
                 'activity_type' => $latestVoyage->activity_type,
                 'planned_departure' => $latestVoyage->planned_departure,
                 'estimated_arrival' => $latestVoyage->estimated_arrival,
                 'actual_departure' => $latestVoyage->actual_departure,
                 'actual_arrival' => $latestVoyage->actual_arrival,
                 'updated_at' => $latestVoyage->updated_at,
+                'fuel_summary' => [
+                    'count' => FuelLog::where('voyage_id', $latestVoyage->id)->count(),
+                    'liters' => (float) FuelLog::where('voyage_id', $latestVoyage->id)->sum('liters'),
+                    'cost' => (float) FuelLog::where('voyage_id', $latestVoyage->id)->sum('cost'),
+                    'anomaly_count' => FuelLog::where('voyage_id', $latestVoyage->id)
+                        ->where('analysis_status', 'tidak_normal')->count(),
+                ],
                 'allowed_transitions' => $nextCodes,
                 'transition_guidance' => collect($guidanceTargets)->mapWithKeys(fn ($target) => [
                     $target => [
@@ -436,7 +455,7 @@ class OperationsController extends Controller
 
     private function bbmProps(): array
     {
-        $logs = \App\Models\FuelLog::with('vessel')
+        $logs = \App\Models\FuelLog::with(['vessel', 'voyage'])
             ->orderByDesc('trip_date')->orderByDesc('id')->limit(100)->get()
             ->map(fn ($f) => [
                 'id' => $f->id,
@@ -458,6 +477,7 @@ class OperationsController extends Controller
                 'speed_knots' => $f->speed_knots,
                 'delay_hours' => $f->delay_hours,
                 'voyage_id' => $f->voyage_id,
+                'voyage_code' => $f->voyage?->voyage_code,
             ]);
 
         $monthLogs = \App\Models\FuelLog::whereMonth('trip_date', now()->month)
@@ -624,7 +644,7 @@ class OperationsController extends Controller
             'vessel_id' => ['required', 'exists:vessels,id'],
             'voyage_id' => ['nullable', 'exists:voyages,id'],
             'trip_date' => ['required', 'date'],
-            'route' => ['required', 'string', 'max:180'],
+            'route' => ['nullable', 'string', 'max:180'],
             'cargo_type' => ['nullable', 'string', 'max:60'],
             'duration_hours' => ['required', 'numeric', 'min:0.1'],
             'distance_nm' => ['nullable', 'numeric', 'min:0'],
@@ -638,6 +658,10 @@ class OperationsController extends Controller
 
         $analysis = app(FuelAnalysisService::class);
         $vessel = Vessel::findOrFail($data['vessel_id']);
+        $voyage = $this->resolveFuelVoyage(
+            ! empty($data['voyage_id']) ? (int) $data['voyage_id'] : null,
+            $vessel,
+        );
 
         $preview = $analysis->analyze(
             (float) $data['liters'],
@@ -651,25 +675,36 @@ class OperationsController extends Controller
             ]);
         }
 
+        $route = filled($data['route'] ?? null)
+            ? $data['route']
+            : ($voyage
+                ? trim(($voyage->origin ?? '').' -> '.($voyage->destination ?? ''), ' -')
+                : 'Monitoring '.$vessel->vessel_name);
+        $cargoType = filled($data['cargo_type'] ?? null)
+            ? $data['cargo_type']
+            : $voyage?->cargo->first()?->commodity_type;
+
         $analysis->record(
             $vessel,
             $data['trip_date'],
-            $data['route'],
-            $data['cargo_type'] ?? null,
+            $route,
+            $cargoType,
             (float) $data['duration_hours'],
             isset($data['distance_nm']) && $data['distance_nm'] !== null ? (float) $data['distance_nm'] : null,
             (float) $data['liters'],
             (float) ($data['cost'] ?? 0),
             $data['explanation'] ?? null,
-            ! empty($data['voyage_id']) ? (int) $data['voyage_id'] : null,
+            $voyage?->id,
             $data['weather_condition'] ?? null,
             ! empty($data['speed_knots']) ? (float) $data['speed_knots'] : null,
             ! empty($data['delay_hours']) ? (float) $data['delay_hours'] : null,
         );
 
-        AuditService::log('fuel_logged', 'vessel', $vessel->id, null, $data, 'Log trip BBM', null, null, null);
+        $data['voyage_id'] = $voyage?->id;
+        $data['cargo_type'] = $cargoType;
+        AuditService::log('fuel_logged', 'vessel', $vessel->id, null, $data, 'Log trip BBM'.($voyage ? " (voyage {$voyage->voyage_code})" : ''), null, null, null);
 
-        return back()->with('success', 'Trip BBM tercatat - analisis: '.mb_strtoupper($preview['status']).' ('.$preview['diff_pct'].'%).');
+        return back()->with('success', 'Trip BBM tercatat'.($voyage ? " untuk voyage {$voyage->voyage_code}" : '').' - analisis: '.mb_strtoupper($preview['status']).' ('.$preview['diff_pct'].'%).');
     }
 
     // ===== CRUD tambahan (Fase A) =====
@@ -806,7 +841,7 @@ class OperationsController extends Controller
             'vessel_id' => ['required', 'exists:vessels,id'],
             'voyage_id' => ['nullable', 'exists:voyages,id'],
             'trip_date' => ['required', 'date'],
-            'route' => ['required', 'string', 'max:180'],
+            'route' => ['nullable', 'string', 'max:180'],
             'cargo_type' => ['nullable', 'string', 'max:60'],
             'duration_hours' => ['required', 'numeric', 'min:0.1'],
             'distance_nm' => ['nullable', 'numeric', 'min:0'],
@@ -819,7 +854,15 @@ class OperationsController extends Controller
         ]);
 
         $vessel = Vessel::findOrFail($data['vessel_id']);
-        $analysis = app(FuelAnalysisService::class)->analyze(
+        $voyageProvided = array_key_exists('voyage_id', $request->all());
+        $requestedVoyageId = $voyageProvided
+            ? ($request->filled('voyage_id') ? (int) $data['voyage_id'] : null)
+            : ($fuel->voyage_id ? (int) $fuel->voyage_id : null);
+        $voyage = $this->resolveFuelVoyage($requestedVoyageId, $vessel);
+        $oldVoyageId = $fuel->voyage_id ? (int) $fuel->voyage_id : null;
+
+        $fuelService = app(FuelAnalysisService::class);
+        $analysis = $fuelService->analyze(
             (float) $data['liters'],
             (float) $data['duration_hours'],
             $vessel->fuel_baseline_lph,
@@ -830,13 +873,22 @@ class OperationsController extends Controller
                 ->with('error', 'Konsumsi TIDAK NORMAL ('.$analysis['diff_pct'].'%) - catatan penjelasan wajib diisi.');
         }
 
-        $before = $fuel->only(['route', 'liters', 'duration_hours', 'cost', 'analysis_status']);
+        $route = filled($data['route'] ?? null)
+            ? $data['route']
+            : ($voyage
+                ? trim(($voyage->origin ?? '').' -> '.($voyage->destination ?? ''), ' -')
+                : $fuel->route);
+        $cargoType = filled($data['cargo_type'] ?? null)
+            ? $data['cargo_type']
+            : $voyage?->cargo->first()?->commodity_type;
+
+        $before = $fuel->only(['route', 'liters', 'duration_hours', 'cost', 'analysis_status', 'voyage_id']);
         $fuel->update([
             'vessel_id' => $vessel->id,
-            'voyage_id' => ! empty($data['voyage_id']) ? (int) $data['voyage_id'] : $fuel->voyage_id,
+            'voyage_id' => $voyage?->id,
             'trip_date' => $data['trip_date'],
-            'route' => $data['route'],
-            'cargo_type' => $data['cargo_type'] ?? null,
+            'route' => $route,
+            'cargo_type' => $cargoType,
             'duration_hours' => $data['duration_hours'],
             'distance_nm' => $data['distance_nm'] ?? null,
             'liters' => $data['liters'],
@@ -850,7 +902,34 @@ class OperationsController extends Controller
             'explanation_note' => $data['explanation'] ?? null,
         ]);
 
-        AuditService::log('fuel_updated', 'vessel', $vessel->id, $before, $data, 'Log BBM diperbarui (analisis dihitung ulang)');
+        $fuelService->logVoyageEvent(
+            $voyage?->id,
+            sprintf(
+                'Monitoring BBM diperbarui: %s L, %s jam, %s L/jam (status: %s).',
+                rtrim(rtrim(number_format((float) $data['liters'], 2, '.', ''), '0'), '.'),
+                rtrim(rtrim(number_format((float) $data['duration_hours'], 2, '.', ''), '0'), '.'),
+                number_format($analysis['lph'], 2, '.', ''),
+                strtoupper($analysis['status']),
+            ),
+            [
+                'fuel_log_id' => $fuel->id,
+                'vessel_id' => $vessel->id,
+                'liters' => (float) $data['liters'],
+                'analysis_status' => $analysis['status'],
+                'analysis_diff_pct' => $analysis['diff_pct'],
+            ],
+        );
+        if ($oldVoyageId !== $voyage?->id) {
+            $fuelService->logVoyageEvent(
+                $oldVoyageId,
+                $voyage
+                    ? "Monitoring BBM dipindahkan ke voyage {$voyage->voyage_code}."
+                    : 'Kaitan perjalanan Monitoring BBM dilepas.',
+                ['fuel_log_id' => $fuel->id, 'new_voyage_id' => $voyage?->id],
+            );
+        }
+
+        AuditService::log('fuel_updated', 'vessel', $vessel->id, $before, $data, 'Log BBM diperbarui (analisis dihitung ulang, voyage & baseline tersinkron)');
 
         return back()->with('success', 'Log BBM diperbarui - analisis: '.mb_strtoupper($analysis['status']).' ('.$analysis['diff_pct'].'%).');
     }
@@ -859,10 +938,42 @@ class OperationsController extends Controller
     {
         Gate::authorize('operations.manage');
 
+        $voyageId = $fuel->voyage_id ? (int) $fuel->voyage_id : null;
+        $fuelId = $fuel->id;
+        $description = sprintf(
+            'Monitoring BBM dihapus: %s L, %s jam (%s).',
+            rtrim(rtrim(number_format((float) $fuel->liters, 2, '.', ''), '0'), '.'),
+            rtrim(rtrim(number_format((float) $fuel->duration_hours, 2, '.', ''), '0'), '.'),
+            $fuel->route,
+        );
         AuditService::log('fuel_deleted', 'vessel', $fuel->vessel_id, $fuel->toArray(), null, 'Log BBM dihapus');
         $fuel->delete();
+        app(FuelAnalysisService::class)->logVoyageEvent($voyageId, $description, ['deleted_fuel_log_id' => $fuelId]);
 
         return back()->with('success', 'Log BBM dihapus.');
+    }
+
+    private function resolveFuelVoyage(?int $voyageId, Vessel $vessel): ?Voyage
+    {
+        if (! $voyageId) {
+            return null;
+        }
+        $voyage = Voyage::with(['relationships', 'cargo'])->find($voyageId);
+        if (! $voyage) {
+            throw ValidationException::withMessages(['voyage_id' => 'Perjalanan tidak ditemukan.']);
+        }
+        $related = (int) $voyage->vessel_id === (int) $vessel->id
+            || $voyage->relationships->contains(
+                fn ($relationship) => (int) $relationship->tugboat_id === (int) $vessel->id
+                    || (int) $relationship->barge_id === (int) $vessel->id,
+            );
+        if (! $related) {
+            throw ValidationException::withMessages([
+                'voyage_id' => 'Perjalanan yang dipilih tidak terkait dengan kapal ini.',
+            ]);
+        }
+
+        return $voyage;
     }
 
     private function consumeStock(int $itemId, float $qty, string $note, Service $service): void

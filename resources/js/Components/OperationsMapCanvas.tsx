@@ -1,6 +1,6 @@
 import { divIcon } from 'leaflet';
-import { Layers } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Info, Layers } from 'lucide-react';
+import { MutableRefObject, useEffect, useRef, useState } from 'react';
 import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -8,7 +8,7 @@ export type OperationsMapMode = 'preview' | 'picker';
 
 export function VesselPinIcon(color = '#BA0C2F') {
     return divIcon({
-        className: 'fleet-vessel-pin',
+        className: 'fleet-vessel-pin cursor-grab active:cursor-grabbing',
         html: `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 48 60" aria-hidden="true"><path d="M24 3 4 55 24 43 44 55Z" fill="${color}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>`,
         iconSize: [26, 34],
         iconAnchor: [13, 17],
@@ -25,14 +25,24 @@ function PickerMapEvents({ onChange }: { onChange: (lat: number, lng: number) =>
     return null;
 }
 
-function PositionSync({ position }: { position: [number, number] }) {
+function PositionSync({
+    position,
+    suppressSync,
+}: {
+    position: [number, number];
+    suppressSync?: MutableRefObject<boolean>;
+}) {
     const map = useMap();
     useEffect(() => {
+        if (suppressSync?.current) {
+            suppressSync.current = false;
+            return;
+        }
         const center = map.getCenter();
         if (Math.abs(center.lat - position[0]) > 0.000002 || Math.abs(center.lng - position[1]) > 0.000002) {
             map.panTo(position, { animate: true });
         }
-    }, [map, position[0], position[1]]);
+    }, [map, position[0], position[1], suppressSync]);
     return null;
 }
 
@@ -72,6 +82,7 @@ export default function OperationsMapCanvas({
 }) {
     const [layer, setLayer] = useState<'satellite' | 'street'>('satellite');
     const [showSeamarks, setShowSeamarks] = useState(false);
+    const suppressSyncRef = useRef(false);
     const fallback: [number, number] = [-0.502, 117.153];
     const isPicker = mode === 'picker';
 
@@ -123,8 +134,15 @@ export default function OperationsMapCanvas({
                     />
                 )}
                 <MapResize trigger={`${markerPosition[0]},${markerPosition[1]}-${layer}-${showSeamarks}`} />
-                <PositionSync position={markerPosition} />
-                {isPicker && onChange ? <PickerMapEvents onChange={onChange} /> : null}
+                <PositionSync position={markerPosition} suppressSync={suppressSyncRef} />
+                {isPicker && onChange ? (
+                    <PickerMapEvents
+                        onChange={(lat, lng) => {
+                            suppressSyncRef.current = true;
+                            onChange(lat, lng);
+                        }}
+                    />
+                ) : null}
                 <Marker
                     position={markerPosition}
                     icon={VesselPinIcon(pinColor)}
@@ -134,6 +152,7 @@ export default function OperationsMapCanvas({
                             ? {
                                   dragend: (event: any) => {
                                       const latLng = event.target.getLatLng();
+                                      suppressSyncRef.current = true;
                                       onChange(
                                           Number(latLng.lat.toFixed(6)),
                                           Number(latLng.lng.toFixed(6)),
@@ -196,8 +215,9 @@ export default function OperationsMapCanvas({
             </div>
 
             {isPicker && (
-                <div className="pointer-events-none absolute bottom-2 left-2 z-[500] rounded-md border border-[#E3E8F0] bg-white/95 px-2 py-1 text-[10px] font-medium text-[#5B6474] shadow-sm">
-                    {hint}
+                <div className="pointer-events-none absolute bottom-2 left-2 z-[500] inline-flex items-center gap-1 rounded-md bg-white/80 px-2 py-1 text-[10px] font-medium text-[#5B6474] backdrop-blur-sm">
+                    <Info size={11} aria-hidden="true" />
+                    <span>{hint}</span>
                 </div>
             )}
         </div>

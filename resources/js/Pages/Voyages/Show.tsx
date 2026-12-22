@@ -22,6 +22,7 @@ import {
     Download,
     FileStack,
     FileText,
+    Fuel,
     GitCommitVertical,
     ListChecks,
     Loader2,
@@ -67,6 +68,18 @@ const STATUS_TONES: Record<string, BadgeTone> = {
     delayed: 'danger',
     cancelled: 'danger',
 };
+const FUEL_ANALYSIS_TONES: Record<string, BadgeTone> = {
+    normal: 'success',
+    waspada: 'warning',
+    tidak_normal: 'danger',
+};
+
+const FUEL_ANALYSIS_LABELS: Record<string, string> = {
+    normal: 'Normal',
+    waspada: 'Waspada',
+    tidak_normal: 'Tidak Normal',
+};
+
 const CHECK_TONES: Record<string, BadgeTone> = {
     terpenuhi: 'success',
     belum: 'danger',
@@ -166,6 +179,7 @@ export default function VoyagesShow({
         { key: 'vessel', label: 'Kapal & Rute', icon: Ship },
         { key: 'documents', label: 'Dokumen', icon: FileStack, count: documents.length },
         { key: 'checklist', label: 'Checklist', icon: ListChecks, count: checklists.length },
+        { key: 'bbm', label: 'Monitoring BBM', icon: Fuel, count: fuelLogs.length },
         { key: 'berkas', label: 'Berkas Perjalanan', icon: FileStack },
         { key: 'manifest', label: 'Manifest', icon: Users },
         { key: 'expenses', label: 'Biaya Operasional', icon: Wallet },
@@ -326,6 +340,11 @@ export default function VoyagesShow({
     const checklistPct = checklistWajib.length > 0
         ? Math.round((checklistTerpenuhi.length / checklistWajib.length) * 100)
         : 100;
+
+    const totalFuelLiters = fuelLogs.reduce((sum, item) => sum + Number(item.liters ?? 0), 0);
+    const totalFuelCost = fuelLogs.reduce((sum, item) => sum + Number(item.cost ?? 0), 0);
+    const fuelAnomalyCount = fuelLogs.filter((item) => item.analysis_status === 'tidak_normal').length;
+    const vesselFuelBaseline = Number(voyage.vessel_fuel_baseline_lph ?? 0) || 0;
 
     const charterStepIdx = voyage.charter_stage ? CHARTER_STAGES.indexOf(voyage.charter_stage) : -1;
 
@@ -1326,6 +1345,124 @@ export default function VoyagesShow({
                     </Card>
                 )}
 
+                {tab === 'bbm' && (
+                    <Card
+                        title="Monitoring BBM Perjalanan"
+                        description="Log konsumsi BBM kapal yang tertaut ke perjalanan ini dari Operations, dianalisis terhadap baseline kapal di Fleet Management."
+                        actions={
+                            <Link href="/operasional" className="text-xs font-semibold text-[#BA0C2F] hover:underline">
+                                Buka Operations
+                            </Link>
+                        }
+                    >
+                        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                            <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Baseline Kapal</p>
+                                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#111827]">
+                                    {vesselFuelBaseline > 0 ? `${formatNumber(vesselFuelBaseline, 1)} L/jam` : '-'}
+                                </p>
+                                <p className="text-[11px] text-[#5B6474]">Fleet Management</p>
+                            </div>
+                            <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Total Konsumsi</p>
+                                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#111827]">
+                                    {formatNumber(totalFuelLiters, 2)} L
+                                </p>
+                                <p className="text-[11px] text-[#5B6474]">{fuelLogs.length} log tercatat</p>
+                            </div>
+                            <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Total Biaya</p>
+                                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#111827]">
+                                    {formatRupiah(totalFuelCost)}
+                                </p>
+                                <p className="text-[11px] text-[#5B6474]">Akumulasi log voyage</p>
+                            </div>
+                            <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Anomali</p>
+                                <p className={`mt-1 font-mono text-lg font-semibold tabular-nums ${fuelAnomalyCount > 0 ? 'text-[#BA0C2F]' : 'text-[#15803D]'}`}>
+                                    {fuelAnomalyCount}
+                                </p>
+                                <p className="text-[11px] text-[#5B6474]">Konsumsi Tidak Normal</p>
+                            </div>
+                        </div>
+
+                        {vesselFuelBaseline <= 0 && (
+                            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#B45309]/25 bg-[#B45309]/5 p-3 text-xs text-[#B45309]">
+                                <span>Baseline BBM kapal belum ditetapkan di Fleet Management, sehingga analisis konsumsi belum akurat.</span>
+                                <Link href={`/armada/${voyage.vessel_id}/edit`} className="font-semibold underline">
+                                    Atur di Fleet Management
+                                </Link>
+                            </div>
+                        )}
+
+                        {fuelLogs.length === 0 ? (
+                            <Paragraph type="secondary" className="mb-0 text-sm">
+                                Belum ada log Monitoring BBM yang tertaut ke voyage ini. Catat dari Operations (detail kapal, Monitoring BBM) agar otomatis tersinkron ke sini.
+                            </Paragraph>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[900px] text-left text-sm">
+                                    <thead>
+                                        <tr className="border-b border-[#E3E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                                            <th className="py-2 pr-3">Tanggal</th>
+                                            <th className="py-2 pr-3">Rute & Muatan</th>
+                                            <th className="py-2 pr-3 text-right">Konsumsi</th>
+                                            <th className="py-2 pr-3 text-right">L/Jam</th>
+                                            <th className="py-2 pr-3">Status</th>
+                                            <th className="py-2 pr-3 text-right">Biaya</th>
+                                            <th className="py-2">Catatan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[#E3E8F0]">
+                                        {fuelLogs.map((log) => (
+                                            <tr key={log.id} className="align-top">
+                                                <td className="py-2.5 pr-3 whitespace-nowrap text-xs text-[#111827]">{formatDate(log.trip_date)}</td>
+                                                <td className="py-2.5 pr-3">
+                                                    <p className="text-xs font-medium text-[#111827]">{log.route}</p>
+                                                    <p className="mt-0.5 text-[10.5px] text-[#5B6474]">
+                                                        {log.cargo_type ? String(log.cargo_type).replaceAll('_', ' ') : 'Tanpa muatan'}
+                                                        {log.distance_nm ? ` • ${formatNumber(log.distance_nm, 1)} mil` : ''}
+                                                    </p>
+                                                </td>
+                                                <td className="py-2.5 pr-3 text-right font-mono text-xs tabular-nums text-[#111827]">
+                                                    {formatNumber(log.liters, 2)} L
+                                                    <p className="text-[10px] font-normal text-[#5B6474]">{formatNumber(log.duration_hours, 2)} jam</p>
+                                                </td>
+                                                <td className="py-2.5 pr-3 text-right font-mono text-xs tabular-nums text-[#111827]">
+                                                    {formatNumber(log.lph, 1)}
+                                                    <p className="text-[10px] font-normal text-[#5B6474]">
+                                                        baseline {log.baseline_lph ? formatNumber(log.baseline_lph, 1) : '-'}
+                                                    </p>
+                                                </td>
+                                                <td className="py-2.5 pr-3">
+                                                    <Badge tone={FUEL_ANALYSIS_TONES[log.analysis_status] ?? 'neutral'}>
+                                                        {FUEL_ANALYSIS_LABELS[log.analysis_status] ?? log.analysis_status}
+                                                    </Badge>
+                                                    {log.analysis_diff_pct !== null && log.analysis_diff_pct !== undefined && (
+                                                        <p className="mt-1 font-mono text-[10px] text-[#5B6474]">
+                                                            {Number(log.analysis_diff_pct) > 0 ? '+' : ''}
+                                                            {formatNumber(log.analysis_diff_pct, 1)}%
+                                                        </p>
+                                                    )}
+                                                </td>
+                                                <td className="py-2.5 pr-3 text-right font-mono text-xs tabular-nums text-[#111827]">
+                                                    {formatRupiah(log.cost)}
+                                                </td>
+                                                <td className="py-2.5 text-xs text-[#5B6474]">
+                                                    {log.explanation_note || '-'}
+                                                    {log.created_by_name && (
+                                                        <p className="mt-0.5 text-[10px] text-[#94A3B8]">oleh {log.created_by_name}</p>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </Card>
+                )}
+
                 {tab === 'expenses' && (
                     <Card title="Operational Expenses" description="Biaya ter-tag perjalanan (bill), dari modul Keuangan.">
                         {expenses.bills.length === 0 ? (
@@ -1671,10 +1808,12 @@ export default function VoyagesShow({
                             />
                         </div>
 
-                        <div className="min-w-0 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
-                            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Progress Perjalanan</p>
-                            <div className="max-h-[340px] overflow-y-auto pr-1 [scrollbar-width:thin]">
-                                <VoyageProgressSteps statusOptions={statusOptions} currentStatus={voyage.voyage_status} />
+                        <div className="min-w-0 lg:relative">
+                            <div className="flex flex-col rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3 lg:absolute lg:inset-0">
+                                <p className="mb-2 shrink-0 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Progress Perjalanan</p>
+                                <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:thin]">
+                                    <VoyageProgressSteps statusOptions={statusOptions} currentStatus={voyage.voyage_status} />
+                                </div>
                             </div>
                         </div>
                     </div>

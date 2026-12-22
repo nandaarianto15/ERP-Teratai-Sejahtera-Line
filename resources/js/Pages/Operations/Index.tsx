@@ -2,6 +2,7 @@ import Badge, { type BadgeTone } from '@/Components/ui/Badge';
 import Card from '@/Components/ui/Card';
 import ConfirmModal from '@/Components/ui/ConfirmModal';
 import EmptyState from '@/Components/ui/EmptyState';
+import FormErrors from '@/Components/FormErrors';
 import Modal from '@/Components/Modal';
 import OperationsMapCanvas from '@/Components/OperationsMapCanvas';
 import PageHeader from '@/Components/ui/PageHeader';
@@ -26,7 +27,9 @@ import {
     Container,
     Fuel,
     Gauge,
+    Info,
     Layers,
+    Link2,
     MapPin,
     Maximize2,
     Minimize2,
@@ -615,8 +618,10 @@ export default function OperationsIndex({
     const [duration, setDuration] = useState('');
     const [tripDate, setTripDate] = useState('');
     const [tripRoute, setTripRoute] = useState('');
+    const [cargoType, setCargoType] = useState('');
     const [explanation, setExplanation] = useState('');
     const [fuelErrors, setFuelErrors] = useState<Record<string, string>>({});
+    const [entryErrors, setEntryErrors] = useState<Record<string, string>>({});
     const [serviceItems, setServiceItems] = useState<Array<{ item_id: string; qty: string }>>([]);
     const [editCondition, setEditCondition] = useState<any>(null);
     const [editService, setEditService] = useState<any>(null);
@@ -670,7 +675,12 @@ export default function OperationsIndex({
     const [mapFocusPoint, setMapFocusPoint] = useState<[number, number] | null>(null);
 
     const bbmVessel = (vessels ?? []).find((v) => String(v.id) === bbmVesselId);
-    const selectedVessel = (vessels ?? []).find((v) => v.id === selectedVesselId);    const positionedVessels = (vessels ?? []).filter(
+    const selectedVessel = (vessels ?? []).find((v) => v.id === selectedVesselId);
+    const bbmBaselineLph =
+        Number(bbmVessel?.fuel_baseline_lph ?? selectedVessel?.fuel_baseline_lph ?? 0) || 0;
+    const activeFuelVoyage =
+        historyVoyages.find((voyage) => String(voyage.id) === String(bbmVoyageId)) ?? null;
+    const positionedVessels = (vessels ?? []).filter(
         (v) => v.last_lat !== null && v.last_lat !== undefined &&
             v.last_lng !== null && v.last_lng !== undefined,
     );
@@ -849,15 +859,15 @@ export default function OperationsIndex({
     const liveAnalysis = useMemo(() => {
         const l = parseFloat(liters);
         const d = parseFloat(duration);
-        if (!l || !d || !bbmVessel) return null;
+        if (!l || !d) return null;
         const lph = l / d;
-        const baseline = Number(bbmVessel.fuel_baseline_lph) || 0;
+        const baseline = bbmBaselineLph;
         if (baseline <= 0) return { lph, diff: 0, status: 'normal', baseline: null };
         const diff = ((lph - baseline) / baseline) * 100;
         const abs = Math.abs(diff);
         const status = abs <= 10 ? 'normal' : abs <= 20 ? 'waspada' : 'tidak_normal';
         return { lph, diff, status, baseline };
-    }, [liters, duration, bbmVessel]);
+    }, [liters, duration, bbmBaselineLph]);
 
     useEffect(() => {
         if (!selectedVesselId) return;
@@ -922,11 +932,18 @@ export default function OperationsIndex({
         setFuelErrors((current) => ({ ...current, [field]: message }));
     };
 
+    useEffect(() => {
+        setEntryErrors({});
+    }, [entryModal, editCondition, editService, editFuel]);
+
     const submitCondition = (e: FormEvent) => {
         e.preventDefault();
+        setEntryErrors({});
         router.post('/operasional/kondisi', Object.fromEntries(new FormData(e.currentTarget as HTMLFormElement)), {
             preserveScroll: true,
+            onError: (errors) => setEntryErrors(errors),
             onSuccess: () => {
+                setEntryErrors({});
                 setEntryModal(null);
                 setHistoryRefresh((current) => current + 1);
             },
@@ -934,6 +951,7 @@ export default function OperationsIndex({
     };
     const submitService = (e: FormEvent) => {
         e.preventDefault();
+        setEntryErrors({});
         const fd = new FormData(e.currentTarget as HTMLFormElement);
         const payload: Record<string, any> = Object.fromEntries(fd.entries());
         payload.cost = serviceCost;
@@ -942,7 +960,9 @@ export default function OperationsIndex({
             .map((i) => ({ item_id: Number(i.item_id), qty: parseFloat(i.qty) }));
         router.post('/operasional/servis', payload, {
             preserveScroll: true,
+            onError: (errors) => setEntryErrors(errors),
             onSuccess: () => {
+                setEntryErrors({});
                 setEntryModal(null);
                 setServiceItems([]);
                 setServiceCost('');
@@ -950,6 +970,38 @@ export default function OperationsIndex({
             },
         });
     };
+    const openFuelModal = () => {
+        if (!selectedVessel) return;
+        const active = activeVoyage;
+        const activeRoute = active
+            ? active.route || `${active.origin ?? ''} -> ${active.destination ?? ''}`
+            : '';
+        setBbmVesselId(String(selectedVessel.id));
+        setBbmVoyageId(active?.id ? String(active.id) : '');
+        setTripDate(new Date().toISOString().slice(0, 10));
+        setTripRoute(active ? activeRoute : '');
+        setCargoType(active?.cargo_type ?? '');
+        setDuration('');
+        setLiters('');
+        setPricePerLiter('');
+        setExplanation('');
+        setFuelErrors({});
+        setEntryErrors({});
+        setEntryModal('fuel');
+    };
+
+    const handleFuelVoyageChange = (voyageId: string) => {
+        setBbmVoyageId(voyageId);
+        const voyage = historyVoyages.find((item) => String(item.id) === voyageId);
+        if (voyage) {
+            setTripRoute(
+                voyage.route || `${voyage.origin ?? ''} -> ${voyage.destination ?? ''}`,
+            );
+            setCargoType(voyage.cargo_type ?? '');
+            setFuelErrors((current) => ({ ...current, route: '', voyage_id: '' }));
+        }
+    };
+
     const submitFuel = (e: FormEvent) => {
         e.preventDefault();
         const form = e.currentTarget as HTMLFormElement;
@@ -980,15 +1032,22 @@ export default function OperationsIndex({
         payload.liters = liters;
         payload.explanation = explanation;
         payload.cost = totalFuelCost.toFixed(2);
+        payload.cargo_type = cargoType;
+        payload.voyage_id = bbmVoyageId;
         router.post('/operasional/bbm', payload, {
             preserveScroll: true,
-            onError: (errors) => setFuelErrors(errors),
+            onError: (errors) => {
+                setEntryErrors({});
+                setFuelErrors(errors);
+            },
             onSuccess: () => {
+                setEntryErrors({});
                 setFuelErrors({});
                 setBbmVesselId('');
                 setBbmVoyageId('');
                 setTripDate('');
                 setTripRoute('');
+                setCargoType('');
                 setDuration('');
                 setLiters('');
                 setPricePerLiter('');
@@ -1627,7 +1686,7 @@ export default function OperationsIndex({
 
                                     <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
                                         <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)] xl:col-span-2">
-                                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                                 <div className="flex min-w-0 items-start gap-3">
                                                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00205B]/10 text-[#00205B]">
                                                         <Ship size={18} />
@@ -1662,27 +1721,27 @@ export default function OperationsIndex({
                                                         )}
                                                     </div>
                                                 </div>
-                                            </div>
-                                            {activeVoyage && (
-                                                <div className="mt-4 flex flex-col items-end gap-2 border-t border-[#E3E8F0] pt-3">
-                                                    <a
-                                                        href={`/perjalanan/${activeVoyage.id}`}
-                                                        className="btn btn-secondary btn-sm inline-flex !h-8 w-[230px] shrink-0 items-center justify-center"
-                                                    >
-                                                        Buka Voyage Management
-                                                    </a>
-                                                    {canManage && (
-                                                        <Button
-                                                            type="primary"
-                                                            size="small"
-                                                            className="!h-8 w-[230px]"
-                                                            onClick={openVoyageProgressModal}
+                                                {activeVoyage && (
+                                                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                                                        <a
+                                                            href={`/perjalanan/${activeVoyage.id}`}
+                                                            className="btn btn-secondary btn-sm inline-flex !h-7 items-center justify-center !px-2.5 !text-[11px]"
                                                         >
-                                                            Perbarui Progres Perjalanan
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                            )}
+                                                            Buka Voyage Management
+                                                        </a>
+                                                        {canManage && (
+                                                            <Button
+                                                                type="primary"
+                                                                size="small"
+                                                                className="!h-7 !px-2.5 !text-[11px]"
+                                                                onClick={openVoyageProgressModal}
+                                                            >
+                                                                Perbarui Progres Perjalanan
+                                                            </Button>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
 
                                             <div className="mt-4 border-t border-[#E3E8F0] pt-3">
                                                 <div className="mb-2 flex items-center justify-between gap-2">
@@ -1931,25 +1990,19 @@ export default function OperationsIndex({
                                                             </span>
                                                             <div>
                                                                 <h4 className="text-sm font-semibold text-[#111827]">Monitoring BBM</h4>
-                                                                <p className="text-[11px] text-[#5B6474]">{vesselHistory.logs.length} catatan</p>
+                                                                <p className="text-[11px] text-[#5B6474]">
+                                                                    {vesselHistory.logs.length} catatan • Baseline{' '}
+                                                                    {bbmBaselineLph > 0
+                                                                        ? `${formatNumber(bbmBaselineLph, 1)} L/jam`
+                                                                        : 'belum diatur'}
+                                                                </p>
                                                             </div>
                                                         </div>
                                                         {canManage && (
                                                             <Button
                                                                 size="small"
                                                                 icon={<Plus size={13} />}
-                                                                onClick={() => {
-                                                                    setBbmVesselId(String(selectedVessel.id));
-                                                                    setBbmVoyageId('');
-                                                                    setFuelErrors({});
-                                                                    setTripDate('');
-                                                                    setTripRoute('');
-                                                                    setDuration('');
-                                                                    setLiters('');
-                                                                    setPricePerLiter('');
-                                                                    setExplanation('');
-                                                                    setEntryModal('fuel');
-                                                                }}
+                                                                onClick={openFuelModal}
                                                             >
                                                                 Catat
                                                             </Button>
@@ -1969,8 +2022,24 @@ export default function OperationsIndex({
                                                                             {FUEL_TEXT[fuel.analysis_status] ?? fuel.analysis_status}
                                                                         </Badge>
                                                                     </div>
+                                                                    {fuel.voyage_code && (
+                                                                        <a
+                                                                            href={`/perjalanan/${fuel.voyage_id}`}
+                                                                            className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-medium text-[#00205B] hover:underline"
+                                                                        >
+                                                                            <Link2 size={11} />
+                                                                            {fuel.voyage_code}
+                                                                            {fuel.voyage_status_label ? ` • ${fuel.voyage_status_label}` : ''}
+                                                                        </a>
+                                                                    )}
                                                                     <p className="mt-1 text-[11px] text-[#5B6474]">
-                                                                        {formatDate(fuel.trip_date)} · {formatNumber(fuel.liters, 2)} L · {formatNumber(fuel.lph, 1)} L/jam · {formatRupiah(fuel.cost)}
+                                                                        {formatDate(fuel.trip_date)} {'•'} {formatNumber(fuel.liters, 2)} L {'•'} {formatNumber(fuel.lph, 1)} L/jam {'•'} {formatRupiah(fuel.cost)}
+                                                                    </p>
+                                                                    <p className="mt-0.5 text-[10.5px] text-[#5B6474]">
+                                                                        Baseline: {fuel.baseline_lph ? `${formatNumber(fuel.baseline_lph, 1)} L/jam` : 'belum diatur'}
+                                                                        {fuel.analysis_diff_pct !== null && fuel.analysis_diff_pct !== undefined
+                                                                            ? ` (${Number(fuel.analysis_diff_pct) > 0 ? '+' : ''}${formatNumber(fuel.analysis_diff_pct, 1)}%)`
+                                                                            : ''}
                                                                     </p>
                                                                     {fuel.explanation_note && <p className="mt-1.5 text-xs leading-relaxed text-[#5B6474]">{fuel.explanation_note}</p>}
                                                                     {canManage && (
@@ -1979,8 +2048,13 @@ export default function OperationsIndex({
                                                                                 size="small"
                                                                                 onClick={() => setEditFuel({
                                                                                     ...fuel,
+                                                                                    voyage_id: fuel.voyage_id ? String(fuel.voyage_id) : '',
                                                                                     trip_date: String(fuel.trip_date).slice(0, 10),
+                                                                                    cargo_type: fuel.cargo_type ?? '',
                                                                                     explanation: fuel.explanation_note ?? '',
+                                                                                    weather_condition: fuel.weather_condition ?? '',
+                                                                                    speed_knots: fuel.speed_knots != null ? String(fuel.speed_knots) : '',
+                                                                                    delay_hours: fuel.delay_hours != null ? String(fuel.delay_hours) : '',
                                                                                     price_per_liter: Number(fuel.liters) > 0 ? (Number(fuel.cost) / Number(fuel.liters)).toString() : '',
                                                                                 })}
                                                                             >
@@ -2273,13 +2347,15 @@ export default function OperationsIndex({
                                 />
                             </div>
 
-                            <div className="min-w-0 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
-                                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Progress Perjalanan</p>
-                                <div className="max-h-[330px] overflow-y-auto pr-1 [scrollbar-width:thin]">
-                                    <VoyageProgressSteps
-                                        statusOptions={vesselStatusOptions}
-                                        currentStatus={String(activeVoyage.voyage_status)}
-                                    />
+                            <div className="min-w-0 lg:relative">
+                                <div className="flex flex-col rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3 lg:absolute lg:inset-0">
+                                    <p className="mb-2 shrink-0 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Progress Perjalanan</p>
+                                    <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:thin]">
+                                        <VoyageProgressSteps
+                                            statusOptions={vesselStatusOptions}
+                                            currentStatus={String(activeVoyage.voyage_status)}
+                                        />
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -2296,27 +2372,48 @@ export default function OperationsIndex({
 <Modal
                 show={!!entryModal}
                 onClose={() => setEntryModal(null)}
-                maxWidth="xl"
+                maxWidth={entryModal === 'condition' ? 'lg' : '2xl'}
                 stacked
+                eyebrow="Catat Operasional"
+                title={
+                    entryModal === 'condition'
+                        ? 'Pemeriksaan Kondisi'
+                        : entryModal === 'service'
+                          ? 'Catat Servis'
+                          : 'Catat Monitoring BBM'
+                }
+                description={selectedVessel ? selectedVessel.vessel_name : undefined}
             >
-                <div className="max-h-[90dvh] overflow-y-auto p-5 sm:p-6">
-                    <div className="mb-4 flex items-start justify-between gap-4">
-                        <div>
-                            <h3 className="text-lg font-semibold text-[#111827]">
-                                {entryModal === 'condition' ? 'Pemeriksaan Kondisi' : entryModal === 'service' ? 'Catat Servis' : 'Catat Trip BBM'}
-                            </h3>
-                            <p className="text-sm text-[#5B6474]">{selectedVessel.vessel_name}</p>
-                        </div>
-                        <SecondaryButton onClick={() => setEntryModal(null)}>Tutup</SecondaryButton>
-                    </div>
+                <div className="bg-[#F8FAFC] p-5 sm:p-6">
+                    <FormErrors errors={entryErrors} />
                     {entryModal === 'condition' && (
-                        <form onSubmit={submitCondition}>
+                        <form onSubmit={submitCondition} className="space-y-4">
                             <input type="hidden" name="vessel_id" value={selectedVessel.id} />
-                            <Row gutter={12}>
-                                <Col xs={12}><TextInputField label="Tanggal Pemeriksaan" name="checked_at" type="date" required /></Col>
-                                {['mesin', 'navigasi', 'keselamatan', 'dek', 'kamar'].map((field) => (
-                                    <Col xs={12} key={field}>
+                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                <div className="mb-3 flex items-center gap-2.5">
+                                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0369A1]/10 text-[#0369A1]">
+                                        <Activity size={15} />
+                                    </span>
+                                    <div>
+                                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Data Pemeriksaan</p>
+                                        <p className="text-[11px] text-[#5B6474]">Tanggal dan skor kondisi kapal.</p>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <TextInputField label="Tanggal Pemeriksaan" name="checked_at" type="date" required />
+                                    <TextInputField label="Skor Kondisi (0-100)" name="score" type="number" required placeholder="mis. 85" />
+                                </div>
+                            </div>
+
+                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                <div className="mb-3">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Checklist Kondisi</p>
+                                    <p className="text-[11px] text-[#5B6474]">Nilai kondisi tiap bagian kapal.</p>
+                                </div>
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    {['mesin', 'navigasi', 'keselamatan', 'dek', 'kamar'].map((field) => (
                                         <FormSelect
+                                            key={field}
                                             label={field.charAt(0).toUpperCase() + field.slice(1)}
                                             name={field}
                                             required
@@ -2326,130 +2423,313 @@ export default function OperationsIndex({
                                                 { value: 'perlu_perbaikan', label: 'Perlu Perbaikan' },
                                             ]}
                                         />
-                                    </Col>
-                                ))}
-                                <Col xs={12}><TextInputField label="Skor (0–100)" name="score" type="number" required /></Col>
-                                <Col xs={24}>
-                                    <label className="text-xs font-medium text-[#5B6474]">Catatan</label>
-                                    <Input.TextArea name="notes" rows={3} />
-                                </Col>
-                                <Col xs={24} className="mt-3 flex justify-end">
-                                    <PrimaryButton htmlType="submit">Simpan Pemeriksaan</PrimaryButton>
-                                </Col>
-                            </Row>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                <label className="text-xs font-medium text-[#5B6474]">Catatan</label>
+                                <Input.TextArea name="notes" rows={3} placeholder="Catatan kondisi kapal (opsional)..." />
+                            </div>
+
+                            <div className="flex flex-col-reverse gap-2 border-t border-[#E3E8F0] pt-4 sm:flex-row sm:justify-end">
+                                <SecondaryButton type="button" onClick={() => setEntryModal(null)}>Batal</SecondaryButton>
+                                <PrimaryButton htmlType="submit">Simpan Pemeriksaan</PrimaryButton>
+                            </div>
                         </form>
                     )}
+
                     {entryModal === 'service' && (
-                        <form onSubmit={submitService}>
+                        <form onSubmit={submitService} className="space-y-4">
                             <input type="hidden" name="vessel_id" value={selectedVessel.id} />
-                            <Row gutter={12}>
-                                <Col xs={12}>
-                                    <FormSelect label="Jenis" name="type" required options={[
-                                        { value: 'rutin', label: 'Rutin' },
-                                        { value: 'urgent', label: 'Urgent' },
-                                        { value: 'drydock', label: 'Drydock' },
-                                        { value: 'pemeriksaan', label: 'Pemeriksaan' },
-                                    ]} />
-                                </Col>
-                                <Col xs={12}>
-                                    <FormSelect label="Status" name="status" required options={[
-                                        { value: 'rencana', label: 'Rencana' },
-                                        { value: 'proses', label: 'Proses' },
-                                        { value: 'selesai', label: 'Selesai (stok dipotong)' },
-                                    ]} />
-                                </Col>
-                                <Col xs={12}><TextInputField label="Judul Pekerjaan" name="title" required /></Col>
-                                <Col xs={12}><TextInputField label="Bengkel" name="workshop" /></Col>
-                                <Col xs={12}><TextInputField label="Mulai" name="start_date" type="date" required /></Col>
-                                <Col xs={12}><TextInputField label="Selesai" name="end_date" type="date" /></Col>
-                                <Col xs={12}>
-                                    <label className="text-xs font-medium text-[#5B6474]">Biaya (Rp)</label>
-                                    <NumericInput decimalPlaces={2} value={serviceCost} onChange={(event) => setServiceCost(event.target.value)} />
-                                </Col>
-                                <Col xs={24}>
-                                    <label className="text-xs font-medium text-[#5B6474]">Sparepart dipakai</label>
+                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                <div className="mb-3 flex items-center gap-2.5">
+                                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00205B]/10 text-[#00205B]">
+                                        <Wrench size={15} />
+                                    </span>
+                                    <div>
+                                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Detail Servis</p>
+                                        <p className="text-[11px] text-[#5B6474]">Jenis pekerjaan, jadwal, dan bengkel.</p>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <FormSelect
+                                        label="Jenis"
+                                        name="type"
+                                        required
+                                        options={[
+                                            { value: 'rutin', label: 'Rutin' },
+                                            { value: 'urgent', label: 'Urgent' },
+                                            { value: 'drydock', label: 'Drydock' },
+                                            { value: 'pemeriksaan', label: 'Pemeriksaan' },
+                                        ]}
+                                    />
+                                    <FormSelect
+                                        label="Status"
+                                        name="status"
+                                        required
+                                        options={[
+                                            { value: 'rencana', label: 'Rencana' },
+                                            { value: 'proses', label: 'Proses' },
+                                            { value: 'selesai', label: 'Selesai (stok dipotong)' },
+                                        ]}
+                                    />
+                                    <div className="sm:col-span-2">
+                                        <TextInputField label="Judul Pekerjaan" name="title" required placeholder="mis. Ganti impeller pompa pendingin" />
+                                    </div>
+                                    <TextInputField label="Bengkel" name="workshop" placeholder="mis. Bengkel Mitra Samarinda" />
+                                    <TextInputField label="Mulai" name="start_date" type="date" required />
+                                    <TextInputField label="Selesai" name="end_date" type="date" />
+                                    <div>
+                                        <label className="text-xs font-medium text-[#5B6474]">Biaya (Rp)</label>
+                                        <NumericInput
+                                            decimalPlaces={2}
+                                            value={serviceCost}
+                                            onChange={(event) => setServiceCost(event.target.value)}
+                                            placeholder="0"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                <div className="mb-3 flex items-start justify-between gap-2">
+                                    <div>
+                                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Sparepart Dipakai</p>
+                                        <p className="text-[11px] text-[#5B6474]">Stok kantor dipotong otomatis bila status servis selesai.</p>
+                                    </div>
+                                    <span className="rounded-full bg-[#F5F7FA] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#5B6474]">
+                                        {serviceItems.length} item
+                                    </span>
+                                </div>
+                                <div className="space-y-2">
+                                    {serviceItems.length === 0 && (
+                                        <p className="rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] px-3 py-3 text-center text-xs text-[#5B6474]">
+                                            Belum ada sparepart ditambahkan.
+                                        </p>
+                                    )}
                                     {serviceItems.map((row, index) => (
-                                        <div key={index} className="mt-2 flex gap-2">
+                                        <div key={index} className="flex flex-col gap-2 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3 sm:flex-row sm:items-center">
                                             <SearchableSelect
                                                 value={row.item_id}
                                                 options={[
                                                     { value: '', label: 'Pilih item' },
                                                     ...historyItems.map((item) => ({
                                                         value: String(item.id),
-                                                        label: `${item.sku} · ${item.name} (kantor: ${formatNumber(item.stok_kantor, 0)})`,
+                                                        label: `${item.sku} • ${item.name} (kantor: ${formatNumber(item.stok_kantor, 0)})`,
                                                     })),
                                                 ]}
                                                 onChange={(value) => setServiceItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, item_id: value } : item))}
                                                 className="flex-1"
                                             />
-                                            <NumericInput decimalPlaces={2} min={0} placeholder="Qty" value={row.qty} onChange={(event) => setServiceItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, qty: event.target.value } : item))} className="w-24" />
+                                            <div className="flex items-center gap-2">
+                                                <NumericInput
+                                                    decimalPlaces={2}
+                                                    min={0}
+                                                    placeholder="Qty"
+                                                    value={row.qty}
+                                                    onChange={(event) => setServiceItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, qty: event.target.value } : item))}
+                                                    className="w-28"
+                                                />
+                                                <Button
+                                                    size="small"
+                                                    danger
+                                                    onClick={() => setServiceItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                                                >
+                                                    Hapus
+                                                </Button>
+                                            </div>
                                         </div>
                                     ))}
-                                    <button type="button" onClick={() => setServiceItems((current) => [...current, { item_id: '', qty: '' }])} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#BA0C2F] hover:underline">
-                                        <Plus size={13} /> Tambah item
-                                    </button>
-                                </Col>
-                                <Col xs={24} className="mt-3 flex justify-end">
-                                    <PrimaryButton htmlType="submit">Simpan Servis</PrimaryButton>
-                                </Col>
-                            </Row>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setServiceItems((current) => [...current, { item_id: '', qty: '' }])}
+                                    className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-[#BA0C2F] hover:underline"
+                                >
+                                    <Plus size={13} /> Tambah item
+                                </button>
+                            </div>
+
+                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                <label className="text-xs font-medium text-[#5B6474]">Catatan</label>
+                                <Input.TextArea name="notes" rows={3} placeholder="Catatan servis (opsional)..." />
+                            </div>
+
+                            <div className="flex flex-col-reverse gap-2 border-t border-[#E3E8F0] pt-4 sm:flex-row sm:justify-end">
+                                <SecondaryButton type="button" onClick={() => setEntryModal(null)}>Batal</SecondaryButton>
+                                <PrimaryButton htmlType="submit">Simpan Servis</PrimaryButton>
+                            </div>
                         </form>
                     )}
+
                     {entryModal === 'fuel' && (
-                        <form onSubmit={submitFuel}>
+                        <form onSubmit={submitFuel} className="space-y-4">
                             <input type="hidden" name="vessel_id" value={selectedVessel.id} />
                             <input type="hidden" name="cost" value={totalFuelCost.toFixed(2)} />
-                            <Row gutter={12}>
-                                <Col xs={12}>
-                                    <label className="text-xs font-medium text-[#5B6474]">Perjalanan / Voyage (Opsional)</label>
+
+                            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                                <div className={`rounded-2xl border p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)] ${activeFuelVoyage ? 'border-[#00205B]/25 bg-[#00205B]/[0.03]' : 'border-[#E3E8F0] bg-white'}`}>
+                                    <div className="mb-3 flex items-center gap-2.5">
+                                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00205B]/10 text-[#00205B]">
+                                            <Link2 size={15} />
+                                        </span>
+                                        <div>
+                                            <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Perjalanan Terkait</p>
+                                            <p className="text-[11px] text-[#5B6474]">Sinkron dengan Voyage Management.</p>
+                                        </div>
+                                    </div>
+                                    <label className="text-xs font-medium text-[#5B6474]">Voyage</label>
                                     <SearchableSelect
                                         name="voyage_id"
                                         value={bbmVoyageId}
-                                        onChange={setBbmVoyageId}
+                                        onChange={handleFuelVoyageChange}
                                         placeholder="Cari perjalanan..."
                                         options={[
-                                            { value: '', label: '- tanpa kaitan perjalanan spesifik -' },
-                                            ...historyVoyages.map((voyage) => ({ value: String(voyage.id), label: voyage.voyage_code })),
+                                            { value: '', label: '- Tidak ditautkan ke voyage -' },
+                                            ...historyVoyages.map((voyage) => ({
+                                                value: String(voyage.id),
+                                                label: `${voyage.voyage_code} • ${voyage.status_label ?? voyage.voyage_status ?? '-'}${voyage.route ? ` • ${voyage.route}` : ''}`,
+                                            })),
                                         ]}
                                     />
-                                </Col>
-                                <Col xs={12}><TextInputField label="Tanggal" name="trip_date" type="date" value={tripDate} onChange={(value) => updateFuelField('trip_date', value, setTripDate)} error={fuelErrors.trip_date} /></Col>
-                                <Col xs={12}><TextInputField label="Rute" name="route" value={tripRoute} onChange={(value) => updateFuelField('route', value, setTripRoute)} error={fuelErrors.route} placeholder="mis. Samarinda -> Bontang" /></Col>
-                                <Col xs={12}><TextInputField label="Durasi (jam)" name="duration_hours" type="number" step="0.01" value={duration} onChange={(value) => updateFuelField('duration_hours', value, setDuration)} error={fuelErrors.duration_hours} /></Col>
-                                <Col xs={12}><TextInputField label="Jarak (mil)" name="distance_nm" type="number" step="0.01" /></Col>
-                                <Col xs={12}>
-                                    <label className="text-xs font-medium text-[#5B6474]">Liter *</label>
-                                    <NumericInput name="liters" decimalPlaces={2} value={liters} onChange={(event) => updateFuelField('liters', event.target.value, setLiters)} />
-                                    {fuelErrors.liters && <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{fuelErrors.liters}</p>}
-                                </Col>
-                                <Col xs={12}>
-                                    <label className="text-xs font-medium text-[#5B6474]">Harga per Liter (Rp) *</label>
-                                    <NumericInput name="price_per_liter" decimalPlaces={2} value={pricePerLiter} onChange={(event) => updateFuelField('price_per_liter', event.target.value, setPricePerLiter)} />
-                                    {fuelErrors.price_per_liter && <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{fuelErrors.price_per_liter}</p>}
-                                </Col>
-                                <Col xs={24}>
-                                    <div className="rounded-md px-3 py-2 text-sm text-[#111827]" style={{ background: '#F5F7FA' }}>Total biaya BBM: <strong>{formatRupiah(totalFuelCost)}</strong></div>
-                                </Col>
-                                <Col xs={12}><TextInputField label="Kecepatan (knot)" name="speed_knots" type="number" step="0.1" /></Col>
-                                <Col xs={12}><TextInputField label="Keterlambatan (jam)" name="delay_hours" type="number" step="0.1" /></Col>
-                                <Col xs={12}><TextInputField label="Kondisi Cuaca" name="weather_condition" placeholder="mis. cerah, gelombang tenang, hujan..." /></Col>
-                                {liveAnalysis && (
-                                    <Col xs={24}>
-                                        <div className="rounded-md border border-[#E3E8F0] p-3">
-                                            <p className="text-sm font-semibold text-[#111827]">Preview: <Badge tone={FUEL_TONES[liveAnalysis.status] ?? 'neutral'}>{FUEL_TEXT[liveAnalysis.status] ?? liveAnalysis.status}</Badge> ({liveAnalysis.diff > 0 ? '+' : ''}{formatNumber(liveAnalysis.diff, 1)}%)</p>
-                                            <p className="text-xs text-[#5B6474]">{formatNumber(liveAnalysis.lph, 1)} L/jam{liveAnalysis.baseline ? ` vs baseline ${formatNumber(liveAnalysis.baseline, 0)} L/jam` : ' · baseline belum ditetapkan'}</p>
+                                    {fuelErrors.voyage_id && (
+                                        <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{fuelErrors.voyage_id}</p>
+                                    )}
+                                    {activeFuelVoyage ? (
+                                        <div className="mt-3 space-y-1.5 rounded-xl border border-[#00205B]/15 bg-white p-3 text-[11px] text-[#5B6474]">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="font-semibold text-[#111827]">{activeFuelVoyage.voyage_code}</span>
+                                                <Badge tone={voyageTone(activeFuelVoyage.voyage_status)}>
+                                                    {activeFuelVoyage.status_label ?? voyageStatusLabel(activeFuelVoyage.voyage_status)}
+                                                </Badge>
+                                            </div>
+                                            <p>
+                                                Rute: {activeFuelVoyage.route || `${activeFuelVoyage.origin ?? '-'} -> ${activeFuelVoyage.destination ?? '-'}`}
+                                                {activeFuelVoyage.cargo_type ? ` • Muatan: ${activeFuelVoyage.cargo_type}` : ''}
+                                            </p>
+                                            <p>Log BBM ini akan tercatat di Voyage Management dan timeline perjalanan.</p>
                                         </div>
-                                    </Col>
-                                )}
-                                <Col xs={24}>
-                                    <label className="text-xs font-medium text-[#5B6474]">Catatan penjelasan (wajib bila Tidak Normal)</label>
-                                    <Input.TextArea name="explanation" rows={2} value={explanation} onChange={(event) => updateFuelField('explanation', event.target.value, setExplanation)} status={fuelErrors.explanation ? 'error' : undefined} />
-                                    {fuelErrors.explanation && <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{fuelErrors.explanation}</p>}
-                                </Col>
-                                <Col xs={24} className="mt-3 flex justify-end">
-                                    <PrimaryButton htmlType="submit" disabled={Object.values(fuelErrors).some(Boolean)}>Simpan Trip</PrimaryButton>
-                                </Col>
-                            </Row>
+                                    ) : activeVoyage?.id ? (
+                                        <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#B45309]/25 bg-[#B45309]/5 p-3 text-[11px] leading-relaxed text-[#B45309]">
+                                            <Info size={13} className="mt-0.5 shrink-0" />
+                                            <span>
+                                                Voyage aktif <strong>{activeVoyage.voyage_code}</strong> tersedia. Pilih voyage agar log ini tertaut dan tersinkron.
+                                            </span>
+                                        </div>
+                                    ) : (
+                                        <p className="mt-3 text-[11px] text-[#5B6474]">
+                                            Belum ada voyage aktif untuk kapal ini. Log tetap tersimpan sebagai monitoring BBM kapal.
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className={`rounded-2xl border p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)] ${bbmBaselineLph > 0 ? 'border-[#E3E8F0] bg-white' : 'border-[#B45309]/25 bg-[#B45309]/5'}`}>
+                                    <div className="mb-3 flex items-center gap-2.5">
+                                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#BA0C2F]/10 text-[#BA0C2F]">
+                                            <Fuel size={15} />
+                                        </span>
+                                        <div>
+                                            <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Baseline BBM Kapal</p>
+                                            <p className="text-[11px] text-[#5B6474]">Acuan analisis konsumsi dari Fleet Management.</p>
+                                        </div>
+                                    </div>
+                                    <p className="font-mono text-xl font-semibold tabular-nums text-[#111827]">
+                                        {bbmBaselineLph > 0 ? `${formatNumber(bbmBaselineLph, 1)} L/jam` : 'Belum ditetapkan'}
+                                    </p>
+                                    <p className="mt-1 text-[11px] leading-relaxed text-[#5B6474]">
+                                        {bbmBaselineLph > 0
+                                            ? 'Analisis Normal (≤10%), Waspada (10–20%), Tidak Normal (>20%) dihitung terhadap baseline ini dan disimpan sebagai snapshot pada log.'
+                                            : 'Tanpa baseline, konsumsi hanya dinilai Normal. Atur baseline kapal di Fleet Management agar analisis akurat.'}
+                                    </p>
+                                    <a
+                                        href={`/armada/${selectedVessel.id}/edit`}
+                                        className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#BA0C2F] hover:underline"
+                                    >
+                                        <Link2 size={12} /> Atur baseline di Fleet Management
+                                    </a>
+                                </div>
+                            </div>
+
+                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                <div className="mb-3">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Data Trip & Konsumsi BBM</p>
+                                    <p className="text-[11px] text-[#5B6474]">Rute dan jenis muatan terisi otomatis saat voyage dipilih.</p>
+                                </div>
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                    <TextInputField label="Tanggal" name="trip_date" type="date" required value={tripDate} onChange={(value) => updateFuelField('trip_date', value, setTripDate)} error={fuelErrors.trip_date} />
+                                    <div className="lg:col-span-2">
+                                        <TextInputField label="Rute" name="route" value={tripRoute} onChange={(value) => updateFuelField('route', value, setTripRoute)} error={fuelErrors.route} placeholder="mis. Samarinda -> Bontang" />
+                                    </div>
+                                    <TextInputField label="Jenis Muatan" name="cargo_type" value={cargoType} onChange={setCargoType} placeholder="mis. batu_bara" />
+                                    <TextInputField label="Durasi (jam) *" name="duration_hours" type="number" step="0.01" value={duration} onChange={(value) => updateFuelField('duration_hours', value, setDuration)} error={fuelErrors.duration_hours} />
+                                    <TextInputField label="Jarak (mil)" name="distance_nm" type="number" step="0.01" />
+                                    <div>
+                                        <label className="text-xs font-medium text-[#5B6474]">Liter *</label>
+                                        <NumericInput name="liters" decimalPlaces={2} value={liters} onChange={(event) => updateFuelField('liters', event.target.value, setLiters)} placeholder="0" />
+                                        {fuelErrors.liters && <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{fuelErrors.liters}</p>}
+                                    </div>
+                                    <div>
+                                        <label className="text-xs font-medium text-[#5B6474]">Harga per Liter (Rp) *</label>
+                                        <NumericInput name="price_per_liter" decimalPlaces={2} value={pricePerLiter} onChange={(event) => updateFuelField('price_per_liter', event.target.value, setPricePerLiter)} placeholder="0" />
+                                        {fuelErrors.price_per_liter && <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{fuelErrors.price_per_liter}</p>}
+                                    </div>
+                                    <div className="rounded-xl border border-[#BA0C2F]/15 bg-[#FBEAEE]/60 px-3 py-2.5">
+                                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Total Biaya BBM</p>
+                                        <p className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#111827]">
+                                            {formatRupiah(totalFuelCost)}
+                                        </p>
+                                    </div>
+                                    <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3 sm:col-span-2 lg:col-span-3">
+                                        {liveAnalysis ? (
+                                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                                <div>
+                                                    <p className="text-xs font-semibold text-[#111827]">
+                                                        Analisis Konsumsi: <Badge tone={FUEL_TONES[liveAnalysis.status] ?? 'neutral'}>{FUEL_TEXT[liveAnalysis.status] ?? liveAnalysis.status}</Badge>
+                                                        <span className="ml-1 font-mono text-[11px] font-semibold text-[#5B6474]">
+                                                            ({liveAnalysis.diff > 0 ? '+' : ''}{formatNumber(liveAnalysis.diff, 1)}%)
+                                                        </span>
+                                                    </p>
+                                                    <p className="mt-1 text-[11px] text-[#5B6474]">
+                                                        {formatNumber(liveAnalysis.lph, 1)} L/jam
+                                                        {liveAnalysis.baseline
+                                                            ? ` vs baseline ${formatNumber(liveAnalysis.baseline, 1)} L/jam`
+                                                            : ' • baseline kapal belum ditetapkan di Fleet Management'}
+                                                    </p>
+                                                </div>
+                                                <div className="text-right">
+                                                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Estimasi L/jam</p>
+                                                    <p className="font-mono text-base font-semibold tabular-nums text-[#111827]">{formatNumber(liveAnalysis.lph, 2)}</p>
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <p className="flex items-center gap-1.5 text-[11px] text-[#5B6474]">
+                                                <Info size={12} /> Isi liter dan durasi untuk melihat analisis konsumsi terhadap baseline kapal.
+                                            </p>
+                                        )}
+                                    </div>
+                                    <TextInputField label="Kecepatan (knot)" name="speed_knots" type="number" step="0.1" />
+                                    <TextInputField label="Keterlambatan (jam)" name="delay_hours" type="number" step="0.1" />
+                                    <TextInputField label="Kondisi Cuaca" name="weather_condition" placeholder="mis. cerah, gelombang tenang" />
+                                    <div className="sm:col-span-2 lg:col-span-3">
+                                        <label className="text-xs font-medium text-[#5B6474]">Catatan penjelasan (wajib bila Tidak Normal)</label>
+                                        <Input.TextArea
+                                            name="explanation"
+                                            rows={3}
+                                            value={explanation}
+                                            onChange={(event) => updateFuelField('explanation', event.target.value, setExplanation)}
+                                            placeholder="Jelaskan penyebab konsumsi di luar kebiasaan bila diperlukan..."
+                                            status={fuelErrors.explanation ? 'error' : undefined}
+                                        />
+                                        {fuelErrors.explanation && <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{fuelErrors.explanation}</p>}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col-reverse gap-2 border-t border-[#E3E8F0] pt-4 sm:flex-row sm:justify-end">
+                                <SecondaryButton type="button" onClick={() => setEntryModal(null)}>Batal</SecondaryButton>
+                                <PrimaryButton htmlType="submit" disabled={Object.values(fuelErrors).some(Boolean)}>Simpan Trip</PrimaryButton>
+                            </div>
                         </form>
                     )}
                 </div>
@@ -2754,111 +3034,167 @@ export default function OperationsIndex({
 
             {/* Modal Edit BBM */}
             {editFuel && (
-                <Modal show={!!editFuel} onClose={() => setEditFuel(null)} maxWidth="md" stacked>
-                    <form
-                        className="space-y-3 p-6"
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            router.put(
-                                `/operasional/bbm/${editFuel.id}`,
-                                {
-                                    vessel_id: editFuel.vessel_id,
-                                    trip_date: editFuel.trip_date,
-                                    route: editFuel.route,
-                                    cargo_type: editFuel.cargo_type ?? '',
-                                    duration_hours: editFuel.duration_hours,
-                                    distance_nm: editFuel.distance_nm ?? '',
-                                    liters: editFuel.liters,
-                                    cost: editFuel.cost ?? 0,
-                                    explanation: editFuel.explanation ?? '',
-                                },
-                                { preserveScroll: true, onSuccess: () => { setEditFuel(null); setHistoryRefresh((current) => current + 1); } },
-                            );
-                        }}
-                    >
-                        <h2 className="text-lg font-semibold text-[#111827]">Edit Log BBM</h2>
-                        <p className="text-xs text-[#5B6474]">Analisis Normal/Waspada/Tidak Normal dihitung ulang otomatis saat disimpan.</p>
-                        <Row gutter={12}>
-                            <Col xs={12}>
-                                <label className="text-xs font-medium text-[#5B6474]">Tanggal</label>
-                                <Input
-                                    type="date"
-                                    value={editFuel.trip_date}
-                                    onChange={(e) => setEditFuel({ ...editFuel, trip_date: e.target.value })}
-                                />
-                            </Col>
-                            <Col xs={24}>
-                                <label className="text-xs font-medium text-[#5B6474]">Rute</label>
-                                <Input
-                                    value={editFuel.route}
-                                    onChange={(e) => setEditFuel({ ...editFuel, route: e.target.value })}
-                                />
-                            </Col>
-                            <Col xs={12}>
-                                <label className="text-xs font-medium text-[#5B6474]">Durasi (jam)</label>
-                                <NumericInput
-                                    decimalPlaces={2}
-                                    value={editFuel.duration_hours}
-                                    onChange={(e) => setEditFuel({ ...editFuel, duration_hours: e.target.value })}
-                                />
-                            </Col>
-                            <Col xs={12}>
-                                <label className="text-xs font-medium text-[#5B6474]">Liter</label>
-                                <NumericInput
-                                    decimalPlaces={2}
-                                    value={editFuel.liters}
-                                    onChange={(e) => {
-                                        const litersValue = Number(e.target.value) || 0;
-                                        const priceValue = Number(editFuel.price_per_liter) || 0;
+                <Modal
+                    show={!!editFuel}
+                    onClose={() => setEditFuel(null)}
+                    maxWidth="2xl"
+                    stacked
+                    eyebrow="Monitoring BBM"
+                    title="Edit Log BBM"
+                    description="Analisis Normal/Waspada/Tidak Normal dihitung ulang terhadap baseline kapal saat disimpan."
+                >
+                    {editFuel && (
+                        <form
+                            className="space-y-4 bg-[#F8FAFC] p-5 sm:p-6"
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                router.put(
+                                    `/operasional/bbm/${editFuel.id}`,
+                                    {
+                                        vessel_id: editFuel.vessel_id,
+                                        voyage_id: editFuel.voyage_id || '',
+                                        trip_date: editFuel.trip_date,
+                                        route: editFuel.route,
+                                        cargo_type: editFuel.cargo_type ?? '',
+                                        duration_hours: editFuel.duration_hours,
+                                        distance_nm: editFuel.distance_nm ?? '',
+                                        liters: editFuel.liters,
+                                        cost: editFuel.cost ?? 0,
+                                        weather_condition: editFuel.weather_condition ?? '',
+                                        speed_knots: editFuel.speed_knots ?? '',
+                                        delay_hours: editFuel.delay_hours ?? '',
+                                        explanation: editFuel.explanation ?? '',
+                                    },
+                                    {
+                                        preserveScroll: true,
+                                        onError: (errors) => setEntryErrors(errors),
+                                        onSuccess: () => { setEntryErrors({}); setEditFuel(null); setHistoryRefresh((current) => current + 1); },
+                                    },
+                                );
+                            }}
+                        >
+                            <FormErrors errors={entryErrors} />
+                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                <div className="mb-3 flex items-center gap-2.5">
+                                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00205B]/10 text-[#00205B]">
+                                        <Link2 size={15} />
+                                    </span>
+                                    <div>
+                                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Perjalanan Terkait</p>
+                                        <p className="text-[11px] text-[#5B6474]">Perubahan voyage ikut tersinkron ke Voyage Management.</p>
+                                    </div>
+                                </div>
+                                <SearchableSelect
+                                    value={String(editFuel.voyage_id ?? '')}
+                                    onChange={(value) => {
+                                        const voyage = historyVoyages.find((item) => String(item.id) === value);
                                         setEditFuel({
                                             ...editFuel,
-                                            liters: e.target.value,
-                                            cost: Number((litersValue * priceValue).toFixed(2)),
+                                            voyage_id: value,
+                                            route: voyage
+                                                ? voyage.route || `${voyage.origin ?? ''} -> ${voyage.destination ?? ''}`
+                                                : editFuel.route,
+                                            cargo_type: voyage ? voyage.cargo_type ?? '' : editFuel.cargo_type,
                                         });
                                     }}
+                                    placeholder="Cari perjalanan..."
+                                    options={[
+                                        { value: '', label: '- Tidak ditautkan ke voyage -' },
+                                        ...historyVoyages.map((voyage) => ({
+                                            value: String(voyage.id),
+                                            label: `${voyage.voyage_code} • ${voyage.status_label ?? voyage.voyage_status ?? '-'}${voyage.route ? ` • ${voyage.route}` : ''}`,
+                                        })),
+                                    ]}
                                 />
-                            </Col>
-                            <Col xs={12}>
-                                <label className="text-xs font-medium text-[#5B6474]">Jarak (mil)</label>
-                                <NumericInput
-                                    decimalPlaces={2}
-                                    value={editFuel.distance_nm ?? ''}
-                                    onChange={(e) => setEditFuel({ ...editFuel, distance_nm: e.target.value })}
-                                />
-                            </Col>
-                            <Col xs={12}>
-                                <label className="text-xs font-medium text-[#5B6474]">Harga per Liter (Rp)</label>
-                                <NumericInput
-                                    decimalPlaces={6}
-                                    value={editFuel.price_per_liter ?? ''}
-                                    onChange={(e) => {
-                                        const priceValue = Number(e.target.value) || 0;
-                                        const litersValue = Number(editFuel.liters) || 0;
-                                        setEditFuel({
-                                            ...editFuel,
-                                            price_per_liter: e.target.value,
-                                            cost: Number((priceValue * litersValue).toFixed(2)),
-                                        });
-                                    }}
-                                />
-                                <p className="mt-1 text-xs text-[#5B6474]">
-                                    Total biaya BBM: {formatRupiah(editFuel.cost ?? 0)}
+                                <p className="mt-2 text-[11px] text-[#5B6474]">
+                                    Baseline tersimpan pada log: {editFuel.baseline_lph ? `${formatNumber(editFuel.baseline_lph, 1)} L/jam` : '-'} • Baseline kapal saat ini:{' '}
+                                    {bbmBaselineLph > 0 ? `${formatNumber(bbmBaselineLph, 1)} L/jam` : 'belum diatur'}
                                 </p>
-                            </Col>
-                            <Col xs={24}>
-                                <label className="text-xs font-medium text-[#5B6474]">Penjelasan (wajib bila Tidak Normal)</label>
-                                <Input.TextArea
-                                    value={editFuel.explanation ?? ''}
-                                    onChange={(e) => setEditFuel({ ...editFuel, explanation: e.target.value })}
-                                    rows={2}
-                                />
-                            </Col>
-                        </Row>
-                        <div className="mt-4 flex justify-end gap-3">
-                            <SecondaryButton onClick={() => setEditFuel(null)}>Batal</SecondaryButton>
-                            <PrimaryButton htmlType="submit">Simpan</PrimaryButton>
-                        </div>
-                    </form>
+                            </div>
+
+                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                    <div>
+                                        <label className="text-xs font-medium text-[#5B6474]">Tanggal</label>
+                                        <Input type="date" value={editFuel.trip_date} onChange={(e) => setEditFuel({ ...editFuel, trip_date: e.target.value })} />
+                                    </div>
+                                    <div className="lg:col-span-2">
+                                        <label className="text-xs font-medium text-[#5B6474]">Rute</label>
+                                        <Input value={editFuel.route} onChange={(e) => setEditFuel({ ...editFuel, route: e.target.value })} />
+                                    </div>
+                                    <div>
+                                        <label className="text-xs font-medium text-[#5B6474]">Jenis Muatan</label>
+                                        <Input value={editFuel.cargo_type ?? ''} onChange={(e) => setEditFuel({ ...editFuel, cargo_type: e.target.value })} />
+                                    </div>
+                                    <div>
+                                        <label className="text-xs font-medium text-[#5B6474]">Durasi (jam)</label>
+                                        <NumericInput decimalPlaces={2} value={editFuel.duration_hours} onChange={(e) => setEditFuel({ ...editFuel, duration_hours: e.target.value })} />
+                                    </div>
+                                    <div>
+                                        <label className="text-xs font-medium text-[#5B6474]">Jarak (mil)</label>
+                                        <NumericInput decimalPlaces={2} value={editFuel.distance_nm ?? ''} onChange={(e) => setEditFuel({ ...editFuel, distance_nm: e.target.value })} />
+                                    </div>
+                                    <div>
+                                        <label className="text-xs font-medium text-[#5B6474]">Liter</label>
+                                        <NumericInput
+                                            decimalPlaces={2}
+                                            value={editFuel.liters}
+                                            onChange={(e) => {
+                                                const litersValue = Number(e.target.value) || 0;
+                                                const priceValue = Number(editFuel.price_per_liter) || 0;
+                                                setEditFuel({
+                                                    ...editFuel,
+                                                    liters: e.target.value,
+                                                    cost: Number((litersValue * priceValue).toFixed(2)),
+                                                });
+                                            }}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="text-xs font-medium text-[#5B6474]">Harga per Liter (Rp)</label>
+                                        <NumericInput
+                                            decimalPlaces={6}
+                                            value={editFuel.price_per_liter ?? ''}
+                                            onChange={(e) => {
+                                                const priceValue = Number(e.target.value) || 0;
+                                                const litersValue = Number(editFuel.liters) || 0;
+                                                setEditFuel({
+                                                    ...editFuel,
+                                                    price_per_liter: e.target.value,
+                                                    cost: Number((priceValue * litersValue).toFixed(2)),
+                                                });
+                                            }}
+                                        />
+                                    </div>
+                                    <div className="rounded-xl border border-[#BA0C2F]/15 bg-[#FBEAEE]/60 px-3 py-2.5">
+                                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Total Biaya BBM</p>
+                                        <p className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#111827]">{formatRupiah(editFuel.cost ?? 0)}</p>
+                                    </div>
+                                    <div>
+                                        <label className="text-xs font-medium text-[#5B6474]">Kecepatan (knot)</label>
+                                        <NumericInput decimalPlaces={1} value={editFuel.speed_knots ?? ''} onChange={(e) => setEditFuel({ ...editFuel, speed_knots: e.target.value })} />
+                                    </div>
+                                    <div>
+                                        <label className="text-xs font-medium text-[#5B6474]">Keterlambatan (jam)</label>
+                                        <NumericInput decimalPlaces={1} value={editFuel.delay_hours ?? ''} onChange={(e) => setEditFuel({ ...editFuel, delay_hours: e.target.value })} />
+                                    </div>
+                                    <div>
+                                        <label className="text-xs font-medium text-[#5B6474]">Kondisi Cuaca</label>
+                                        <Input value={editFuel.weather_condition ?? ''} onChange={(e) => setEditFuel({ ...editFuel, weather_condition: e.target.value })} />
+                                    </div>
+                                    <div className="sm:col-span-2 lg:col-span-3">
+                                        <label className="text-xs font-medium text-[#5B6474]">Penjelasan (wajib bila Tidak Normal)</label>
+                                        <Input.TextArea value={editFuel.explanation ?? ''} onChange={(e) => setEditFuel({ ...editFuel, explanation: e.target.value })} rows={2} />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col-reverse gap-2 border-t border-[#E3E8F0] pt-4 sm:flex-row sm:justify-end">
+                                <SecondaryButton onClick={() => setEditFuel(null)}>Batal</SecondaryButton>
+                                <PrimaryButton htmlType="submit">Simpan</PrimaryButton>
+                            </div>
+                        </form>
+                    )}
                 </Modal>
             )}
 

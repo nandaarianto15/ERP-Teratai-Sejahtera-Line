@@ -242,6 +242,7 @@ class VoyageController extends Controller
                 'vessel_last_lat' => $voyage->vessel?->last_lat,
                 'vessel_last_lng' => $voyage->vessel?->last_lng,
                 'vessel_last_position_at' => $voyage->vessel?->last_position_at?->toDateTimeString(),
+                'vessel_fuel_baseline_lph' => $voyage->vessel?->fuel_baseline_lph,
                 'spal_number' => $voyage->spal_number,
                 'spal_date' => $voyage->spal_date?->toDateString(),
                 'payment_terms' => $voyage->payment_terms ?? '',
@@ -296,19 +297,25 @@ class VoyageController extends Controller
                     ])->all(),
                 'status_options' => $this->workflow->statusOptions(),
             ],
-            'fuelLogs' => $voyage->fuelLogs()->orderByDesc('trip_date')->get()->map(fn ($fl) => [
+            'fuelLogs' => $voyage->fuelLogs()->with('creator')->orderByDesc('trip_date')->orderByDesc('id')->get()->map(fn ($fl) => [
                 'id' => $fl->id,
                 'trip_date' => $fl->trip_date?->toDateString(),
+                'route' => $fl->route,
+                'cargo_type' => $fl->cargo_type,
                 'liters' => $fl->liters,
                 'cost' => $fl->cost,
                 'duration_hours' => $fl->duration_hours,
                 'distance_nm' => $fl->distance_nm,
+                'lph' => $fl->duration_hours > 0 ? round($fl->liters / $fl->duration_hours, 2) : 0,
+                'baseline_lph' => $fl->baseline_lph_snapshot,
                 'weather_condition' => $fl->weather_condition,
                 'speed_knots' => $fl->speed_knots,
                 'delay_hours' => $fl->delay_hours,
                 'analysis_status' => $fl->analysis_status,
                 'analysis_diff_pct' => $fl->analysis_diff_pct,
                 'explanation_note' => $fl->explanation_note,
+                'created_at' => $fl->created_at?->toDateTimeString(),
+                'created_by_name' => $fl->creator?->name,
             ]),
             'demurrage' => $this->calculateDemurrageFacts($voyage),
             'agency' => $voyage->agencyAppointments()->orderByDesc('id')->get()->map(fn ($ag) => [
@@ -1226,6 +1233,8 @@ class VoyageController extends Controller
 
         $data = $request->validate([
             'trip_date' => ['required', 'date'],
+            'route' => ['nullable', 'string', 'max:180'],
+            'cargo_type' => ['nullable', 'string', 'max:60'],
             'duration_hours' => ['required', 'numeric', 'min:0.1'],
             'distance_nm' => ['nullable', 'numeric', 'min:0'],
             'liters' => ['required', 'numeric', 'min:0.1'],
@@ -1240,12 +1249,29 @@ class VoyageController extends Controller
         if (! $vessel) {
             return back()->with('error', 'Kapal tidak ditemukan untuk perjalanan ini.');
         }
+        $voyage->loadMissing('cargo');
 
-        $log = app(\App\Services\FuelAnalysisService::class)->record(
+        $fuelService = app(\App\Services\FuelAnalysisService::class);
+        $preview = $fuelService->analyze(
+            (float) $data['liters'],
+            (float) $data['duration_hours'],
+            $vessel->fuel_baseline_lph,
+        );
+        if ($preview['status'] === 'tidak_normal' && empty($data['explanation_note'])) {
+            throw ValidationException::withMessages([
+                'explanation_note' => 'Konsumsi Tidak Normal ('.$preview['diff_pct'].'%) memerlukan catatan penjelasan.',
+            ]);
+        }
+
+        $log = $fuelService->record(
             vessel: $vessel,
             tripDate: $data['trip_date'],
-            route: "{$voyage->origin} → {$voyage->destination}",
-            cargoType: $voyage->cargo?->commodity_type,
+            route: filled($data['route'] ?? null)
+                ? $data['route']
+                : trim(($voyage->origin ?? '').' -> '.($voyage->destination ?? ''), ' -'),
+            cargoType: filled($data['cargo_type'] ?? null)
+                ? $data['cargo_type']
+                : $voyage->cargo->first()?->commodity_type,
             durationHours: (float) $data['duration_hours'],
             distanceNm: ! empty($data['distance_nm']) ? (float) $data['distance_nm'] : null,
             liters: (float) $data['liters'],
