@@ -2506,9 +2506,7 @@ export default function OperationsIndex({
                                             <TextInputField label="Judul Pekerjaan" name="title" required placeholder="mis. Ganti impeller pompa pendingin" />
                                         </div>
                                         <TextInputField label="Bengkel" name="workshop" placeholder="mis. Bengkel Mitra Samarinda" />
-                                        <TextInputField label="Mulai" name="start_date" type="date" required />
-                                        <TextInputField label="Selesai" name="end_date" type="date" />
-                                        <div className="min-w-0 sm:col-span-2">
+                                        <div className="min-w-0">
                                             <label className="block text-xs font-medium text-[#5B6474]">Biaya (Rp)</label>
                                             <div className="min-w-0 overflow-hidden rounded-md">
                                                 <NumericInput
@@ -2521,6 +2519,8 @@ export default function OperationsIndex({
                                                 />
                                             </div>
                                         </div>
+                                        <TextInputField label="Mulai" name="start_date" type="date" required />
+                                        <TextInputField label="Selesai" name="end_date" type="date" />
                                     </div>
                                 </div>
 
@@ -2945,8 +2945,8 @@ export default function OperationsIndex({
                         <p className="text-xs text-[#5B6474]">
                             Bila status diubah ke/atau tetap "selesai", stok sparepart dipotong ulang secara otomatis (pemotongan lama dipulihkan).
                         </p>
-                        <Row gutter={12}>
-                            <Col xs={12} md={8}>
+                        <Row gutter={[12, 12]}>
+                            <Col xs={24} sm={12} md={12} className="min-w-0">
                                 <label className="text-xs font-medium text-[#5B6474]">Jenis</label>
                                 <SearchableSelect
                                     value={editService.type}
@@ -2959,7 +2959,7 @@ export default function OperationsIndex({
                                     onChange={(value) => setEditService({ ...editService, type: value })}
                                 />
                             </Col>
-                            <Col xs={12} md={8}>
+                            <Col xs={24} sm={12} md={12} className="min-w-0">
                                 <label className="text-xs font-medium text-[#5B6474]">Status</label>
                                 <SearchableSelect
                                     value={editService.status}
@@ -2971,37 +2971,21 @@ export default function OperationsIndex({
                                     onChange={(value) => setEditService({ ...editService, status: value })}
                                 />
                             </Col>
-                            <Col xs={24} md={24}>
+                            <Col xs={24} className="min-w-0">
                                 <label className="text-xs font-medium text-[#5B6474]">Judul Pekerjaan</label>
                                 <Input
                                     value={editService.title}
                                     onChange={(e) => setEditService({ ...editService, title: e.target.value })}
                                 />
                             </Col>
-                            <Col xs={12} md={8}>
-                                <label className="text-xs font-medium text-[#5B6474]">Mulai</label>
-                                <Input
-                                    type="date"
-                                    value={editService.start_date}
-                                    onChange={(e) => setEditService({ ...editService, start_date: e.target.value })}
-                                />
-                            </Col>
-                            <Col xs={12} md={8}>
-                                <label className="text-xs font-medium text-[#5B6474]">Selesai</label>
-                                <Input
-                                    type="date"
-                                    value={editService.end_date ?? ''}
-                                    onChange={(e) => setEditService({ ...editService, end_date: e.target.value })}
-                                />
-                            </Col>
-                            <Col xs={12} md={8}>
+                            <Col xs={24} sm={12} className="min-w-0">
                                 <label className="text-xs font-medium text-[#5B6474]">Bengkel</label>
                                 <Input
                                     value={editService.workshop ?? ''}
                                     onChange={(e) => setEditService({ ...editService, workshop: e.target.value })}
                                 />
                             </Col>
-                            <Col xs={24} sm={12} md={8} className="min-w-0">
+                            <Col xs={24} sm={12} className="min-w-0">
                                 <label className="block text-xs font-medium text-[#5B6474]">Biaya (Rp)</label>
                                 <NumericInput
                                     decimalPlaces={2}
@@ -3009,6 +2993,22 @@ export default function OperationsIndex({
                                     onChange={(e) => setEditService({ ...editService, cost: e.target.value })}
                                     className="block w-full max-w-full min-w-0"
                                     style={{ width: '100%', maxWidth: '100%' }}
+                                />
+                            </Col>
+                            <Col xs={24} sm={12} className="min-w-0">
+                                <label className="text-xs font-medium text-[#5B6474]">Mulai</label>
+                                <Input
+                                    type="date"
+                                    value={editService.start_date}
+                                    onChange={(e) => setEditService({ ...editService, start_date: e.target.value })}
+                                />
+                            </Col>
+                            <Col xs={24} sm={12} className="min-w-0">
+                                <label className="text-xs font-medium text-[#5B6474]">Selesai</label>
+                                <Input
+                                    type="date"
+                                    value={editService.end_date ?? ''}
+                                    onChange={(e) => setEditService({ ...editService, end_date: e.target.value })}
                                 />
                             </Col>
                         </Row>
