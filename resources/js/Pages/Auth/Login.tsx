@@ -276,12 +276,6 @@ export default function Login({
                             </button>
                         </form>
 
-                        <div className="mt-5 flex items-start gap-2 border-t border-hairline-soft pt-4 text-[11.5px] leading-relaxed text-muted">
-                            <ShieldCheck size={14} className="mt-0.5 shrink-0 text-[#15803D]" aria-hidden="true" />
-                            <span>
-                                Koneksi aman. Hubungi Administrator bila mengalami kendala akses.
-                            </span>
-                        </div>
                     </div>
 
                     <p className="mt-5 text-center text-[11.5px] text-[#8FA9C6]">
