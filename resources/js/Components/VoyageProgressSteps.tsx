@@ -70,7 +70,7 @@ export default function VoyageProgressSteps({
     return (
         <div className={className}>
             <div className="relative">
-                <div className="absolute bottom-4 left-4 top-4 w-0.5 bg-[#E3E8F0]" aria-hidden="true" />
+                <div className="absolute bottom-4 left-4 top-4 w-0.5 bg-[#E2E8F0]" aria-hidden="true" />
                 <div className="space-y-3">
                     {steps.map((step, index) => {
                         const Icon = STEP_ICONS[step.code] ?? ShipWheel;
@@ -81,10 +81,10 @@ export default function VoyageProgressSteps({
                                 <div
                                     className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 ${
                                         isCurrent
-                                            ? 'border-[#BA0C2F] bg-[#BA0C2F] text-white'
+                                            ? 'border-[#1D4E9E] bg-[#1D4E9E] text-white'
                                             : isCompleted
                                               ? 'border-[#15803D] bg-[#15803D] text-white'
-                                              : 'border-[#E3E8F0] bg-white text-[#5B6474]'
+                                              : 'border-[#E2E8F0] bg-white text-[#5B6B82]'
                                     }`}
                                 >
                                     <Icon className="h-4 w-4" aria-hidden="true" />
@@ -93,21 +93,21 @@ export default function VoyageProgressSteps({
                                     <div
                                         className={`text-sm font-semibold ${
                                             isCurrent
-                                                ? 'text-[#BA0C2F]'
+                                                ? 'text-[#1D4E9E]'
                                                 : isCompleted
-                                                  ? 'text-[#111827]'
-                                                  : 'text-[#5B6474]'
+                                                  ? 'text-[#0F172A]'
+                                                  : 'text-[#5B6B82]'
                                         }`}
                                     >
                                         {step.label}
                                         {!step.is_system && (
-                                            <span className="ml-1.5 rounded bg-[#F5F7FA] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide text-[#5B6474]">
+                                            <span className="ml-1.5 rounded bg-[#F3F6FA] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide text-[#5B6B82]">
                                                 Custom
                                             </span>
                                         )}
                                     </div>
                                     {isCurrent && (
-                                        <div className="mt-0.5 text-xs text-[#5B6474]">Status saat ini</div>
+                                        <div className="mt-0.5 text-xs text-[#5B6B82]">Status saat ini</div>
                                     )}
                                 </div>
                             </div>

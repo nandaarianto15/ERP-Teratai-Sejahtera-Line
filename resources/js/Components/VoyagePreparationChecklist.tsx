@@ -60,21 +60,21 @@ export default function VoyagePreparationChecklist({
     const allReady = doneCount === evaluated.length;
 
     return (
-        <div className={`rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3 ${className}`}>
+        <div className={`rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 ${className}`}>
             <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">
                     <ListChecks size={13} />
                     Checklist Persiapan Progres
                 </p>
                 <span
                     className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                        allReady ? 'bg-[#15803D]/10 text-[#15803D]' : 'bg-[#F5F7FA] text-[#5B6474]'
+                        allReady ? 'bg-[#15803D]/10 text-[#15803D]' : 'bg-[#F3F6FA] text-[#5B6B82]'
                     }`}
                 >
                     {doneCount}/{evaluated.length}
                 </span>
             </div>
-            <p className="mb-2 text-[11px] leading-relaxed text-[#5B6474]">
+            <p className="mb-2 text-[11px] leading-relaxed text-[#5B6B82]">
                 {allReady
                     ? 'Semua persiapan sudah siap. Anda dapat melanjutkan progres.'
                     : 'Siapkan item bertanda titik berikut sebelum melanjutkan progres.'}
@@ -86,7 +86,7 @@ export default function VoyagePreparationChecklist({
                         className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-xs transition-colors ${
                             ready
                                 ? 'border-[#15803D]/30 bg-[#15803D]/5 text-[#15803D]'
-                                : 'border-[#E3E8F0] bg-white text-[#5B6474]'
+                                : 'border-[#E2E8F0] bg-white text-[#5B6B82]'
                         }`}
                     >
                         {ready ? (

@@ -1,5 +1,6 @@
 import Badge, { type BadgeTone } from '@/Components/ui/Badge';
 import Card from '@/Components/ui/Card';
+import FilterPanel, { FilterField } from '@/Components/ui/FilterPanel';
 import ConfirmModal from '@/Components/ui/ConfirmModal';
 import Modal from '@/Components/Modal';
 import FormErrors from '@/Components/FormErrors';
@@ -21,10 +22,10 @@ import {
 } from 'antd';
 import type { MenuProps } from 'antd';
 import {
-    BookOpen, Boxes, Coins, FileText, Landmark, MoreHorizontal, Pencil, Plus, Printer, Receipt,
+    BookOpen, Boxes, Coins, FileText, Landmark, MoreHorizontal, Pencil, Plus, Printer, Receipt, Search,
     TrendingDown, TrendingUp, Trash2, Users, Wallet, Calculator,
 } from 'lucide-react';
-import { Fragment, FormEvent, useState } from 'react';
+import { FormEvent, useMemo, useState } from 'react';
 
 const TABS = [
     { key: 'invoice', label: 'Invoice', icon: FileText },
@@ -47,11 +48,11 @@ const TABS = [
 ];
 
 // Tab dikelompokkan agar tidak menumpuk dalam satu baris.
-const TAB_CLUSTERS: Array<{ key: string; label: string; tabs: string[] }> = [
-    { key: 'penjualan', label: 'Penjualan & Piutang', tabs: ['invoice', 'piutang', 'jadwal'] },
-    { key: 'pembelian', label: 'Pembelian & Hutang', tabs: ['hutang', 'po'] },
-    { key: 'akuntansi', label: 'Kas & Akuntansi', tabs: ['kas', 'jurnal', 'bb', 'lr', 'neraca', 'pl', 'akun', 'rab', 'tutup_buku'] },
-    { key: 'pajak', label: 'Pajak, Payroll & Aset', tabs: ['pajak', 'payroll', 'aset'] },
+const TAB_CLUSTERS: Array<{ key: string; label: string; desc: string; icon: any; tabs: string[] }> = [
+    { key: 'penjualan', label: 'Penjualan & Piutang', desc: 'Invoice, piutang, jadwal bayar', icon: FileText, tabs: ['invoice', 'piutang', 'jadwal'] },
+    { key: 'pembelian', label: 'Pembelian & Hutang', desc: 'Tagihan hutang & purchase order', icon: Receipt, tabs: ['hutang', 'po'] },
+    { key: 'akuntansi', label: 'Kas & Akuntansi', desc: 'Kas, jurnal, laporan, akun', icon: BookOpen, tabs: ['kas', 'jurnal', 'bb', 'lr', 'neraca', 'pl', 'akun', 'rab', 'tutup_buku'] },
+    { key: 'pajak', label: 'Pajak, Payroll & Aset', desc: 'Pajak, payroll, aset tetap', icon: Calculator, tabs: ['pajak', 'payroll', 'aset'] },
 ];
 
 const STATUS_TONES: Record<string, BadgeTone> = {
@@ -59,6 +60,98 @@ const STATUS_TONES: Record<string, BadgeTone> = {
     draft: 'neutral', menunggu: 'warning', telat: 'danger', posted: 'success',
     tercatat: 'info', setor: 'success',
 };
+
+const STATUS_LABELS: Record<string, string> = {
+    paid: 'Lunas',
+    lunas: 'Lunas',
+    partial: 'Dibayar Sebagian',
+    unpaid: 'Belum Dibayar',
+    draft: 'Draf',
+    menunggu: 'Menunggu',
+    telat: 'Terlambat',
+    posted: 'Terposting',
+    tercatat: 'Tercatat',
+    setor: 'Disetor',
+};
+
+function statusLabel(status: string): string {
+    return STATUS_LABELS[status] ?? status;
+}
+
+const ACCOUNT_TYPE_LABELS: Record<string, string> = {
+    asset: 'Aset',
+    liability: 'Kewajiban',
+    equity: 'Ekuitas',
+    revenue: 'Pendapatan',
+    expense: 'Beban',
+};
+
+type AccountTreeNode = { account: any; children: AccountTreeNode[] };
+
+/**
+ * Susun Bagan Akun menjadi pohon langsung dari nomor akun:
+ * angka awal (1, 2, 3, ...) menjadi akar, lalu akun disusun bertingkat
+ * berdasarkan awalan nomornya (mis. 2101 menjadi anak 2100, 1399 anak 1300).
+ */
+function buildAccountTreeRows(rows: any[]) {
+    const nodes = new Map<string, AccountTreeNode>();
+    rows.forEach((account) => {
+        const code = String(account.code ?? '');
+        if (code) nodes.set(code, { account, children: [] });
+    });
+
+    const roots: AccountTreeNode[] = [];
+    nodes.forEach((node, code) => {
+        const band = code.length >= 4 ? `${code.slice(0, 2)}00` : '';
+        const parent = band && band !== code ? nodes.get(band) : undefined;
+        if (parent) parent.children.push(node);
+        else roots.push(node);
+    });
+
+    const sortNodes = (list: AccountTreeNode[]) => {
+        list.sort((a, b) => String(a.account.code).localeCompare(String(b.account.code)));
+        list.forEach((n) => sortNodes(n.children));
+    };
+    sortNodes(roots);
+
+    const byGroup = new Map<string, AccountTreeNode[]>();
+    roots.forEach((node) => {
+        const digit = String(node.account.code ?? '').charAt(0) || '9';
+        if (!byGroup.has(digit)) byGroup.set(digit, []);
+        byGroup.get(digit)!.push(node);
+    });
+
+    const out: any[] = [];
+    const countNodes = (items: AccountTreeNode[]): number =>
+        items.reduce((sum, item) => sum + 1 + countNodes(item.children), 0);
+    const flatten = (list: AccountTreeNode[], indent: string) => {
+        list.forEach((node, idx) => {
+            const isLast = idx === list.length - 1;
+            out.push({
+                kind: 'account',
+                key: `acc-${node.account.id ?? node.account.code}`,
+                account: node.account,
+                prefix: `${indent}${isLast ? '└─ ' : '├─ '}`,
+            });
+            if (node.children.length > 0) {
+                flatten(node.children, `${indent}${isLast ? '   ' : '│  '}`);
+            }
+        });
+    };
+
+    Array.from(byGroup.keys()).sort().forEach((digit) => {
+        const list = byGroup.get(digit)!;
+        out.push({
+            kind: 'group',
+            key: `group-${digit}`,
+            groupCode: digit,
+            count: countNodes(list),
+        });
+        flatten(list, '');
+    });
+
+    return out;
+}
 
 type RowAction = {
     key: string;
@@ -68,7 +161,7 @@ type RowAction = {
     danger?: boolean;
 };
 
-function RowActionMenu({ items }: { items: RowAction[] }) {
+function RowActionMenu({ items, iconOnly = false }: { items: RowAction[]; iconOnly?: boolean }) {
     const menu: MenuProps['items'] = items.map((item) => ({
         key: item.key,
         danger: item.danger,
@@ -84,8 +177,8 @@ function RowActionMenu({ items }: { items: RowAction[] }) {
 
     return (
         <Dropdown menu={{ items: menu }} trigger={['click']} placement="bottomRight">
-            <Button size="small" icon={<MoreHorizontal size={14} />}>
-                Kelola
+            <Button size="small" icon={<MoreHorizontal size={14} />} aria-label="Aksi lainnya">
+                {iconOnly ? null : 'Kelola'}
             </Button>
         </Dropdown>
     );
@@ -144,6 +237,42 @@ export default function FinanceIndex({
     const [editTarget, setEditTarget] = useState<any>(null);
     const [confirmDel, setConfirmDel] = useState<{ url: string; label: string; note?: string } | null>(null);
     const [busy, setBusy] = useState(false);
+    const [invoiceQuery, setInvoiceQuery] = useState('');
+    const [invoiceStatus, setInvoiceStatus] = useState<'all' | 'unpaid' | 'partial' | 'paid'>('all');
+    const [accountQuery, setAccountQuery] = useState('');
+    const filteredAccounts = useMemo(() => {
+        const q = accountQuery.trim().toLowerCase();
+        const rows = (accounts ?? []) as any[];
+        if (!q) return rows;
+        return rows.filter(
+            (a) =>
+                String(a.code ?? '').toLowerCase().includes(q) ||
+                String(a.name ?? '').toLowerCase().includes(q) ||
+                String(a.type ?? '').toLowerCase().includes(q),
+        );
+    }, [accounts, accountQuery]);
+    const accountTreeRows = useMemo(() => buildAccountTreeRows(filteredAccounts), [filteredAccounts]);
+
+    const invoiceRows = useMemo<any[]>(() => invoices?.data ?? invoices ?? [], [invoices]);
+    const invoiceCounts = useMemo(() => {
+        const base = { all: invoiceRows.length, unpaid: 0, partial: 0, paid: 0 };
+        invoiceRows.forEach((row) => {
+            if (row.status === 'unpaid') base.unpaid += 1;
+            else if (row.status === 'partial') base.partial += 1;
+            else if (row.status === 'paid') base.paid += 1;
+        });
+        return base;
+    }, [invoiceRows]);
+    const filteredInvoices = useMemo(() => {
+        const q = invoiceQuery.trim().toLowerCase();
+        return invoiceRows.filter((row) => {
+            const matchStatus = invoiceStatus === 'all' || row.status === invoiceStatus;
+            const matchQuery = !q
+                || String(row.number ?? '').toLowerCase().includes(q)
+                || String(row.customer_name ?? '').toLowerCase().includes(q);
+            return matchStatus && matchQuery;
+        });
+    }, [invoiceRows, invoiceQuery, invoiceStatus]);
 
     const editInvoiceForm = useForm({
         customer_id: '', voyage_id: '', issue_date: '', due_date: '', pph23: false, notes: '',
@@ -226,61 +355,146 @@ export default function FinanceIndex({
         <AuthenticatedLayout>
             <Head title="Keuangan" />
             <PageHeader
-                eyebrow="Financial Control"
+                eyebrow="Kendali Keuangan"
                 title="Keuangan"
-                description="Jurnal ganda, invoice & piutang, hutang (termasuk assist kolong jembatan), kas, pajak, dan payroll."
+                description="Kelola penjualan, tagihan, pembayaran, kas & bank, pajak, dan aset perusahaan dalam satu tempat."
                 metrics={[
-                    { label: 'Kas & Bank', value: (cashAccounts ?? []).some((a: any) => a.balance !== null) ? formatRupiah((cashAccounts ?? []).reduce((s: number, a: any) => s + Number(a.balance ?? 0), 0)) : 'Terbatas', tone: 'navy', sub: 'saldo terkini' },
-                    { label: 'Piutang', value: formatRupiah(Number(receivables ?? 0)), tone: 'primary', sub: `${formatNumber(Number(receivableCount ?? 0))} invoice terbuka` },
-                    { label: 'Hutang', value: formatRupiah(Number(payables ?? 0)), tone: 'warning', sub: `${formatNumber(Number(payableCount ?? 0))} bill terbuka` },
-                    { label: 'Laba Bulan Ini', value: formatRupiah(Number(monthRevenue ?? 0) - Number(monthCost ?? 0)), tone: 'success', sub: 'pendapatan − biaya' },
+                    { label: 'Kas & Bank', value: (cashAccounts ?? []).some((a: any) => a.balance !== null) ? formatRupiah((cashAccounts ?? []).reduce((s: number, a: any) => s + Number(a.balance ?? 0), 0)) : 'Terbatas', tone: 'navy', sub: 'saldo terkini · lihat kas', href: '/keuangan?tab=kas' },
+                    { label: 'Piutang', value: formatRupiah(Number(receivables ?? 0)), tone: 'primary', sub: `${formatNumber(Number(receivableCount ?? 0))} invoice terbuka · tagih sekarang`, href: '/keuangan?tab=piutang' },
+                    { label: 'Hutang', value: formatRupiah(Number(payables ?? 0)), tone: 'warning', sub: `${formatNumber(Number(payableCount ?? 0))} tagihan terbuka · jadwalkan bayar`, href: '/keuangan?tab=hutang' },
+                    { label: 'Laba Bulan Ini', value: formatRupiah(Number(monthRevenue ?? 0) - Number(monthCost ?? 0)), tone: 'success', sub: 'pendapatan dikurangi biaya · lihat laba rugi', href: '/keuangan?tab=lr' },
                 ]}
             />
-            <div className="mb-2 flex flex-wrap items-center gap-1.5">
+            <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4" role="tablist" aria-label="Kelompok modul keuangan">
                 {TAB_CLUSTERS.map((c) => {
                     const active = c.key === activeCluster.key;
+                    const Icon = c.icon;
                     return (
                         <button
                             key={c.key}
                             type="button"
+                            role="tab"
+                            aria-selected={active}
                             onClick={() => {
                                 if (!active) {
                                     router.get('/keuangan', { tab: c.tabs[0] }, { preserveState: true });
                                 }
                             }}
-                            className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+                            className={`flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
                                 active
-                                    ? 'border-[#BA0C2F] bg-[#BA0C2F] text-white'
-                                    : 'border-[#E3E8F0] bg-white text-[#5B6474] hover:border-[#111827]/20 hover:text-[#111827]'
+                                    ? 'border-primary/50 bg-primary-tint shadow-[0_10px_24px_-18px_rgba(29,78,158,0.6)]'
+                                    : 'border-[#E2E8F0] bg-white hover:border-primary/30 hover:bg-[#F8FAFD]'
                             }`}
                         >
-                            {c.label}
+                            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${active ? 'bg-primary text-white shadow-[0_6px_14px_-8px_rgba(29,78,158,0.8)]' : 'bg-[#EEF4FC] text-primary'}`}>
+                                <Icon size={16} aria-hidden="true" />
+                            </span>
+                            <span className="min-w-0">
+                                <span className={`block truncate text-[13px] font-semibold leading-tight ${active ? 'text-primary' : 'text-ink'}`}>{c.label}</span>
+                                <span className="mt-1 block truncate text-[11px] leading-tight text-muted">{c.desc}</span>
+                            </span>
                         </button>
                     );
                 })}
             </div>
             <TabNav tabs={clusterTabs} active={tab} onChange={(key) => router.get('/keuangan', { tab: key }, { preserveState: true })} />
 
-            {canManage && tab === 'invoice' && (
-                <div className="mb-4">
-                    <PrimaryButton onClick={() => setModal('invoice')}><Plus size={15} className="inline me-1" /> Buat Invoice</PrimaryButton>
-                </div>
-            )}
-
             {tab === 'invoice' && (
-                <Table dataSource={(invoices?.data ?? invoices ?? []) as any[]} rowKey="id" pagination={false} size="small" scroll={{ x: 1000 }} className="rounded-xl"
-                    columns={[
-                        { title: 'Nomor', dataIndex: 'number', key: 'number', render: (t: string) => <span className="font-medium text-[#111827]">{t}</span> },
-                        { title: 'Customer', dataIndex: 'customer_name', key: 'customer_name', render: (t: string) => <span className="text-[#5B6474]">{t}</span> },
-                        { title: 'Jatuh Tempo', dataIndex: 'due_date', key: 'due_date', render: (t: string) => <span className="text-[#5B6474]">{formatDate(t)}</span> },
-                        { title: 'Subtotal', dataIndex: 'subtotal', key: 'subtotal', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span> },
-                        { title: 'PPN', dataIndex: 'ppn_amount', key: 'ppn_amount', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span> },
-                        { title: 'PPh 23', dataIndex: 'pph23_amount', key: 'pph23_amount', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span> },
-                        { title: 'Total', dataIndex: 'total', key: 'total', align: 'right' as const, render: (v: number) => <span className="font-semibold tabular-nums">{formatRupiah(v)}</span> },
-                        { title: 'Dibayar', dataIndex: 'paid_amount', key: 'paid_amount', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span> },
-                        { title: 'Status', dataIndex: 'status', key: 'status', render: (s: string) => <Badge tone={STATUS_TONES[s] ?? 'neutral'}>{s}</Badge> },
-                        { title: 'Kelola', key: 'actions', align: 'right' as const, render: (_: any, r: any) => canManage && (
-                            <RowActionMenu items={[
+                <>
+                    <FilterPanel
+                        title="Filter Invoice"
+                        hint="Cari nomor invoice atau nama customer, lalu saring status pembayaran"
+                        activeCount={(invoiceStatus !== 'all' ? 1 : 0) + (invoiceQuery.trim() ? 1 : 0)}
+                        onReset={() => {
+                            setInvoiceStatus('all');
+                            setInvoiceQuery('');
+                        }}
+                        actions={canManage ? (
+                            <PrimaryButton onClick={() => setModal('invoice')}>
+                                <Plus size={15} className="inline me-1" /> Buat Invoice
+                            </PrimaryButton>
+                        ) : undefined}
+                    >
+                        <div className="grid grid-cols-1 items-end gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
+                            <FilterField label="Status pembayaran">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {([
+                                        { key: 'all', label: 'Semua', count: invoiceCounts.all },
+                                        { key: 'unpaid', label: 'Belum Dibayar', count: invoiceCounts.unpaid },
+                                        { key: 'partial', label: 'Dibayar Sebagian', count: invoiceCounts.partial },
+                                        { key: 'paid', label: 'Lunas', count: invoiceCounts.paid },
+                                    ] as const).map((chip) => {
+                                        const active = invoiceStatus === chip.key;
+                                        return (
+                                            <button
+                                                key={chip.key}
+                                                type="button"
+                                                onClick={() => setInvoiceStatus(chip.key)}
+                                                aria-pressed={active}
+                                                className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                                                    active
+                                                        ? 'border-primary bg-primary text-white shadow-[0_6px_14px_-8px_rgba(29,78,158,0.7)]'
+                                                        : 'border-[#E2E8F0] bg-white text-[#5B6B82] hover:border-primary/40 hover:text-primary'
+                                                }`}
+                                            >
+                                                {chip.label}
+                                                <span className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none ${active ? 'bg-white/20 text-white' : 'bg-[#F3F6FA] text-[#5B6B82]'}`}>
+                                                    {formatNumber(chip.count)}
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </FilterField>
+                            <FilterField label="Cari invoice">
+                                <Input
+                                    allowClear
+                                    value={invoiceQuery}
+                                    onChange={(e) => setInvoiceQuery(e.target.value)}
+                                    prefix={<Search size={15} className="text-[#8796AA]" />}
+                                    placeholder="Nomor invoice atau customer…"
+                                    className="w-full"
+                                    aria-label="Cari invoice"
+                                />
+                            </FilterField>
+                        </div>
+                    </FilterPanel>
+
+                    <Table dataSource={filteredInvoices} rowKey="id" pagination={false} size="small" scroll={{ x: 920 }} className="rounded-xl"
+                        locale={{ emptyText: invoiceQuery || invoiceStatus !== 'all' ? 'Tidak ada invoice yang cocok dengan pencarian/filter.' : 'Belum ada invoice.' }}
+                        columns={[
+                        { title: 'Nomor', dataIndex: 'number', key: 'number', width: 100, render: (t: string) => <span className="whitespace-nowrap text-[12.5px] font-medium text-[#0F172A]">{t}</span> },
+                        { title: 'Customer', dataIndex: 'customer_name', key: 'customer_name', width: 170, render: (t: string) => <span className="text-[#5B6B82]">{t}</span> },
+                        { title: 'Jatuh Tempo', dataIndex: 'due_date', key: 'due_date', width: 96, render: (t: string) => <span className="whitespace-nowrap text-[12.5px] text-[#5B6B82]">{formatDate(t)}</span> },
+                        {
+                            title: 'Total', dataIndex: 'total', key: 'total', align: 'right' as const, width: 200,
+                            render: (_v: number, r: any) => (
+                                <div>
+                                    <p className="whitespace-nowrap font-semibold tabular-nums text-[#0F172A]">{formatRupiah(r.total)}</p>
+                                    <p className="mt-0.5 text-[10px] leading-snug tabular-nums text-[#8796AA]">
+                                        DPP {formatNumber(Number(r.subtotal ?? 0))} · PPN {formatNumber(Number(r.ppn_amount ?? 0))}
+                                        {Number(r.pph23_amount ?? 0) > 0 ? ` · PPh 23 ${formatNumber(Number(r.pph23_amount))}` : ''}
+                                    </p>
+                                </div>
+                            ),
+                        },
+                        { title: 'Dibayar', dataIndex: 'paid_amount', key: 'paid_amount', align: 'right' as const, width: 100, render: (v: number) => <span className="whitespace-nowrap text-[12.5px] tabular-nums">{formatRupiah(v)}</span> },
+                        { title: 'Status', dataIndex: 'status', key: 'status', width: 126, render: (s: string) => <Badge tone={STATUS_TONES[s] ?? 'neutral'}>{statusLabel(s)}</Badge> },
+                        { title: 'Aksi', key: 'actions', align: 'right' as const, width: 134, render: (_: any, r: any) => canManage && (
+                            <div className="flex items-center justify-end gap-1.5">
+                                {r.status !== 'paid' && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setPayTarget({ kind: 'invoice', id: r.id, sisa: r.total - r.paid_amount, label: r.number });
+                                            setModal('payInvoice');
+                                        }}
+                                        className="inline-flex h-8 items-center rounded-lg bg-[#1D4E9E] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#173F82]"
+                                    >
+                                        Bayar
+                                    </button>
+                                )}
+                            <RowActionMenu iconOnly items={[
                                 { key: 'print', label: 'Cetak Invoice', href: `/cetak/invoice/${r.id}` },
                                 ...(r.voyage_id ? [{ key: 'charter', label: 'Cetak Charter', href: `/cetak/invoice-charter/${r.id}?kind=dp` }] : []),
                                 ...(r.status !== 'paid' ? [{
@@ -325,9 +539,11 @@ export default function FinanceIndex({
                                     onClick: () => setConfirmDel({ url: `/keuangan/payment/${r.last_payment_id}`, label: `pembayaran terakhir invoice ${r.number}`, note: 'Kas & jurnal pembayaran akan dibalikkan; status invoice disesuaikan.' }),
                                 }] : []),
                             ]} />
+                            </div>
                         ) },
                     ]}
                 />
+                </>
             )}
             {tab === 'piutang' && (
                 <Row gutter={[20, 20]}>
@@ -338,10 +554,10 @@ export default function FinanceIndex({
                                     ['Belum Jatuh Tempo', aging?.jatuh_tempo, 'text-[#15803D]'],
                                     ['\u2264 30 Hari Lewat', aging?.lebih_30, 'text-[#B45309]'],
                                     ['31\u201360 Hari', aging?.lebih_60, 'text-[#B45309]'],
-                                    ['> 60 Hari', aging?.lebih_90, 'text-[#BA0C2F]'],
+                                    ['> 60 Hari', aging?.lebih_90, 'text-[#1D4E9E]'],
                                 ] as const).map(([l, v, c]) => (
-                                    <div key={l} className="flex justify-between border-b border-[#E3E8F0] py-2">
-                                        <span className="text-[#5B6474]">{l}</span>
+                                    <div key={l} className="flex justify-between border-b border-[#E2E8F0] py-2">
+                                        <span className="text-[#5B6B82]">{l}</span>
                                         <span className={classNames('font-semibold tabular-nums', c)}>{formatRupiah((v as number) ?? 0)}</span>
                                     </div>
                                 ))}
@@ -352,16 +568,16 @@ export default function FinanceIndex({
                         <Card title="Invoice Outstanding">
                             <ul className="space-y-2">
                                 {(openInvoices ?? []).map((i: any) => (
-                                    <li key={i.id} id={`record-invoice-${i.id}`} className="flex items-center justify-between rounded-lg border border-[#E3E8F0] px-3 py-2.5 text-sm">
+                                    <li key={i.id} id={`record-invoice-${i.id}`} className="flex items-center justify-between rounded-lg border border-[#E2E8F0] px-3 py-2.5 text-sm">
                                         <div>
-                                            <p className="font-medium text-[#111827]">{i.number} {'\u00b7'} {i.customer_name}</p>
-                                            <p className="text-xs text-[#5B6474]">
+                                            <p className="font-medium text-[#0F172A]">{i.number} {'\u00b7'} {i.customer_name}</p>
+                                            <p className="text-xs text-[#5B6B82]">
                                                 Jatuh tempo {formatDate(i.due_date)}
-                                                {i.hari_lewat > 0 && <span className="font-semibold text-[#BA0C2F]"> {'\u00b7'} lewat {i.hari_lewat} hari</span>}
+                                                {i.hari_lewat > 0 && <span className="font-semibold text-[#1D4E9E]"> {'\u00b7'} lewat {i.hari_lewat} hari</span>}
                                             </p>
                                         </div>
                                         <div className="text-right">
-                                            <p className="font-semibold tabular-nums text-[#111827]">{formatRupiah(i.sisa)}</p>
+                                            <p className="font-semibold tabular-nums text-[#0F172A]">{formatRupiah(i.sisa)}</p>
                                             {canManage && <button type="button" onClick={() => { setPayTarget({ kind: 'invoice', id: i.id, sisa: i.sisa, label: i.number }); setModal('payInvoice'); }} className="btn btn-secondary btn-sm">Bayar</button>}
                                         </div>
                                     </li>
@@ -384,15 +600,15 @@ export default function FinanceIndex({
                                         ['31\u201360 Hari', aging?.lebih_60],
                                         ['> 60 Hari', aging?.lebih_90],
                                     ] as const).map(([l, v]) => (
-                                        <div key={l} className="flex justify-between border-b border-[#E3E8F0] py-2">
-                                            <span className="text-[#5B6474]">{l}</span>
-                                            <span className="font-semibold tabular-nums text-[#111827]">{formatRupiah((v as number) ?? 0)}</span>
+                                        <div key={l} className="flex justify-between border-b border-[#E2E8F0] py-2">
+                                            <span className="text-[#5B6B82]">{l}</span>
+                                            <span className="font-semibold tabular-nums text-[#0F172A]">{formatRupiah((v as number) ?? 0)}</span>
                                         </div>
                                     ))}
                                 </div>
                             </Card>
                             <Card title="Total Jasa Assist Kolong Jembatan" description="Dibayar PT Teratai Sejahtera Line (beban).">
-                                <p className="text-2xl font-semibold tabular-nums text-[#BA0C2F]">{formatRupiah(assistTotal ?? 0)}</p>
+                                <p className="text-2xl font-semibold tabular-nums text-[#1D4E9E]">{formatRupiah(assistTotal ?? 0)}</p>
                             </Card>
                         </div>
                     </Col>
@@ -400,13 +616,13 @@ export default function FinanceIndex({
                         <Card title="Bill Outstanding" actions={canManage && <PrimaryButton onClick={() => setModal('bill')}><Plus size={14} className="inline me-1" /> Bill Baru</PrimaryButton>}>
                             <ul className="space-y-2">
                                 {(openBills ?? []).map((b: any) => (
-                                    <li key={b.id} id={`record-bill-${b.id}`} className="flex items-center justify-between rounded-lg border border-[#E3E8F0] px-3 py-2.5 text-sm">
+                                    <li key={b.id} id={`record-bill-${b.id}`} className="flex items-center justify-between rounded-lg border border-[#E2E8F0] px-3 py-2.5 text-sm">
                                         <div>
-                                            <p className="font-medium text-[#111827]">{b.number} {'\u00b7'} {b.supplier_name}</p>
-                                            <p className="text-xs capitalize text-[#5B6474]">{b.category}{b.voyage_code ? ` {'\u00b7'} ${b.voyage_code}` : ''} {'\u00b7'} jatuh tempo {formatDate(b.due_date)}</p>
+                                            <p className="font-medium text-[#0F172A]">{b.number} {'\u00b7'} {b.supplier_name}</p>
+                                            <p className="text-xs capitalize text-[#5B6B82]">{b.category}{b.voyage_code ? ` {'\u00b7'} ${b.voyage_code}` : ''} {'\u00b7'} jatuh tempo {formatDate(b.due_date)}</p>
                                         </div>
                                         <div className="text-right">
-                                            <p className="font-semibold tabular-nums text-[#111827]">{formatRupiah(b.sisa)}</p>
+                                            <p className="font-semibold tabular-nums text-[#0F172A]">{formatRupiah(b.sisa)}</p>
                                             {canManage && (
                                                 <div className="flex justify-end gap-2 text-xs font-medium">
                                                     <button type="button" onClick={() => { setPayTarget({ kind: 'bill', id: b.id, sisa: b.sisa, label: b.number }); setModal('payBill'); }} className="btn btn-secondary btn-sm">Bayar</button>
@@ -436,18 +652,18 @@ export default function FinanceIndex({
             )}
             {tab === 'jadwal' && (
                 <Card title="Jadwal Pembayaran Mendatang" description="Otomatis dari bill + entri manual."
-                    actions={<><a href="/laporan/export/outstanding" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#111827] hover:border-[#BA0C2F]/40">Export Excel Outstanding</a>{canManage && <PrimaryButton onClick={() => setModal('addSchedule')}><Plus size={14} className="inline me-1" /> Entri Manual</PrimaryButton>}</>}
+                    actions={<><a href="/laporan/export/outstanding" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:border-[#1D4E9E]/40">Ekspor Excel Outstanding</a>{canManage && <PrimaryButton onClick={() => setModal('addSchedule')}><Plus size={14} className="inline me-1" /> Entri Manual</PrimaryButton>}</>}
                 >
-                    <ul className="divide-y divide-[#E3E8F0]">
+                    <ul className="divide-y divide-[#E2E8F0]">
                         {(schedules ?? []).map((s: any) => (
                             <li key={s.id} className="flex items-center justify-between py-2.5 text-sm">
                                 <div>
-                                    <p className="font-medium text-[#111827]">{s.description}</p>
-                                    <p className="text-xs text-[#5B6474]">Jatuh tempo {formatDate(s.due_date)} {'\u00b7'} {s.ref_type}</p>
+                                    <p className="font-medium text-[#0F172A]">{s.description}</p>
+                                    <p className="text-xs text-[#5B6B82]">Jatuh tempo {formatDate(s.due_date)} {'\u00b7'} {s.ref_type}</p>
                                 </div>
                                 <div className="flex items-center gap-3">
                                     <span className="font-semibold tabular-nums">{formatRupiah(s.amount)}</span>
-                                    <Badge tone={STATUS_TONES[s.status] ?? 'neutral'}>{s.status}</Badge>
+                                    <Badge tone={STATUS_TONES[s.status] ?? 'neutral'}>{statusLabel(s.status)}</Badge>
                                     {canManage && (
                                         <div className="flex gap-2 text-xs font-medium">
                                             <button type="button" onClick={() => { setEditTarget(s); editScheduleForm.setData({ due_date: String(s.due_date).slice(0, 10), amount: String(s.amount), description: s.description, status: s.status }); setModal('editSchedule'); }} className="btn btn-secondary btn-sm">Edit</button>
@@ -466,15 +682,15 @@ export default function FinanceIndex({
                     {canManage && <div className="mb-4"><PrimaryButton onClick={() => setModal('po')}><Plus size={14} className="inline me-1" /> Purchase Order Baru</PrimaryButton></div>}
                     <div className="space-y-3">
                         {(pos ?? []).map((po: any) => (
-                            <div key={po.id} id={`record-po-${po.id}`} className="rounded-xl border border-[#E3E8F0] bg-white p-4 shadow-sm">
+                            <div key={po.id} id={`record-po-${po.id}`} className="rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div>
-                                        <p className="font-semibold text-[#111827]">{po.po_number}<span className="ms-2 text-sm font-normal text-[#5B6474]">{'\u2192'} {po.supplier_name}</span></p>
-                                        <p className="text-xs text-[#5B6474]">{formatDate(po.order_date)} {'\u00b7'} {po.dept} {'\u00b7'} {po.vessel_name ?? 'Umum (tanpa unit kapal)'}</p>
+                                        <p className="font-semibold text-[#0F172A]">{po.po_number}<span className="ms-2 text-sm font-normal text-[#5B6B82]">{'\u2192'} {po.supplier_name}</span></p>
+                                        <p className="text-xs text-[#5B6B82]">{formatDate(po.order_date)} {'\u00b7'} {po.dept} {'\u00b7'} {po.vessel_name ?? 'Umum (tanpa unit kapal)'}</p>
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <Badge tone={po.status === 'lunas' ? 'success' : po.status === 'di_bill' ? 'info' : po.status === 'diambil' ? 'warning' : 'neutral'}>{po.status}</Badge>
-                                        <span className="font-semibold tabular-nums text-[#111827]">{formatRupiah(po.subtotal)}</span>
+                                        <span className="font-semibold tabular-nums text-[#0F172A]">{formatRupiah(po.subtotal)}</span>
                                         {canManage && (
                                             <div className="flex gap-2 text-xs font-medium">
                                                 <a href={`/cetak/po/${po.id}`} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">Cetak</a>
@@ -487,8 +703,8 @@ export default function FinanceIndex({
                                 </div>
                                 <Table dataSource={po.items} rowKey="id" pagination={false} size="small" className="mt-3"
                                     columns={[
-                                        { title: 'Barang', dataIndex: 'item_name', key: 'item_name', render: (t: string) => <span className="text-[#111827]">{t}</span> },
-                                        { title: 'Kode', dataIndex: 'item_code', key: 'item_code', render: (t: string) => <span className="text-[#5B6474]">{t ?? '-'}</span> },
+                                        { title: 'Barang', dataIndex: 'item_name', key: 'item_name', render: (t: string) => <span className="text-[#0F172A]">{t}</span> },
+                                        { title: 'Kode', dataIndex: 'item_code', key: 'item_code', render: (t: string) => <span className="text-[#5B6B82]">{t ?? '-'}</span> },
                                         { title: 'Qty', dataIndex: 'qty', key: 'qty', align: 'right' as const, render: (v: number, r: any) => <span className="tabular-nums">{formatNumber(v, 2)} {r.unit ?? ''}</span> },
                                         { title: 'Harga', dataIndex: 'price', key: 'price', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span> },
                                         { title: 'Jumlah', dataIndex: 'amount', key: 'amount', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span> },
@@ -498,8 +714,8 @@ export default function FinanceIndex({
                                 {po.receipt_number && (
                                     <div className="mt-2 rounded-md border border-[#15803D]/30 bg-[#15803D]/5 px-3 py-2 text-xs">
                                         <p className="font-semibold text-[#15803D]">{'\u2713'} Tanda Terima: {po.receipt_number}</p>
-                                        <p className="text-[#5B6474]">{po.receipt_date} {'\u00b7'} {po.received_by ?? '-'}</p>
-                                        {po.receipt_notes && <p className="text-[#5B6474]">{po.receipt_notes}</p>}
+                                        <p className="text-[#5B6B82]">{po.receipt_date} {'\u00b7'} {po.received_by ?? '-'}</p>
+                                        {po.receipt_notes && <p className="text-[#5B6B82]">{po.receipt_notes}</p>}
                                     </div>
                                 )}
                             </div>
@@ -512,10 +728,10 @@ export default function FinanceIndex({
                     <Row gutter={[16, 16]} className="mb-5">
                         {(cashAccounts ?? []).map((c: any) => (
                             <Col xs={24} md={8} key={c.id}>
-                                <div className="rounded-xl border border-[#E3E8F0] bg-white p-4">
-                                    <p className="text-xs uppercase tracking-wide text-[#5B6474]">{c.type} {'\u00b7'} {c.account_number ?? '-'}</p>
-                                    <p className="mt-1 text-lg font-semibold text-[#111827]">{c.name}</p>
-                                    <p className="mt-1 text-2xl font-semibold tabular-nums text-[#BA0C2F]">{formatRupiah(c.balance)}</p>
+                                <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
+                                    <p className="text-xs uppercase tracking-wide text-[#5B6B82]">{c.type} {'\u00b7'} {c.account_number ?? '-'}</p>
+                                    <p className="mt-1 text-lg font-semibold text-[#0F172A]">{c.name}</p>
+                                    <p className="mt-1 text-2xl font-semibold tabular-nums text-[#1D4E9E]">{formatRupiah(c.balance)}</p>
                                 </div>
                             </Col>
                         ))}
@@ -525,12 +741,12 @@ export default function FinanceIndex({
                         <Table dataSource={cashTransactions as any[]} rowKey="id" pagination={false} size="small" scroll={{ x: 1000 }}
                             columns={[
                                 { title: 'Tanggal', dataIndex: 'date', key: 'date', render: (t: string) => formatDate(t) },
-                                { title: 'Akun', dataIndex: 'account_name', key: 'account_name', render: (t: string) => <span className="text-[#5B6474]">{t}</span> },
+                                { title: 'Akun', dataIndex: 'account_name', key: 'account_name', render: (t: string) => <span className="text-[#5B6B82]">{t}</span> },
                                 { title: 'Masuk', dataIndex: 'amount', key: 'masuk', align: 'right' as const, render: (v: number, r: any) => r.direction === 'in' ? <span className="tabular-nums text-[#15803D]">{formatRupiah(v)}</span> : '-' },
-                                { title: 'Keluar', dataIndex: 'amount', key: 'keluar', align: 'right' as const, render: (v: number, r: any) => r.direction === 'out' ? <span className="tabular-nums text-[#BA0C2F]">{formatRupiah(v)}</span> : '-' },
-                                { title: 'Kategori', dataIndex: 'category', key: 'category', render: (t: string) => <span className="capitalize text-[#5B6474]">{t}</span> },
-                                { title: 'Ref', dataIndex: 'reference', key: 'reference', render: (t: string) => <span className="text-[#5B6474]">{t}</span> },
-                                { title: 'Catatan', dataIndex: 'notes', key: 'notes', render: (t: string) => <span className="text-xs text-[#5B6474]">{t}</span> },
+                                { title: 'Keluar', dataIndex: 'amount', key: 'keluar', align: 'right' as const, render: (v: number, r: any) => r.direction === 'out' ? <span className="tabular-nums text-[#1D4E9E]">{formatRupiah(v)}</span> : '-' },
+                                { title: 'Kategori', dataIndex: 'category', key: 'category', render: (t: string) => <span className="capitalize text-[#5B6B82]">{t}</span> },
+                                { title: 'Ref', dataIndex: 'reference', key: 'reference', render: (t: string) => <span className="text-[#5B6B82]">{t}</span> },
+                                { title: 'Catatan', dataIndex: 'notes', key: 'notes', render: (t: string) => <span className="text-xs text-[#5B6B82]">{t}</span> },
                                 { title: 'Kelola', key: 'actions', align: 'right' as const, render: (_: any, r: any) => canManage && (
                                     <div className="flex gap-2 text-xs font-medium">
                                         <button type="button" onClick={() => { setEditTarget(r); editCashForm.setData({ cash_account_id: String(r.cash_account_id), direction: r.direction, amount: String(r.amount), date: String(r.date).slice(0, 10), category: r.category ?? 'lainnya', notes: r.notes ?? '' }); setModal('editCash'); }} className="btn btn-secondary btn-sm">Edit</button>
@@ -557,7 +773,7 @@ export default function FinanceIndex({
                         >
                             <Table dataSource={e.lines.map((l: any, idx: number) => ({ ...l, _idx: idx }))} rowKey="_idx" pagination={false} size="small"
                                 columns={[
-                                    { title: 'Akun', key: 'account', render: (_: any, l: any) => <span className="text-[#111827]">{l.account_code} {'\u00b7'} {l.account_name}</span> },
+                                    { title: 'Akun', key: 'account', render: (_: any, l: any) => <span className="text-[#0F172A]">{l.account_code} {'\u00b7'} {l.account_name}</span> },
                                     { title: 'Debit', key: 'debit', align: 'right' as const, render: (_: any, l: any) => <span className="tabular-nums">{l.debit > 0 ? formatRupiah(l.debit) : ''}</span> },
                                     { title: 'Kredit', key: 'credit', align: 'right' as const, render: (_: any, l: any) => <span className="tabular-nums">{l.credit > 0 ? formatRupiah(l.credit) : ''}</span> },
                                 ]}
@@ -576,7 +792,7 @@ export default function FinanceIndex({
                     <Table dataSource={bbLines as any[]} rowKey="id" pagination={false} size="small"
                         columns={[
                             { title: 'Tanggal', dataIndex: 'entry_date', key: 'entry_date', render: (t: string) => formatDate(t) },
-                            { title: 'Memo', dataIndex: 'memo', key: 'memo', render: (t: string) => <span className="text-[#5B6474]">{t}</span> },
+                            { title: 'Memo', dataIndex: 'memo', key: 'memo', render: (t: string) => <span className="text-[#5B6B82]">{t}</span> },
                             { title: 'Debit', dataIndex: 'debit', key: 'debit', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{v > 0 ? formatRupiah(v) : ''}</span> },
                             { title: 'Kredit', dataIndex: 'credit', key: 'credit', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{v > 0 ? formatRupiah(v) : ''}</span> },
                         ]}
@@ -589,8 +805,8 @@ export default function FinanceIndex({
                 >
                     <div className="space-y-2 text-sm">
                         {(revenues ?? []).map((r: any) => (
-                            <div key={r.code} className="flex justify-between border-b border-[#E3E8F0] py-2">
-                                <span className="text-[#5B6474]">{r.code} {'\u00b7'} {r.name}</span>
+                            <div key={r.code} className="flex justify-between border-b border-[#E2E8F0] py-2">
+                                <span className="text-[#5B6B82]">{r.code} {'\u00b7'} {r.name}</span>
                                 <span className="tabular-nums text-[#15803D]">{formatRupiah(r.amount)}</span>
                             </div>
                         ))}
@@ -598,15 +814,15 @@ export default function FinanceIndex({
                             <span>Total Pendapatan</span><span className="tabular-nums text-[#15803D]">{formatRupiah(pendapatan)}</span>
                         </div>
                         {(expenses ?? []).map((x: any) => (
-                            <div key={x.code} className="flex justify-between border-b border-[#E3E8F0] py-2">
-                                <span className="text-[#5B6474]">{x.code} {'\u00b7'} {x.name}</span>
-                                <span className="tabular-nums text-[#BA0C2F]">{formatRupiah(x.amount)}</span>
+                            <div key={x.code} className="flex justify-between border-b border-[#E2E8F0] py-2">
+                                <span className="text-[#5B6B82]">{x.code} {'\u00b7'} {x.name}</span>
+                                <span className="tabular-nums text-[#1D4E9E]">{formatRupiah(x.amount)}</span>
                             </div>
                         ))}
                         <div className="flex justify-between py-2 text-base font-semibold">
-                            <span>Total Beban</span><span className="tabular-nums text-[#BA0C2F]">{formatRupiah(beban)}</span>
+                            <span>Total Beban</span><span className="tabular-nums text-[#1D4E9E]">{formatRupiah(beban)}</span>
                         </div>
-                        <div className={classNames('mt-3 flex justify-between rounded-xl p-4 text-lg font-bold', pendapatan - beban >= 0 ? 'bg-[#15803D]/10 text-[#15803D]' : 'bg-[#BA0C2F]/10 text-[#BA0C2F]')}>
+                        <div className={classNames('mt-3 flex justify-between rounded-xl p-4 text-lg font-bold', pendapatan - beban >= 0 ? 'bg-[#15803D]/10 text-[#15803D]' : 'bg-[#1D4E9E]/10 text-[#1D4E9E]')}>
                             <span>{pendapatan - beban >= 0 ? 'Laba Bersih' : 'Rugi Bersih'}</span>
                             <span className="tabular-nums">{formatRupiah(pendapatan - beban)}</span>
                         </div>
@@ -621,13 +837,13 @@ export default function FinanceIndex({
                         const total = rows.reduce((s: number, r: any) => s + r.balance, 0);
                         return (
                             <div key={type} className="mb-5">
-                                <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[#5B6474]">
+                                <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[#5B6B82]">
                                     {type === 'asset' ? 'Aset' : type === 'liability' ? 'Kewajiban' : 'Ekuitas'}
                                 </h3>
                                 {rows.map((r: any) => (
-                                    <div key={r.code} className="flex justify-between border-b border-[#E3E8F0] py-1.5 text-sm">
-                                        <span className="text-[#5B6474]">{r.code} {'\u00b7'} {r.name}</span>
-                                        <span className="tabular-nums text-[#111827]">{formatRupiah(r.balance)}</span>
+                                    <div key={r.code} className="flex justify-between border-b border-[#E2E8F0] py-1.5 text-sm">
+                                        <span className="text-[#5B6B82]">{r.code} {'\u00b7'} {r.name}</span>
+                                        <span className="tabular-nums text-[#0F172A]">{formatRupiah(r.balance)}</span>
                                     </div>
                                 ))}
                                 <div className="mt-1 flex justify-between py-1.5 text-sm font-semibold">
@@ -636,9 +852,9 @@ export default function FinanceIndex({
                             </div>
                         );
                     })}
-                    <div className="rounded-xl bg-[#F5F7FA] p-4 text-sm">
+                    <div className="rounded-xl bg-[#F3F6FA] p-4 text-sm">
                         <div className="flex justify-between font-semibold"><span>Laba Berjalan Tahun Ini</span><span className="tabular-nums">{formatRupiah(labaBerjalan)}</span></div>
-                        <p className="mt-1 text-xs text-[#5B6474]">Aset = Kewajiban + Ekuitas + Laba Ditahan (implementasi ringkas).</p>
+                        <p className="mt-1 text-xs text-[#5B6B82]">Aset = Kewajiban + Ekuitas + Laba Ditahan (implementasi ringkas).</p>
                     </div>
                 </Card>
             )}
@@ -647,13 +863,13 @@ export default function FinanceIndex({
                 <Card title="Project P&L - Per Voyage/Job" description="Pendapatan invoice tag \u2212 biaya (bill + BBM) per perjalanan.">
                     <Table dataSource={projectPL as any[]} rowKey="id" pagination={false} size="small" scroll={{ x: 1000 }}
                         columns={[
-                            { title: 'Kode', dataIndex: 'voyage_code', key: 'voyage_code', render: (t: string) => <span className="font-medium text-[#111827]">{t}</span> },
-                            { title: 'Kapal', dataIndex: 'vessel_name', key: 'vessel_name', render: (t: string) => <span className="text-[#5B6474]">{t}</span> },
-                            { title: 'Rute', dataIndex: 'route', key: 'route', render: (t: string) => <span className="text-[#5B6474]">{t}</span> },
+                            { title: 'Kode', dataIndex: 'voyage_code', key: 'voyage_code', render: (t: string) => <span className="font-medium text-[#0F172A]">{t}</span> },
+                            { title: 'Kapal', dataIndex: 'vessel_name', key: 'vessel_name', render: (t: string) => <span className="text-[#5B6B82]">{t}</span> },
+                            { title: 'Rute', dataIndex: 'route', key: 'route', render: (t: string) => <span className="text-[#5B6B82]">{t}</span> },
                             { title: 'Pendapatan', dataIndex: 'income', key: 'income', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span> },
                             { title: 'Biaya', dataIndex: 'cost', key: 'cost', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span> },
-                            { title: 'Profit', dataIndex: 'profit', key: 'profit', align: 'right' as const, render: (v: number) => <span className={classNames('font-semibold tabular-nums', v >= 0 ? 'text-[#15803D]' : 'text-[#BA0C2F]')}>{formatRupiah(v)}</span> },
-                            { title: 'Margin', dataIndex: 'margin', key: 'margin', align: 'right' as const, render: (v: number | null) => <span className="tabular-nums text-[#5B6474]">{v !== null ? `${v}%` : '-'}</span> },
+                            { title: 'Profit', dataIndex: 'profit', key: 'profit', align: 'right' as const, render: (v: number) => <span className={classNames('font-semibold tabular-nums', v >= 0 ? 'text-[#15803D]' : 'text-[#1D4E9E]')}>{formatRupiah(v)}</span> },
+                            { title: 'Margin', dataIndex: 'margin', key: 'margin', align: 'right' as const, render: (v: number | null) => <span className="tabular-nums text-[#5B6B82]">{v !== null ? `${v}%` : '-'}</span> },
                         ]}
                     />
                 </Card>
@@ -668,14 +884,14 @@ export default function FinanceIndex({
                                 actions={<a href={`/keuangan/pajak/efaktur?period=${pajakPeriod}`}><Button size="small" icon={<FileText size={13} />}>Ekspor e-Faktur CSV</Button></a>}
                             >
                                 <div className="space-y-2 text-sm">
-                                    <div className="flex justify-between border-b border-[#E3E8F0] py-2"><span className="text-[#5B6474]">PPN Keluaran (12% × DPP 11/12)</span><span className="tabular-nums">{formatRupiah(ppnKeluaran)}</span></div>
-                                    <div className="flex justify-between border-b border-[#E3E8F0] py-2"><span className="text-[#5B6474]">PPN Masukan</span><span className="tabular-nums">{formatRupiah(ppnMasukan)}</span></div>
-                                    <div className="flex justify-between py-2 font-semibold"><span>Net (Setor / Refund)</span><span className={classNames('tabular-nums', (ppnNet ?? 0) >= 0 ? 'text-[#BA0C2F]' : 'text-[#15803D]')}>{formatRupiah(ppnNet)}</span></div>
+                                    <div className="flex justify-between border-b border-[#E2E8F0] py-2"><span className="text-[#5B6B82]">PPN Keluaran (12% × DPP 11/12)</span><span className="tabular-nums">{formatRupiah(ppnKeluaran)}</span></div>
+                                    <div className="flex justify-between border-b border-[#E2E8F0] py-2"><span className="text-[#5B6B82]">PPN Masukan</span><span className="tabular-nums">{formatRupiah(ppnMasukan)}</span></div>
+                                    <div className="flex justify-between py-2 font-semibold"><span>Net (Setor / Refund)</span><span className={classNames('tabular-nums', (ppnNet ?? 0) >= 0 ? 'text-[#1D4E9E]' : 'text-[#15803D]')}>{formatRupiah(ppnNet)}</span></div>
                                 </div>
                             </Card>
                             <Card title="PPh 23 Terkutip (Customer)">
-                                <p className="text-2xl font-semibold tabular-nums text-[#111827]">{formatRupiah(pph23Kutip)}</p>
-                                <p className="text-xs text-[#5B6474]">Ditahan customer, dicatat sebagai kewajiban pajak.</p>
+                                <p className="text-2xl font-semibold tabular-nums text-[#0F172A]">{formatRupiah(pph23Kutip)}</p>
+                                <p className="text-xs text-[#5B6B82]">Ditahan customer, dicatat sebagai kewajiban pajak.</p>
                             </Card>
                         </div>
                     </Col>
@@ -683,13 +899,13 @@ export default function FinanceIndex({
                         <Card title="Buku Pajak Ringkas (PPh 21/23/4(2))">
                             <Table dataSource={withholdings as any[]} rowKey="id" pagination={false} size="small" scroll={{ x: 1100 }}
                                 columns={[
-                                    { title: 'Jenis', dataIndex: 'type', key: 'type', render: (t: string) => <span className="font-medium uppercase text-[#111827]">{t}</span> },
+                                    { title: 'Jenis', dataIndex: 'type', key: 'type', render: (t: string) => <span className="font-medium uppercase text-[#0F172A]">{t}</span> },
                                     { title: 'Tanggal', dataIndex: 'date', key: 'date', render: (t: string) => formatDate(t) },
                                     { title: 'Dasar', dataIndex: 'base_amount', key: 'base_amount', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span> },
                                     { title: 'Tarif', dataIndex: 'rate', key: 'rate', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{v}%</span> },
-                                    { title: 'Pajak', dataIndex: 'tax_amount', key: 'tax_amount', align: 'right' as const, render: (v: number) => <span className="font-semibold tabular-nums text-[#BA0C2F]">{formatRupiah(v)}</span> },
-                                    { title: 'Lawan Transaksi', dataIndex: 'counterparty', key: 'counterparty', render: (t: string) => <span className="text-[#5B6474]">{t}</span> },
-                                    { title: 'Status', dataIndex: 'status', key: 'status', render: (s: string) => <Badge tone={STATUS_TONES[s] ?? 'neutral'}>{s}</Badge> },
+                                    { title: 'Pajak', dataIndex: 'tax_amount', key: 'tax_amount', align: 'right' as const, render: (v: number) => <span className="font-semibold tabular-nums text-[#1D4E9E]">{formatRupiah(v)}</span> },
+                                    { title: 'Lawan Transaksi', dataIndex: 'counterparty', key: 'counterparty', render: (t: string) => <span className="text-[#5B6B82]">{t}</span> },
+                                    { title: 'Status', dataIndex: 'status', key: 'status', render: (s: string) => <Badge tone={STATUS_TONES[s] ?? 'neutral'}>{statusLabel(s)}</Badge> },
                                     { title: '', key: 'actions', align: 'right' as const, render: (_: any, r: any) => canManage && r.status === 'tercatat' && <button type="button" onClick={() => router.post(`/keuangan/pajak/${r.id}/setor`, {}, { preserveScroll: true })} className="btn btn-secondary btn-sm">Setor {'\u2192'}</button> },
                                 ]}
                             />
@@ -724,9 +940,9 @@ export default function FinanceIndex({
                         </div>
 
                         {(payrollEntries ?? []).length === 0 ? (
-                            <div className="rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] px-4 py-8 text-center">
-                                <p className="text-sm font-medium text-[#111827]">Belum ada slip disetujui untuk periode {payrollMonth}</p>
-                                <p className="mt-1 text-xs text-[#5B6474]">
+                            <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-4 py-8 text-center">
+                                <p className="text-sm font-medium text-[#0F172A]">Belum ada slip disetujui untuk periode {payrollMonth}</p>
+                                <p className="mt-1 text-xs text-[#5B6B82]">
                                     {payrollPeriod?.status === 'posted'
                                         ? `Periode ${payrollMonth} sudah diposting.`
                                         : 'Generate & setujui slip di modul Payroll terlebih dahulu, lalu kembali ke tab ini untuk pembayaran.'}
@@ -742,25 +958,25 @@ export default function FinanceIndex({
                                     pagination={(payrollEntries ?? []).length > 12 ? { pageSize: 12, showSizeChanger: false } : false}
                                     scroll={{ x: 1120 }}
                                     columns={[
-                                        { title: 'ID', dataIndex: 'id', key: 'id', width: 64, render: (v: number) => <span className="font-mono text-xs text-[#5B6474]">#{v}</span> },
+                                        { title: 'ID', dataIndex: 'id', key: 'id', width: 64, render: (v: number) => <span className="font-mono text-xs text-[#5B6B82]">#{v}</span> },
                                         {
                                             title: 'Pekerja', key: 'person',
                                             render: (_: any, r: any) => (
                                                 <div>
-                                                    <p className="font-medium text-[#111827]">{r.person_name}</p>
-                                                    <p className="text-xs text-[#5B6474]">{r.category} · {r.employment_type}</p>
+                                                    <p className="font-medium text-[#0F172A]">{r.person_name}</p>
+                                                    <p className="text-xs text-[#5B6B82]">{r.category} · {r.employment_type}</p>
                                                 </div>
                                             ),
                                         },
                                         { title: 'Tipe', dataIndex: 'type', key: 'type', render: (t: string) => <Badge tone={t === 'THR' ? 'warning' : t === 'Bonus' ? 'info' : 'neutral'}>{t ?? 'Gaji'}</Badge> },
-                                        { title: 'Gaji Bersih', dataIndex: 'total', key: 'total', align: 'right' as const, render: (v: number) => <span className="font-semibold tabular-nums text-[#111827]">{formatRupiah(v)}</span> },
-                                        { title: 'PPh 21', dataIndex: 'pph21', key: 'pph21', align: 'right' as const, render: (v: number) => <span className="tabular-nums text-[#5B6474]">{formatRupiah(v)}</span> },
-                                        { title: 'BPJS', key: 'bpjs', align: 'right' as const, render: (_: any, r: any) => <span className="tabular-nums text-[#5B6474]">{formatRupiah(Number(r.bpjs_kes_kar ?? 0) + Number(r.bpjs_tk_kar ?? 0))}</span> },
+                                        { title: 'Gaji Bersih', dataIndex: 'total', key: 'total', align: 'right' as const, render: (v: number) => <span className="font-semibold tabular-nums text-[#0F172A]">{formatRupiah(v)}</span> },
+                                        { title: 'PPh 21', dataIndex: 'pph21', key: 'pph21', align: 'right' as const, render: (v: number) => <span className="tabular-nums text-[#5B6B82]">{formatRupiah(v)}</span> },
+                                        { title: 'BPJS', key: 'bpjs', align: 'right' as const, render: (_: any, r: any) => <span className="tabular-nums text-[#5B6B82]">{formatRupiah(Number(r.bpjs_kes_kar ?? 0) + Number(r.bpjs_tk_kar ?? 0))}</span> },
                                         { title: 'Status', dataIndex: 'status', key: 'status', render: (s: string) => <Badge tone={s === 'Dibayar' ? 'success' : 'warning'}>{s}</Badge> },
                                         {
                                             title: 'Dibayar', key: 'paid',
                                             render: (_: any, r: any) => r.paid_at
-                                                ? <span className="text-xs text-[#5B6474]">{formatDate(r.paid_at)}{r.paid_method ? ` · ${r.paid_method}` : ''}{r.paid_ref ? ` · ${r.paid_ref}` : ''}</span>
+                                                ? <span className="text-xs text-[#5B6B82]">{formatDate(r.paid_at)}{r.paid_method ? ` · ${r.paid_method}` : ''}{r.paid_ref ? ` · ${r.paid_ref}` : ''}</span>
                                                 : <span className="text-xs text-[#9AA3B2]">-</span>,
                                         },
                                         {
@@ -782,7 +998,7 @@ export default function FinanceIndex({
                                                     >
                                                         Bayar
                                                     </PrimaryButton>
-                                                ) : <span className="text-xs text-[#5B6474]">Menunggu Finance</span>)
+                                                ) : <span className="text-xs text-[#5B6B82]">Menunggu Finance</span>)
                                                 : <span className="text-xs text-[#15803D]">Sudah dibayar</span>,
                                         },
                                     ]}
@@ -823,31 +1039,31 @@ export default function FinanceIndex({
                         }
                     >
                         {(rabBudgets ?? []).length === 0 ? (
-                            <div className="rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] px-4 py-8 text-center">
-                                <p className="text-sm font-medium text-[#111827]">Belum ada RAB untuk periode {rabPeriod}</p>
-                                <p className="mt-1 text-xs text-[#5B6474]">Tambahkan anggaran per akun beban, lalu bandingkan dengan realisasi jurnal.</p>
+                            <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-4 py-8 text-center">
+                                <p className="text-sm font-medium text-[#0F172A]">Belum ada RAB untuk periode {rabPeriod}</p>
+                                <p className="mt-1 text-xs text-[#5B6B82]">Tambahkan anggaran per akun beban, lalu bandingkan dengan realisasi jurnal.</p>
                             </div>
                         ) : (
                             <div className="space-y-4">
                                 {(rabBudgets as any[]).map((b) => (
-                                    <div key={b.id} className="rounded-xl border border-[#E3E8F0]">
-                                        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E3E8F0] bg-[#F8FAFC] px-4 py-3">
+                                    <div key={b.id} className="rounded-xl border border-[#E2E8F0]">
+                                        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
                                             <div>
-                                                <p className="text-sm font-semibold text-[#111827]">{b.name}</p>
-                                                <p className="text-xs text-[#5B6474]">Periode {b.period}{b.notes ? ` · ${b.notes}` : ''}</p>
+                                                <p className="text-sm font-semibold text-[#0F172A]">{b.name}</p>
+                                                <p className="text-xs text-[#5B6B82]">Periode {b.period}{b.notes ? ` · ${b.notes}` : ''}</p>
                                             </div>
                                             <div className="flex flex-wrap items-center gap-3">
                                                 <div className="text-right">
-                                                    <p className="text-[11px] text-[#5B6474]">Anggaran</p>
-                                                    <p className="font-mono text-sm font-semibold tabular-nums text-[#111827]">{formatRupiah(b.total)}</p>
+                                                    <p className="text-[11px] text-[#5B6B82]">Anggaran</p>
+                                                    <p className="font-mono text-sm font-semibold tabular-nums text-[#0F172A]">{formatRupiah(b.total)}</p>
                                                 </div>
                                                 <div className="text-right">
-                                                    <p className="text-[11px] text-[#5B6474]">Realisasi</p>
-                                                    <p className="font-mono text-sm font-semibold tabular-nums text-[#00205B]">{formatRupiah(b.real)}</p>
+                                                    <p className="text-[11px] text-[#5B6B82]">Realisasi</p>
+                                                    <p className="font-mono text-sm font-semibold tabular-nums text-[#0B223D]">{formatRupiah(b.real)}</p>
                                                 </div>
                                                 <div className="text-right">
-                                                    <p className="text-[11px] text-[#5B6474]">Sisa</p>
-                                                    <p className={`font-mono text-sm font-semibold tabular-nums ${b.remain < 0 ? 'text-[#BA0C2F]' : 'text-[#15803D]'}`}>{formatRupiah(b.remain)}</p>
+                                                    <p className="text-[11px] text-[#5B6B82]">Sisa</p>
+                                                    <p className={`font-mono text-sm font-semibold tabular-nums ${b.remain < 0 ? 'text-[#1D4E9E]' : 'text-[#15803D]'}`}>{formatRupiah(b.remain)}</p>
                                                 </div>
                                                 {canManage && (
                                                     <div className="flex gap-1.5">
@@ -880,11 +1096,11 @@ export default function FinanceIndex({
                                                 size="small"
                                                 pagination={false}
                                                 columns={[
-                                                    { title: 'Akun', key: 'account', render: (_: any, l: any) => <span className="font-mono text-xs text-[#5B6474]">{l.account_code} · {l.account_name}</span> },
+                                                    { title: 'Akun', key: 'account', render: (_: any, l: any) => <span className="font-mono text-xs text-[#5B6B82]">{l.account_code} · {l.account_name}</span> },
                                                     { title: 'Uraian', dataIndex: 'description', key: 'description', render: (v: string) => v || '-' },
                                                     { title: 'Anggaran', dataIndex: 'amount', key: 'amount', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span> },
                                                     { title: 'Realisasi', dataIndex: 'real', key: 'real', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span> },
-                                                    { title: 'Sisa', dataIndex: 'remain', key: 'remain', align: 'right' as const, render: (v: number) => <span className={v < 0 ? 'font-semibold tabular-nums text-[#BA0C2F]' : 'tabular-nums text-[#111827]'}>{formatRupiah(v)}</span> },
+                                                    { title: 'Sisa', dataIndex: 'remain', key: 'remain', align: 'right' as const, render: (v: number) => <span className={v < 0 ? 'font-semibold tabular-nums text-[#1D4E9E]' : 'tabular-nums text-[#0F172A]'}>{formatRupiah(v)}</span> },
                                                 ]}
                                             />
                                         </div>
@@ -905,11 +1121,11 @@ export default function FinanceIndex({
                         {canManage ? (
                             <div className="flex flex-wrap items-end gap-3">
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Periode</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Periode</label>
                                     <Input type="month" className="w-44" value={closingPeriod} onChange={(e) => setClosingPeriod(e.target.value)} />
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jenis Tutup Buku</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jenis Tutup Buku</label>
                                     <Select
                                         className="w-44"
                                         value={closingType}
@@ -932,10 +1148,10 @@ export default function FinanceIndex({
                                 </PrimaryButton>
                             </div>
                         ) : (
-                            <p className="text-sm text-[#5B6474]">Hanya Finance / Direktur yang dapat menutup atau membuka periode.</p>
+                            <p className="text-sm text-[#5B6B82]">Hanya Finance / Direktur yang dapat menutup atau membuka periode.</p>
                         )}
                         {(closedPeriods ?? []).length > 0 && (
-                            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-[#5B6474]">
+                            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-[#5B6B82]">
                                 <span>Periode terkunci:</span>
                                 {(closedPeriods as any[]).map((p: any, i: number) => (
                                     <Badge key={i} tone="danger">{p.type === 'year' ? `Tahun ${String(p.period).slice(0, 4)}` : p.period}</Badge>
@@ -946,7 +1162,7 @@ export default function FinanceIndex({
 
                     <Card title="Riwayat Tutup Buku" description="Arsip snapshot kondisi keuangan saat periode ditutup.">
                         {(periodClosures ?? []).length === 0 ? (
-                            <p className="text-sm text-[#5B6474]">Belum ada arsip tutup buku.</p>
+                            <p className="text-sm text-[#5B6B82]">Belum ada arsip tutup buku.</p>
                         ) : (
                             <div className="overflow-x-auto">
                                 <Table
@@ -956,10 +1172,10 @@ export default function FinanceIndex({
                                     pagination={false}
                                     scroll={{ x: 960 }}
                                     columns={[
-                                        { title: 'Periode', dataIndex: 'period', key: 'period', render: (v: string, r: any) => <span className="font-medium text-[#111827]">{r.type === 'year' ? `Tahun ${String(v).slice(0, 4)}` : v}</span> },
+                                        { title: 'Periode', dataIndex: 'period', key: 'period', render: (v: string, r: any) => <span className="font-medium text-[#0F172A]">{r.type === 'year' ? `Tahun ${String(v).slice(0, 4)}` : v}</span> },
                                         { title: 'Jenis', dataIndex: 'type', key: 'type', render: (v: string) => <Badge tone={v === 'year' ? 'info' : 'neutral'}>{v === 'year' ? 'Tahun' : 'Bulan'}</Badge> },
                                         { title: 'Status', dataIndex: 'status', key: 'status', render: (v: string) => <Badge tone={v === 'closed' ? 'success' : 'warning'}>{v === 'closed' ? 'Terkunci' : 'Dibuka'}</Badge> },
-                                        { title: 'Ditutup', key: 'closed', render: (_: any, r: any) => <span className="text-xs text-[#5B6474]">{r.closed_at ? formatDateTime(r.closed_at) : '-'}{r.closed_by ? ` · ${r.closed_by}` : ''}</span> },
+                                        { title: 'Ditutup', key: 'closed', render: (_: any, r: any) => <span className="text-xs text-[#5B6B82]">{r.closed_at ? formatDateTime(r.closed_at) : '-'}{r.closed_by ? ` · ${r.closed_by}` : ''}</span> },
                                         { title: 'Laba Periode', key: 'laba', align: 'right' as const, render: (_: any, r: any) => <span className="tabular-nums">{formatRupiah(r.snapshot?.labaRugi?.labaPeriode ?? 0)}</span> },
                                         { title: 'Kas & Bank', key: 'kas', align: 'right' as const, render: (_: any, r: any) => <span className="tabular-nums">{formatRupiah(r.snapshot?.kasBank?.total ?? 0)}</span> },
                                         {
@@ -990,10 +1206,10 @@ export default function FinanceIndex({
                         <Card title="Aset Tetap" actions={canManage && <PrimaryButton onClick={() => setModal('addAsset')}><Plus size={14} className="inline me-1" /> Aset Baru</PrimaryButton>}>
                             <Table dataSource={assets as any[]} rowKey="id" pagination={false} size="small" scroll={{ x: 1000 }}
                                 columns={[
-                                    { title: 'Nama', dataIndex: 'name', key: 'name', render: (t: string) => <span className="font-medium text-[#111827]">{t}</span> },
-                                    { title: 'Kategori', dataIndex: 'category', key: 'category', render: (t: string) => <span className="capitalize text-[#5B6474]">{t}</span> },
+                                    { title: 'Nama', dataIndex: 'name', key: 'name', render: (t: string) => <span className="font-medium text-[#0F172A]">{t}</span> },
+                                    { title: 'Kategori', dataIndex: 'category', key: 'category', render: (t: string) => <span className="capitalize text-[#5B6B82]">{t}</span> },
                                     { title: 'Perolehan', dataIndex: 'acquisition_cost', key: 'acquisition_cost', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span> },
-                                    { title: 'Umur', dataIndex: 'useful_life_months', key: 'useful_life_months', render: (v: number) => <span className="text-[#5B6474]">{v} bln</span> },
+                                    { title: 'Umur', dataIndex: 'useful_life_months', key: 'useful_life_months', render: (v: number) => <span className="text-[#5B6B82]">{v} bln</span> },
                                     { title: 'Akum. Susut', key: 'accumulated_depreciation', align: 'right' as const, render: (_: any, r: any) => <span className="tabular-nums">{formatRupiah(r.accumulated_depreciation)}</span> },
                                     { title: 'Nilai Buku', key: 'book_value', align: 'right' as const, render: (_: any, r: any) => <span className="font-semibold tabular-nums">{formatRupiah(r.acquisition_cost - r.accumulated_depreciation)}</span> },
                                     { title: 'Kelola', key: 'actions', render: (_: any, r: any) => canManage && (
@@ -1007,31 +1223,104 @@ export default function FinanceIndex({
                         </Card>
                     </Col>
                     <Col xs={24} xl={8}>
-                        <Card title="Penyusutan" description="Straight-line bulanan {'\u2192'} jurnal otomatis.">
-                            {canManage && <PrimaryButton onClick={() => router.post('/keuangan/depreciation', {}, { preserveScroll: true })}>Generate Penyusutan Periode Berjalan</PrimaryButton>}
-                            <p className="mt-3 text-xs text-[#5B6474]">Debit 5500 Beban Penyusutan {'\u00b7'} Kredit 1399 Akumulasi Penyusutan.</p>
+                        <Card title="Penyusutan" description="Penyusutan garis lurus bulanan, otomatis menjadi jurnal.">
+                            {canManage && <PrimaryButton onClick={() => router.post('/keuangan/depreciation', {}, { preserveScroll: true })}>Hitung Penyusutan Periode Berjalan</PrimaryButton>}
+                            <p className="mt-3 text-xs text-[#5B6B82]">Debit 5500 Beban Penyusutan {'\u00b7'} Kredit 1399 Akumulasi Penyusutan.</p>
                         </Card>
                     </Col>
                 </Row>
             )}
 
             {tab === 'akun' && (
-                <Card title="Bagan Akun (COA)" actions={canManage && <PrimaryButton onClick={() => setModal('addAccount')}><Plus size={14} className="inline me-1" /> Akun Baru</PrimaryButton>}>
-                    <Table dataSource={accounts as any[]} rowKey="id" pagination={false} size="small" scroll={{ x: 800 }}
+                <>
+                <FilterPanel
+                    title="Cari Akun"
+                    hint="Cari berdasarkan kode, nama, atau tipe akun"
+                    activeCount={accountQuery.trim() ? 1 : 0}
+                    onReset={() => setAccountQuery('')}
+                    actions={canManage ? (
+                        <PrimaryButton onClick={() => setModal('addAccount')}>
+                            <Plus size={14} className="inline me-1" /> Akun Baru
+                        </PrimaryButton>
+                    ) : undefined}
+                >
+                    <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                        <FilterField label="Kata kunci">
+                            <Input
+                                allowClear
+                                value={accountQuery}
+                                onChange={(e) => setAccountQuery(e.target.value)}
+                                prefix={<Search size={15} className="text-[#8796AA]" />}
+                                placeholder="Kode, nama, atau tipe akun…"
+                                className="w-full"
+                                aria-label="Cari akun"
+                            />
+                        </FilterField>
+                        <p className="text-xs text-[#5B6B82] sm:pb-2.5 sm:text-right">
+                            {formatNumber(filteredAccounts.length)} dari {formatNumber((accounts ?? []).length)} akun
+                        </p>
+                    </div>
+                </FilterPanel>
+                <Card title="Bagan Akun (COA)">
+                    <Table dataSource={accountTreeRows} rowKey="key" pagination={false} size="small" scroll={{ x: 860 }}
+                        locale={{ emptyText: accountQuery ? 'Akun tidak ditemukan.' : 'Belum ada akun.' }}
+                        rowClassName={(r: any) => (r.kind === 'group' ? 'bg-[#F8FAFC]' : '')}
                         columns={[
-                            { title: 'Kode', dataIndex: 'code', key: 'code', render: (t: string) => <span className="font-mono text-[#111827]">{t}</span> },
-                            { title: 'Nama', dataIndex: 'name', key: 'name', render: (t: string) => <span className="text-[#111827]">{t}</span> },
-                            { title: 'Tipe', dataIndex: 'type', key: 'type', render: (t: string) => <span className="capitalize text-[#5B6474]">{t}</span> },
-                            { title: 'Normal', dataIndex: 'normal_balance', key: 'normal_balance', render: (t: string) => <span className="capitalize text-[#5B6474]">{t}</span> },
-                            { title: 'Kelola', key: 'actions', render: (_: any, r: any) => canManage && (
-                                <div className="flex gap-2 text-xs font-medium">
-                                    <button type="button" onClick={() => { setEditTarget(r); editAccountForm.setData({ code: r.code, name: r.name, type: r.type }); setModal('editAccount'); }} className="btn btn-secondary btn-sm">Edit</button>
-                                    <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/akun/${r.id}`, label: `akun ${r.code} - ${r.name}` })} className="btn btn-secondary btn-sm">Hapus</button>
-                                </div>
-                            ) },
+                            {
+                                title: 'Kode & Nama Akun', key: 'account', width: 400,
+                                onCell: (r: any) => ({ colSpan: r.kind === 'group' ? 4 : 1 }),
+                                render: (_: any, r: any) => {
+                                    if (r.kind === 'group') {
+                                        return (
+                                            <div className="flex items-center gap-2 py-0.5">
+                                                <span className="font-mono text-sm font-bold text-[#1D4E9E]">{r.groupCode}</span>
+                                                <span className="text-xs text-[#8796AA]">· {formatNumber(r.count)} akun</span>
+                                            </div>
+                                        );
+                                    }
+                                    return (
+                                        <div className="flex items-center whitespace-nowrap">
+                                            <span aria-hidden="true" className="select-none whitespace-pre font-mono text-xs leading-6 text-[#94A3B8]">{r.prefix}</span>
+                                            <span className="font-mono text-[13px] font-medium text-[#1D4E9E]">{r.account.code}</span>
+                                            <span className="ml-2.5 text-[#0F172A]">{r.account.name}</span>
+                                        </div>
+                                    );
+                                },
+                            },
+                            {
+                                title: 'Tipe', key: 'type', width: 130,
+                                onCell: (r: any) => ({ colSpan: r.kind === 'group' ? 0 : 1 }),
+                                render: (_: any, r: any) => (
+                                    r.kind === 'group' ? null : (
+                                        <Badge tone="neutral">{ACCOUNT_TYPE_LABELS[r.account.type] ?? r.account.type}</Badge>
+                                    )
+                                ),
+                            },
+                            {
+                                title: 'Saldo Normal', key: 'normal_balance', width: 130,
+                                onCell: (r: any) => ({ colSpan: r.kind === 'group' ? 0 : 1 }),
+                                render: (_: any, r: any) => (
+                                    r.kind === 'group' ? null : (
+                                        <span className="text-xs text-[#5B6B82]">
+                                            {r.account.normal_balance === 'credit' ? 'Kredit' : 'Debit'}
+                                        </span>
+                                    )
+                                ),
+                            },
+                            {
+                                title: 'Kelola', key: 'actions', align: 'right' as const, width: 150,
+                                onCell: (r: any) => ({ colSpan: r.kind === 'group' ? 0 : 1 }),
+                                render: (_: any, r: any) => (canManage && r.kind === 'account' ? (
+                                    <div className="flex justify-end gap-2 text-xs font-medium">
+                                        <button type="button" onClick={() => { setEditTarget(r.account); editAccountForm.setData({ code: r.account.code, name: r.account.name, type: r.account.type }); setModal('editAccount'); }} className="btn btn-secondary btn-sm">Edit</button>
+                                        <button type="button" onClick={() => setConfirmDel({ url: `/keuangan/akun/${r.account.id}`, label: `akun ${r.account.code} - ${r.account.name}` })} className="btn btn-secondary btn-sm">Hapus</button>
+                                    </div>
+                                ) : null),
+                            },
                         ]}
                     />
                 </Card>
+                </>
             )}
 
             {/* ===== MODALS ===== */}
@@ -1052,35 +1341,35 @@ export default function FinanceIndex({
                     <FormErrors errors={invoiceForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Customer *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Customer *</label>
                             <Select className="mt-1 w-full" value={invoiceForm.data.customer_id || undefined} onChange={(v) => invoiceForm.setData('customer_id', v)} placeholder="Pilih customer"
                                 options={(customers ?? []).map((c: any) => ({ value: String(c.id), label: c.name }))}
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tertaut Voyage (Project P&L)</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tertaut Voyage (Project P&L)</label>
                             <Select className="mt-1 w-full" value={invoiceForm.data.voyage_id || undefined} onChange={(v) => invoiceForm.setData('voyage_id', v)} placeholder="Tanpa voyage" allowClear
                                 options={(voyagesList ?? []).map((v: any) => ({ value: String(v.id), label: `${v.voyage_code} (${v.origin} → ${v.destination})` }))}
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tanggal *</label>
                             <Input type="date" className="mt-1 w-full" value={invoiceForm.data.issue_date} onChange={(e) => invoiceForm.setData('issue_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Jatuh Tempo</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Jatuh Tempo</label>
                             <Input type="date" className="mt-1 w-full" value={invoiceForm.data.due_date} onChange={(e) => invoiceForm.setData('due_date', e.target.value)} />
                         </div>
                     </div>
 
                     <div className="mt-5">
                         <div className="flex items-center justify-between gap-2">
-                            <label className="text-xs font-medium text-[#5B6474]">Item (towing / sewa tongkang / tiket)</label>
-                            <button type="button" onClick={() => invoiceForm.setData('items', [...invoiceForm.data.items, { description: 'Tiket Penumpang', qty: '1', price: '185000', kind: 'jasa' }])} className="text-xs font-medium text-[#BA0C2F] hover:underline">+ Tambah baris</button>
+                            <label className="text-xs font-medium text-[#5B6B82]">Item (towing / sewa tongkang / tiket)</label>
+                            <button type="button" onClick={() => invoiceForm.setData('items', [...invoiceForm.data.items, { description: 'Tiket Penumpang', qty: '1', price: '185000', kind: 'jasa' }])} className="text-xs font-medium text-[#1D4E9E] hover:underline">+ Tambah baris</button>
                         </div>
                         <div className="mt-2 space-y-2">
                             {invoiceForm.data.items.map((item, idx) => (
-                                <div key={idx} className="grid grid-cols-1 gap-2 rounded-xl border border-[#E3E8F0] p-2 sm:grid-cols-12 sm:items-center sm:border-0 sm:p-0">
+                                <div key={idx} className="grid grid-cols-1 gap-2 rounded-xl border border-[#E2E8F0] p-2 sm:grid-cols-12 sm:items-center sm:border-0 sm:p-0">
                                     <div className="sm:col-span-4">
                                         <Select className="w-full" value={item.description || undefined} placeholder="Pilih layanan"
                                             onChange={(v) => {
@@ -1113,46 +1402,46 @@ export default function FinanceIndex({
 
                     <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">PPN % (DPP 11/12)</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">PPN % (DPP 11/12)</label>
                             <Input type="number" step="0.01" className="mt-1 w-full" value={invoiceForm.data.ppn_rate} onChange={(e) => invoiceForm.setData('ppn_rate', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">DP Dipakai (Rp)</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">DP Dipakai (Rp)</label>
                             <PriceInput value={invoiceForm.data.dp_applied} onChange={(e) => invoiceForm.setData('dp_applied', e.target.value)} className="mt-1 block w-full" />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Retensi %</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Retensi %</label>
                             <Input type="number" step="0.01" min="0" max="100" className="mt-1 w-full" value={invoiceForm.data.retention_pct} onChange={(e) => invoiceForm.setData('retention_pct', e.target.value)} placeholder="0" />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tgl Faktur Pajak</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tgl Faktur Pajak</label>
                             <Input type="date" className="mt-1 w-full" value={invoiceForm.data.tax_invoice_date} onChange={(e) => invoiceForm.setData('tax_invoice_date', e.target.value)} />
                         </div>
                         <div className="col-span-2">
-                            <label className="text-xs font-medium text-[#5B6474]">NSFP</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">NSFP</label>
                             <Input className="mt-1 w-full" value={invoiceForm.data.nsfp} onChange={(e) => invoiceForm.setData('nsfp', e.target.value)} placeholder="Nomor Seri Faktur Pajak" />
                         </div>
                         <div className="col-span-2">
-                            <label className="text-xs font-medium text-[#5B6474]">No. Faktur Pajak</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">No. Faktur Pajak</label>
                             <Input className="mt-1 w-full" value={invoiceForm.data.tax_invoice_no} onChange={(e) => invoiceForm.setData('tax_invoice_no', e.target.value)} placeholder="010.045-..." />
                         </div>
                     </div>
 
                     <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tahap Invoice</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tahap Invoice</label>
                             <Select className="mt-1 w-full" value={invoiceForm.data.invoice_kind} onChange={(v) => invoiceForm.setData('invoice_kind', v)}
                                 options={[{ value: 'umum', label: 'Umum' }, { value: 'dp', label: 'Charter - DP' }, { value: 'pelunasan', label: 'Charter - Pelunasan' }, { value: 'dp100', label: 'Charter - DP 100%' }]}
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tarif PPh (khusus; kosongkan = 2%)</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tarif PPh (khusus; kosongkan = 2%)</label>
                             <Select className="mt-1 w-full" value={invoiceForm.data.pph_rate || undefined} onChange={(v) => invoiceForm.setData('pph_rate', v)} placeholder="Ikuti checkbox PPh 23" allowClear
                                 options={[{ value: '0.012', label: '1,2% (charter, materi klien)' }, { value: '0.02', label: '2% (jasa reguler)' }, { value: '0.005', label: '0,5%' }]}
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">No. Faktur Pajak</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">No. Faktur Pajak</label>
                             <Input className="mt-1 w-full" value={invoiceForm.data.fp_number} onChange={(e) => invoiceForm.setData('fp_number', e.target.value)} placeholder="010.045-777.197.2026" />
                         </div>
                     </div>
@@ -1176,13 +1465,13 @@ export default function FinanceIndex({
                     <FormErrors errors={billForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Supplier *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Supplier *</label>
                             <Select className="mt-1 w-full" value={billForm.data.supplier_id || undefined} onChange={(v) => billForm.setData('supplier_id', v)} placeholder="Pilih supplier"
                                 options={(suppliers ?? []).map((s: any) => ({ value: String(s.id), label: s.name }))}
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Kategori *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Kategori *</label>
                             <Select className="mt-1 w-full" value={billForm.data.category} onChange={(v) => billForm.setData('category', v)}
                                 options={[{ value: 'assist', label: 'Jasa Assist Kolong Jembatan' }, { value: 'sparepart', label: 'sparepart' }, { value: 'drydock', label: 'drydock' }, { value: 'bbm', label: 'bbm' }, { value: 'jasa_bengkel', label: 'jasa_bengkel' }, { value: 'sewa', label: 'sewa' }, { value: 'lainnya', label: 'lainnya' }]}
                             />
@@ -1190,28 +1479,28 @@ export default function FinanceIndex({
                     </div>
                     <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tanggal *</label>
                             <Input type="date" className="mt-1 w-full" value={billForm.data.issue_date} onChange={(e) => billForm.setData('issue_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Jatuh Tempo</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Jatuh Tempo</label>
                             <Input type="date" className="mt-1 w-full" value={billForm.data.due_date} onChange={(e) => billForm.setData('due_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tertaut Voyage</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tertaut Voyage</label>
                             <Select className="mt-1 w-full" value={billForm.data.voyage_id || undefined} onChange={(v) => billForm.setData('voyage_id', v)} placeholder="Tanpa voyage" allowClear
                                 options={(voyagesList ?? []).map((v: any) => ({ value: String(v.id), label: v.voyage_code }))}
                             />
                         </div>
                     </div>
                     <div className="mt-4 sm:max-w-xs">
-                        <label className="text-xs font-medium text-[#5B6474]">PPh Dipotong</label>
+                        <label className="text-xs font-medium text-[#5B6B82]">PPh Dipotong</label>
                         <Select className="mt-1 w-full" value={billForm.data.pph_type || undefined} onChange={(v) => billForm.setData('pph_type', v)} placeholder="Tidak dipotong" allowClear
                             options={[{ value: 'pph23', label: 'PPh 23 (2%)' }, { value: 'pph4(2)', label: 'PPh 4(2) (2,5%)' }]}
                         />
                     </div>
                     <div className="mt-5">
-                        <label className="text-xs font-medium text-[#5B6474]">Rincian</label>
+                        <label className="text-xs font-medium text-[#5B6B82]">Rincian</label>
                         <div className="mt-2 space-y-2">
                             {billForm.data.items.map((item, idx) => (
                                 <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-center">
@@ -1247,40 +1536,40 @@ export default function FinanceIndex({
                     <FormErrors errors={payForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Jumlah Bruto *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Jumlah Bruto *</label>
                             <PriceInput max={payTarget?.sisa} value={payForm.data.amount} onChange={(e) => payForm.setData('amount', e.target.value)} className="mt-1 block w-full" />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Potongan / Biaya Bank</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Potongan / Biaya Bank</label>
                             <PriceInput min="0" value={payForm.data.bank_fee} onChange={(e) => payForm.setData('bank_fee', e.target.value)} placeholder="0" className="mt-1 block w-full" />
                         </div>
                         <div className="sm:col-span-2">
-                            <label className="text-xs font-medium text-[#5B6474]">Akun Kas/Bank *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Akun Kas/Bank *</label>
                             <Select className="mt-1 w-full" value={payForm.data.cash_account_id || undefined} onChange={(v) => payForm.setData('cash_account_id', v)} placeholder="Pilih akun kas/bank"
                                 options={(cashAccounts ?? []).map((c: any) => ({ value: String(c.id), label: `${c.name} (${formatRupiah(c.balance)})` }))}
                             />
                         </div>
                         {(Number(payForm.data.amount) > 0 || Number(payForm.data.bank_fee) > 0) && (
-                            <div className="rounded-lg border border-[#E3E8F0] bg-[#F5F7FA] px-3 py-2 text-xs sm:col-span-2">
-                                <div className="flex justify-between"><span className="text-[#5B6474]">Bruto</span><span className="font-mono font-medium text-[#111827]">{formatRupiah(Number(payForm.data.amount))}</span></div>
+                            <div className="rounded-lg border border-[#E2E8F0] bg-[#F3F6FA] px-3 py-2 text-xs sm:col-span-2">
+                                <div className="flex justify-between"><span className="text-[#5B6B82]">Bruto</span><span className="font-mono font-medium text-[#0F172A]">{formatRupiah(Number(payForm.data.amount))}</span></div>
                                 <div className="flex justify-between text-[#B45309]"><span>Potongan bank</span><span className="font-mono">- {formatRupiah(Number(payForm.data.bank_fee ?? 0))}</span></div>
-                                <div className="mt-1 flex justify-between border-t border-[#E3E8F0] pt-1 font-semibold"><span className="text-[#111827]">{modal === 'payInvoice' ? 'Bersih diterima' : 'Total dikeluarkan'}</span><span className="font-mono text-[#BA0C2F]">{formatRupiah(modal === 'payInvoice' ? Math.max(0, Number(payForm.data.amount) - Number(payForm.data.bank_fee ?? 0)) : Number(payForm.data.amount) + Number(payForm.data.bank_fee ?? 0))}</span></div>
+                                <div className="mt-1 flex justify-between border-t border-[#E2E8F0] pt-1 font-semibold"><span className="text-[#0F172A]">{modal === 'payInvoice' ? 'Bersih diterima' : 'Total dikeluarkan'}</span><span className="font-mono text-[#1D4E9E]">{formatRupiah(modal === 'payInvoice' ? Math.max(0, Number(payForm.data.amount) - Number(payForm.data.bank_fee ?? 0)) : Number(payForm.data.amount) + Number(payForm.data.bank_fee ?? 0))}</span></div>
                             </div>
                         )}
                     </div>
                     <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tanggal *</label>
                             <Input type="date" className="mt-1 w-full" value={payForm.data.date} onChange={(e) => payForm.setData('date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Metode</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Metode</label>
                             <Select className="mt-1 w-full" value={payForm.data.method} onChange={(v) => payForm.setData('method', v)}
                                 options={[{ value: 'transfer', label: 'Transfer' }, { value: 'cash', label: 'Tunai' }, { value: 'giro', label: 'Cek / BG (Giro)' }]}
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">No. Cek / BG</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">No. Cek / BG</label>
                             <Input className="mt-1 w-full" value={payForm.data.cheque_number} onChange={(e) => payForm.setData('cheque_number', e.target.value)} placeholder="mis. BG 123456" />
                         </div>
                     </div>
@@ -1304,34 +1593,34 @@ export default function FinanceIndex({
                     <FormErrors errors={cashForm.errors} />
                     <div className="space-y-4">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Akun *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Akun *</label>
                             <Select className="mt-1 w-full" value={cashForm.data.cash_account_id || undefined} onChange={(v) => cashForm.setData('cash_account_id', v)} placeholder="Pilih akun"
                                 options={(cashAccounts ?? []).map((c: any) => ({ value: String(c.id), label: c.name }))}
                             />
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Arah *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Arah *</label>
                                 <Select className="mt-1 w-full" value={cashForm.data.direction} onChange={(v) => cashForm.setData('direction', v)}
                                     options={[{ value: 'out', label: 'Keluar' }, { value: 'in', label: 'Masuk' }]}
                                 />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Kategori</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Kategori</label>
                                 <Select className="mt-1 w-full" value={cashForm.data.category} onChange={(v) => cashForm.setData('category', v)}
                                     options={['lainnya', 'bbm', 'gaji', 'pajak', 'servis', 'pendapatan'].map((c) => ({ value: c, label: c }))}
                                 />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Jumlah Bruto *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Jumlah Bruto *</label>
                                 <PriceInput value={cashForm.data.amount} onChange={(e) => cashForm.setData('amount', e.target.value)} className="mt-1 block w-full" />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Biaya Bank</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Biaya Bank</label>
                                 <PriceInput min="0" value={cashForm.data.bank_fee} onChange={(e) => cashForm.setData('bank_fee', e.target.value)} placeholder="0" className="mt-1 block w-full" />
                             </div>
                             <div className="sm:col-span-2">
-                                <label className="text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Tanggal *</label>
                                 <Input type="date" className="mt-1 w-full" value={cashForm.data.date} onChange={(e) => cashForm.setData('date', e.target.value)} />
                             </div>
                         </div>
@@ -1356,22 +1645,22 @@ export default function FinanceIndex({
                     <FormErrors errors={journalForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tanggal *</label>
                             <Input type="date" className="mt-1 w-full" value={journalForm.data.entry_date} onChange={(e) => journalForm.setData('entry_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Memo *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Memo *</label>
                             <Input className="mt-1 w-full" value={journalForm.data.memo} onChange={(e) => journalForm.setData('memo', e.target.value)} />
                         </div>
                     </div>
                     <div className="mt-4">
                         <div className="mb-2 flex items-center justify-between">
-                            <label className="text-xs font-medium text-[#5B6474]">Baris Jurnal</label>
-                            <button type="button" onClick={() => journalForm.setData('lines', [...journalForm.data.lines, { account: '1001', debit: '', credit: '' }])} className="text-xs font-medium text-[#BA0C2F] hover:underline">+ Tambah baris</button>
+                            <label className="text-xs font-medium text-[#5B6B82]">Baris Jurnal</label>
+                            <button type="button" onClick={() => journalForm.setData('lines', [...journalForm.data.lines, { account: '1001', debit: '', credit: '' }])} className="text-xs font-medium text-[#1D4E9E] hover:underline">+ Tambah baris</button>
                         </div>
                         <div className="space-y-2">
                             {journalForm.data.lines.map((line, idx) => (
-                                <div key={idx} className="grid grid-cols-1 gap-2 rounded-xl border border-[#E3E8F0] p-2 sm:grid-cols-12 sm:items-center sm:border-0 sm:p-0">
+                                <div key={idx} className="grid grid-cols-1 gap-2 rounded-xl border border-[#E2E8F0] p-2 sm:grid-cols-12 sm:items-center sm:border-0 sm:p-0">
                                     <div className="sm:col-span-6">
                                         <Select className="w-full" value={line.account} placeholder="Pilih akun" onChange={(v) => journalForm.setData('lines', journalForm.data.lines.map((p, i) => i === idx ? { ...p, account: v } : p))}
                                             options={(accounts ?? bbAccounts ?? []).map((a: any) => ({ value: a.code, label: `${a.code} - ${a.name}` }))}
@@ -1408,31 +1697,31 @@ export default function FinanceIndex({
                     <FormErrors errors={editInvoiceForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Customer *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Customer *</label>
                             <Select className="mt-1 w-full" value={editInvoiceForm.data.customer_id || undefined} onChange={(v) => editInvoiceForm.setData('customer_id', v)} placeholder="Pilih customer"
                                 options={(customers ?? []).map((c: any) => ({ value: String(c.id), label: c.name }))}
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tertaut Voyage</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tertaut Voyage</label>
                             <Select className="mt-1 w-full" value={editInvoiceForm.data.voyage_id || undefined} onChange={(v) => editInvoiceForm.setData('voyage_id', v)} placeholder="Tanpa voyage" allowClear
                                 options={(voyagesList ?? []).map((v: any) => ({ value: String(v.id), label: v.voyage_code }))}
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tanggal *</label>
                             <Input type="date" className="mt-1 w-full" value={editInvoiceForm.data.issue_date} onChange={(e) => editInvoiceForm.setData('issue_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Jatuh Tempo</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Jatuh Tempo</label>
                             <Input type="date" className="mt-1 w-full" value={editInvoiceForm.data.due_date} onChange={(e) => editInvoiceForm.setData('due_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Deskripsi Item *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Deskripsi Item *</label>
                             <Input className="mt-1 w-full" value={editInvoiceForm.data.items[0].description} onChange={(e) => editInvoiceForm.setData('items', [{ ...editInvoiceForm.data.items[0], description: e.target.value }])} placeholder="mis. Jasa Towing" />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Nilai (Rp) *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Nilai (Rp) *</label>
                             <PriceInput value={editInvoiceForm.data.items[0].price} onChange={(e) => editInvoiceForm.setData('items', [{ ...editInvoiceForm.data.items[0], price: e.target.value }])} className="mt-1 block w-full" />
                         </div>
                         <div className="sm:col-span-2">
@@ -1442,27 +1731,27 @@ export default function FinanceIndex({
                             </label>
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">PPN % (DPP 11/12)</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">PPN % (DPP 11/12)</label>
                             <Input type="number" step="0.01" className="mt-1 w-full" value={editInvoiceForm.data.ppn_rate} onChange={(e) => editInvoiceForm.setData('ppn_rate', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">DP Dipakai (Rp)</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">DP Dipakai (Rp)</label>
                             <PriceInput value={editInvoiceForm.data.dp_applied} onChange={(e) => editInvoiceForm.setData('dp_applied', e.target.value)} className="mt-1 block w-full" />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Retensi %</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Retensi %</label>
                             <Input type="number" step="0.01" className="mt-1 w-full" value={editInvoiceForm.data.retention_pct} onChange={(e) => editInvoiceForm.setData('retention_pct', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">NSFP</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">NSFP</label>
                             <Input className="mt-1 w-full" value={editInvoiceForm.data.nsfp} onChange={(e) => editInvoiceForm.setData('nsfp', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">No. Faktur Pajak</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">No. Faktur Pajak</label>
                             <Input className="mt-1 w-full" value={editInvoiceForm.data.tax_invoice_no} onChange={(e) => editInvoiceForm.setData('tax_invoice_no', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tgl Faktur Pajak</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tgl Faktur Pajak</label>
                             <Input type="date" className="mt-1 w-full" value={editInvoiceForm.data.tax_invoice_date} onChange={(e) => editInvoiceForm.setData('tax_invoice_date', e.target.value)} />
                         </div>
                     </div>
@@ -1486,13 +1775,13 @@ export default function FinanceIndex({
                     <FormErrors errors={editBillForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Supplier *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Supplier *</label>
                             <Select className="mt-1 w-full" value={editBillForm.data.supplier_id || undefined} onChange={(v) => editBillForm.setData('supplier_id', v)} placeholder="Pilih supplier"
                                 options={(suppliers ?? []).map((s: any) => ({ value: String(s.id), label: s.name }))}
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Kategori *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Kategori *</label>
                             <Select className="mt-1 w-full" value={editBillForm.data.category} onChange={(v) => editBillForm.setData('category', v)}
                                 options={[{ value: 'assist', label: 'Jasa Assist Kolong Jembatan' }, { value: 'sparepart', label: 'sparepart' }, { value: 'drydock', label: 'drydock' }, { value: 'bbm', label: 'bbm' }, { value: 'jasa_bengkel', label: 'jasa_bengkel' }, { value: 'sewa', label: 'sewa' }, { value: 'lainnya', label: 'lainnya' }]}
                             />
@@ -1500,25 +1789,25 @@ export default function FinanceIndex({
                     </div>
                     <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tanggal *</label>
                             <Input type="date" className="mt-1 w-full" value={editBillForm.data.issue_date} onChange={(e) => editBillForm.setData('issue_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Jatuh Tempo</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Jatuh Tempo</label>
                             <Input type="date" className="mt-1 w-full" value={editBillForm.data.due_date} onChange={(e) => editBillForm.setData('due_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">PPh Dipotong</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">PPh Dipotong</label>
                             <Select className="mt-1 w-full" value={editBillForm.data.pph_type || undefined} onChange={(v) => editBillForm.setData('pph_type', v)} placeholder="Tidak dipotong" allowClear
                                 options={[{ value: 'pph23', label: 'PPh 23 (2%)' }, { value: 'pph4(2)', label: 'PPh 4(2) (2,5%)' }]}
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Deskripsi *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Deskripsi *</label>
                             <Input className="mt-1 w-full" value={editBillForm.data.items[0].description} onChange={(e) => editBillForm.setData('items', [{ ...editBillForm.data.items[0], description: e.target.value }])} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Nilai (Rp) *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Nilai (Rp) *</label>
                             <PriceInput value={editBillForm.data.items[0].amount} onChange={(e) => editBillForm.setData('items', [{ ...editBillForm.data.items[0], amount: e.target.value }])} className="mt-1 block w-full" />
                         </div>
                     </div>
@@ -1542,30 +1831,30 @@ export default function FinanceIndex({
                     <FormErrors errors={editCashForm.errors} />
                     <div className="space-y-4">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Akun Kas/Bank *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Akun Kas/Bank *</label>
                             <Select className="mt-1 w-full" value={editCashForm.data.cash_account_id || undefined} onChange={(v) => editCashForm.setData('cash_account_id', v)}
                                 options={(cashAccounts ?? []).map((c: any) => ({ value: String(c.id), label: c.name }))}
                             />
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Arah *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Arah *</label>
                                 <Select className="mt-1 w-full" value={editCashForm.data.direction} onChange={(v) => editCashForm.setData('direction', v)}
                                     options={[{ value: 'in', label: 'Masuk' }, { value: 'out', label: 'Keluar' }]}
                                 />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Kategori</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Kategori</label>
                                 <Select className="mt-1 w-full" value={editCashForm.data.category} onChange={(v) => editCashForm.setData('category', v)}
                                     options={['lainnya', 'bbm', 'gaji', 'pajak', 'servis', 'pendapatan'].map((c) => ({ value: c, label: c }))}
                                 />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Jumlah *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Jumlah *</label>
                                 <PriceInput value={editCashForm.data.amount} onChange={(e) => editCashForm.setData('amount', e.target.value)} className="mt-1 block w-full" />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Tanggal *</label>
                                 <Input type="date" className="mt-1 w-full" value={editCashForm.data.date} onChange={(e) => editCashForm.setData('date', e.target.value)} />
                             </div>
                         </div>
@@ -1590,17 +1879,17 @@ export default function FinanceIndex({
                     <FormErrors errors={editJournalForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tanggal *</label>
                             <Input type="date" className="mt-1 w-full" value={editJournalForm.data.entry_date} onChange={(e) => editJournalForm.setData('entry_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Memo *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Memo *</label>
                             <Input className="mt-1 w-full" value={editJournalForm.data.memo} onChange={(e) => editJournalForm.setData('memo', e.target.value)} />
                         </div>
                     </div>
                     <div className="mt-4 space-y-2">
                         {editJournalForm.data.lines.map((line, idx) => (
-                            <div key={idx} className="grid grid-cols-1 gap-2 rounded-xl border border-[#E3E8F0] p-2 sm:grid-cols-12 sm:items-center sm:border-0 sm:p-0">
+                            <div key={idx} className="grid grid-cols-1 gap-2 rounded-xl border border-[#E2E8F0] p-2 sm:grid-cols-12 sm:items-center sm:border-0 sm:p-0">
                                 <div className="sm:col-span-6">
                                     <Select className="w-full" value={line.account} placeholder="Pilih akun" onChange={(v) => editJournalForm.setData('lines', editJournalForm.data.lines.map((p, i) => i === idx ? { ...p, account: v } : p))}
                                         options={(bbAccounts ?? accounts ?? []).map((a: any) => ({ value: a.code, label: `${a.code} - ${a.name}` }))}
@@ -1635,30 +1924,30 @@ export default function FinanceIndex({
                     <FormErrors errors={assetForm.errors} />
                     <div className="space-y-4">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Nama *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Nama *</label>
                             <Input className="mt-1 w-full" value={assetForm.data.name} onChange={(e) => assetForm.setData('name', e.target.value)} />
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Kategori</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Kategori</label>
                                 <Select className="mt-1 w-full" value={assetForm.data.category} onChange={(v) => assetForm.setData('category', v)}
                                     options={['kapal', 'tongkang', 'peralatan', 'kendaraan', 'bangunan', 'lainnya'].map((c) => ({ value: c, label: c }))}
                                 />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Nilai Perolehan *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Nilai Perolehan *</label>
                                 <PriceInput value={assetForm.data.acquisition_cost} onChange={(e) => assetForm.setData('acquisition_cost', e.target.value)} className="mt-1 block w-full" />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Tanggal Perolehan *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Tanggal Perolehan *</label>
                                 <Input type="date" className="mt-1 w-full" value={assetForm.data.acquisition_date} onChange={(e) => assetForm.setData('acquisition_date', e.target.value)} />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Umur (bulan) *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Umur (bulan) *</label>
                                 <NumericInput value={assetForm.data.useful_life_months} onChange={(e) => assetForm.setData('useful_life_months', e.target.value)} className="mt-1 block w-full" />
                             </div>
                             <div className="sm:col-span-2">
-                                <label className="text-xs font-medium text-[#5B6474]">Nilai Sisa</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Nilai Sisa</label>
                                 <PriceInput value={assetForm.data.salvage_value} onChange={(e) => assetForm.setData('salvage_value', e.target.value)} className="mt-1 block w-full" />
                             </div>
                         </div>
@@ -1682,34 +1971,34 @@ export default function FinanceIndex({
                     <FormErrors errors={editAssetForm.errors} />
                     <div className="space-y-4">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Nama *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Nama *</label>
                             <Input className="mt-1 w-full" value={editAssetForm.data.name} onChange={(e) => editAssetForm.setData('name', e.target.value)} />
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Kategori</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Kategori</label>
                                 <Select className="mt-1 w-full" value={editAssetForm.data.category} onChange={(v) => editAssetForm.setData('category', v)}
                                     options={['kapal', 'tongkang', 'peralatan', 'kendaraan', 'bangunan', 'lainnya'].map((c) => ({ value: c, label: c }))}
                                 />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Nilai Perolehan *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Nilai Perolehan *</label>
                                 <PriceInput value={editAssetForm.data.acquisition_cost} onChange={(e) => editAssetForm.setData('acquisition_cost', e.target.value)} className="mt-1 block w-full" />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Tanggal Perolehan *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Tanggal Perolehan *</label>
                                 <Input type="date" className="mt-1 w-full" value={editAssetForm.data.acquisition_date} onChange={(e) => editAssetForm.setData('acquisition_date', e.target.value)} />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Umur (bulan) *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Umur (bulan) *</label>
                                 <NumericInput value={editAssetForm.data.useful_life_months} onChange={(e) => editAssetForm.setData('useful_life_months', e.target.value)} className="mt-1 block w-full" />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Nilai Sisa</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Nilai Sisa</label>
                                 <PriceInput value={editAssetForm.data.salvage_value} onChange={(e) => editAssetForm.setData('salvage_value', e.target.value)} className="mt-1 block w-full" />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Status</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Status</label>
                                 <Select className="mt-1 w-full" value={editAssetForm.data.status} onChange={(v) => editAssetForm.setData('status', v)}
                                     options={[{ value: 'aktif', label: 'Aktif' }, { value: 'disposal', label: 'Disposal' }]}
                                 />
@@ -1736,16 +2025,16 @@ export default function FinanceIndex({
                     <FormErrors errors={scheduleForm.errors} />
                     <div className="space-y-4">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Deskripsi *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Deskripsi *</label>
                             <Input className="mt-1 w-full" value={scheduleForm.data.description} onChange={(e) => scheduleForm.setData('description', e.target.value)} placeholder="mis. Sewa gudang bulan depan" />
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Jumlah *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Jumlah *</label>
                                 <PriceInput value={scheduleForm.data.amount} onChange={(e) => scheduleForm.setData('amount', e.target.value)} className="mt-1 block w-full" />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Jatuh Tempo *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Jatuh Tempo *</label>
                                 <Input type="date" className="mt-1 w-full" value={scheduleForm.data.due_date} onChange={(e) => scheduleForm.setData('due_date', e.target.value)} />
                             </div>
                         </div>
@@ -1769,20 +2058,20 @@ export default function FinanceIndex({
                     <FormErrors errors={editScheduleForm.errors} />
                     <div className="space-y-4">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Deskripsi *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Deskripsi *</label>
                             <Input className="mt-1 w-full" value={editScheduleForm.data.description} onChange={(e) => editScheduleForm.setData('description', e.target.value)} />
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Jumlah *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Jumlah *</label>
                                 <PriceInput value={editScheduleForm.data.amount} onChange={(e) => editScheduleForm.setData('amount', e.target.value)} className="mt-1 block w-full" />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Jatuh Tempo *</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Jatuh Tempo *</label>
                                 <Input type="date" className="mt-1 w-full" value={editScheduleForm.data.due_date} onChange={(e) => editScheduleForm.setData('due_date', e.target.value)} />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Status</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Status</label>
                                 <Select className="mt-1 w-full" value={editScheduleForm.data.status} onChange={(v) => editScheduleForm.setData('status', v)}
                                     options={['menunggu', 'lunas', 'telat'].map((s) => ({ value: s, label: s }))}
                                 />
@@ -1809,16 +2098,16 @@ export default function FinanceIndex({
                     <FormErrors errors={accountForm.errors} />
                     <div className="space-y-4">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Kode *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Kode *</label>
                             <Input className="mt-1 w-full" value={accountForm.data.code} onChange={(e) => accountForm.setData('code', e.target.value)} placeholder="mis. 5700" />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Nama *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Nama *</label>
                             <Input className="mt-1 w-full" value={accountForm.data.name} onChange={(e) => accountForm.setData('name', e.target.value)} />
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Tipe</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Tipe</label>
                                 <Select className="mt-1 w-full" value={accountForm.data.type} onChange={(v) => accountForm.setData('type', v)}
                                     options={['asset', 'liability', 'equity', 'revenue', 'expense'].map((t) => ({ value: t, label: t }))}
                                 />
@@ -1850,15 +2139,15 @@ export default function FinanceIndex({
                     <FormErrors errors={editAccountForm.errors} />
                     <div className="space-y-4">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Kode *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Kode *</label>
                             <Input className="mt-1 w-full" value={editAccountForm.data.code} onChange={(e) => editAccountForm.setData('code', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Nama *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Nama *</label>
                             <Input className="mt-1 w-full" value={editAccountForm.data.name} onChange={(e) => editAccountForm.setData('name', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tipe</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tipe</label>
                             <Select className="mt-1 w-full" value={editAccountForm.data.type} onChange={(v) => editAccountForm.setData('type', v)}
                                 options={['asset', 'liability', 'equity', 'revenue', 'expense'].map((t) => ({ value: t, label: t }))}
                             />
@@ -1884,23 +2173,23 @@ export default function FinanceIndex({
                     <FormErrors errors={payrollEntryForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Gaji Pokok *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Gaji Pokok *</label>
                             <PriceInput value={payrollEntryForm.data.gaji_pokok} onChange={(e) => payrollEntryForm.setData('gaji_pokok', e.target.value)} className="mt-1 block w-full" />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tunjangan</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tunjangan</label>
                             <PriceInput value={payrollEntryForm.data.tunjangan} onChange={(e) => payrollEntryForm.setData('tunjangan', e.target.value)} className="mt-1 block w-full" />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Borongan/Insentif</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Borongan/Insentif</label>
                             <PriceInput value={payrollEntryForm.data.borongan_insentif} onChange={(e) => payrollEntryForm.setData('borongan_insentif', e.target.value)} className="mt-1 block w-full" />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Potongan Lain</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Potongan Lain</label>
                             <PriceInput value={payrollEntryForm.data.potongan_lain} onChange={(e) => payrollEntryForm.setData('potongan_lain', e.target.value)} className="mt-1 block w-full" />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">BPJS</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">BPJS</label>
                             <PriceInput value={payrollEntryForm.data.bpjs} onChange={(e) => payrollEntryForm.setData('bpjs', e.target.value)} className="mt-1 block w-full" />
                         </div>
                     </div>
@@ -1924,23 +2213,23 @@ export default function FinanceIndex({
                     <FormErrors errors={poForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Tanggal *</label>
                             <Input type="date" className="mt-1 w-full" value={poForm.data.order_date} onChange={(e) => poForm.setData('order_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Supplier *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Supplier *</label>
                             <Select className="mt-1 w-full" value={poForm.data.supplier_id || undefined} onChange={(v) => poForm.setData('supplier_id', v)} placeholder="Pilih supplier"
                                 options={(suppliers ?? []).map((s: any) => ({ value: String(s.id), label: s.name }))}
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Unit Kapal (PO milik kapal)</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Unit Kapal (PO milik kapal)</label>
                             <Select className="mt-1 w-full" value={poForm.data.vessel_id || undefined} onChange={(v) => poForm.setData('vessel_id', v)} placeholder="Umum (kantor)" allowClear
                                 options={(vesselsPo ?? []).map((v: any) => ({ value: String(v.id), label: v.vessel_name }))}
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Dept *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Dept *</label>
                             <Select className="mt-1 w-full" value={poForm.data.dept} onChange={(v) => poForm.setData('dept', v)}
                                 options={['ENGINE', 'DECK', 'HRD', 'OPERATION'].map((d) => ({ value: d, label: d }))}
                             />
@@ -1949,12 +2238,12 @@ export default function FinanceIndex({
 
                     <div className="mt-5">
                         <div className="flex items-center justify-between gap-2">
-                            <label className="text-xs font-medium text-[#5B6474]">Item *</label>
-                            <button type="button" onClick={() => poForm.setData('items', [...poForm.data.items, { item_name: '', item_code: '', qty: '1', unit: 'pcs', price: '' }])} className="text-xs font-medium text-[#BA0C2F] hover:underline">+ Tambah baris item</button>
+                            <label className="text-xs font-medium text-[#5B6B82]">Item *</label>
+                            <button type="button" onClick={() => poForm.setData('items', [...poForm.data.items, { item_name: '', item_code: '', qty: '1', unit: 'pcs', price: '' }])} className="text-xs font-medium text-[#1D4E9E] hover:underline">+ Tambah baris item</button>
                         </div>
                         <div className="mt-2 space-y-2">
                             {poForm.data.items.map((row, idx) => (
-                                <div key={idx} className="grid grid-cols-2 gap-2 rounded-xl border border-[#E3E8F0] p-2 sm:grid-cols-12 sm:items-center sm:border-0 sm:p-0">
+                                <div key={idx} className="grid grid-cols-2 gap-2 rounded-xl border border-[#E2E8F0] p-2 sm:grid-cols-12 sm:items-center sm:border-0 sm:p-0">
                                     <div className="col-span-2 sm:col-span-4">
                                         <Input placeholder="Nama barang" value={row.item_name} onChange={(e) => poForm.setData('items', poForm.data.items.map((p, i) => i === idx ? { ...p, item_name: e.target.value } : p))} />
                                     </div>
@@ -2009,21 +2298,21 @@ export default function FinanceIndex({
                     <FormErrors errors={budgetForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <div className="sm:col-span-2">
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Nama RAB *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Nama RAB *</label>
                             <Input value={budgetForm.data.name} onChange={(e) => budgetForm.setData('name', e.target.value)} placeholder="cth: RAB Operasional Bulanan" />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Periode *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Periode *</label>
                             <Input type="month" value={budgetForm.data.period} onChange={(e) => budgetForm.setData('period', e.target.value)} />
                         </div>
                         <div className="sm:col-span-3">
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Catatan</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Catatan</label>
                             <Input value={budgetForm.data.notes} onChange={(e) => budgetForm.setData('notes', e.target.value)} placeholder="Opsional" />
                         </div>
                     </div>
                     <div>
                         <div className="mb-2 flex items-center justify-between">
-                            <p className="text-sm font-semibold text-[#111827]">Rincian Anggaran</p>
+                            <p className="text-sm font-semibold text-[#0F172A]">Rincian Anggaran</p>
                             <Button
                                 size="small"
                                 icon={<Plus size={12} />}
@@ -2085,9 +2374,9 @@ export default function FinanceIndex({
                             ))}
                         </div>
                     </div>
-                    <div className="flex items-center justify-between rounded-xl bg-[#F5F7FA] px-4 py-3 text-sm">
-                        <span className="text-[#5B6474]">Total Anggaran</span>
-                        <span className="font-mono font-semibold tabular-nums text-[#111827]">
+                    <div className="flex items-center justify-between rounded-xl bg-[#F3F6FA] px-4 py-3 text-sm">
+                        <span className="text-[#5B6B82]">Total Anggaran</span>
+                        <span className="font-mono font-semibold tabular-nums text-[#0F172A]">
                             {formatRupiah((budgetForm.data.lines ?? []).reduce((sum: number, l: any) => sum + Number(l.amount || 0), 0))}
                         </span>
                     </div>
@@ -2103,22 +2392,22 @@ export default function FinanceIndex({
             >
                 {budgetDetail && (
                     <div className="space-y-4 p-4 sm:p-6 text-sm">
-                        <dl className="divide-y divide-[#E3E8F0] rounded-xl border border-[#E3E8F0]">
-                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6474]">Status</dt><dd><Badge tone={budgetDetail.status === 'closed' ? 'success' : 'warning'}>{budgetDetail.status === 'closed' ? 'Terkunci' : 'Dibuka'}</Badge></dd></div>
-                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6474]">Ditutup</dt><dd className="font-medium">{budgetDetail.closed_at ? formatDateTime(budgetDetail.closed_at) : '-'}{budgetDetail.closed_by ? ` · ${budgetDetail.closed_by}` : ''}</dd></div>
-                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6474]">Rentang Periode</dt><dd className="font-medium">{budgetDetail.snapshot?.start ?? '-'} s/d {budgetDetail.snapshot?.end ?? '-'}</dd></div>
-                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6474]">Pendapatan</dt><dd className="tabular-nums">{formatRupiah(budgetDetail.snapshot?.labaRugi?.pendapatan ?? 0)}</dd></div>
-                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6474]">Beban</dt><dd className="tabular-nums">{formatRupiah(budgetDetail.snapshot?.labaRugi?.beban ?? 0)}</dd></div>
-                            <div className="flex justify-between px-4 py-2.5"><dt className="font-semibold text-[#111827]">Laba Periode</dt><dd className="font-bold tabular-nums">{formatRupiah(budgetDetail.snapshot?.labaRugi?.labaPeriode ?? 0)}</dd></div>
-                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6474]">Kas & Bank</dt><dd className="tabular-nums">{formatRupiah(budgetDetail.snapshot?.kasBank?.total ?? 0)}</dd></div>
-                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6474]">Piutang Berjalan</dt><dd className="tabular-nums">{formatRupiah(budgetDetail.snapshot?.piutang ?? 0)}</dd></div>
-                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6474]">Hutang Berjalan</dt><dd className="tabular-nums">{formatRupiah(budgetDetail.snapshot?.hutang ?? 0)}</dd></div>
-                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6474]">Total Aset / Kewajiban / Ekuitas</dt><dd className="font-medium tabular-nums">{formatRupiah(budgetDetail.snapshot?.neraca?.asset ?? 0)} / {formatRupiah(budgetDetail.snapshot?.neraca?.liability ?? 0)} / {formatRupiah(budgetDetail.snapshot?.neraca?.equity ?? 0)}</dd></div>
+                        <dl className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0]">
+                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6B82]">Status</dt><dd><Badge tone={budgetDetail.status === 'closed' ? 'success' : 'warning'}>{budgetDetail.status === 'closed' ? 'Terkunci' : 'Dibuka'}</Badge></dd></div>
+                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6B82]">Ditutup</dt><dd className="font-medium">{budgetDetail.closed_at ? formatDateTime(budgetDetail.closed_at) : '-'}{budgetDetail.closed_by ? ` · ${budgetDetail.closed_by}` : ''}</dd></div>
+                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6B82]">Rentang Periode</dt><dd className="font-medium">{budgetDetail.snapshot?.start ?? '-'} s/d {budgetDetail.snapshot?.end ?? '-'}</dd></div>
+                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6B82]">Pendapatan</dt><dd className="tabular-nums">{formatRupiah(budgetDetail.snapshot?.labaRugi?.pendapatan ?? 0)}</dd></div>
+                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6B82]">Beban</dt><dd className="tabular-nums">{formatRupiah(budgetDetail.snapshot?.labaRugi?.beban ?? 0)}</dd></div>
+                            <div className="flex justify-between px-4 py-2.5"><dt className="font-semibold text-[#0F172A]">Laba Periode</dt><dd className="font-bold tabular-nums">{formatRupiah(budgetDetail.snapshot?.labaRugi?.labaPeriode ?? 0)}</dd></div>
+                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6B82]">Kas & Bank</dt><dd className="tabular-nums">{formatRupiah(budgetDetail.snapshot?.kasBank?.total ?? 0)}</dd></div>
+                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6B82]">Piutang Berjalan</dt><dd className="tabular-nums">{formatRupiah(budgetDetail.snapshot?.piutang ?? 0)}</dd></div>
+                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6B82]">Hutang Berjalan</dt><dd className="tabular-nums">{formatRupiah(budgetDetail.snapshot?.hutang ?? 0)}</dd></div>
+                            <div className="flex justify-between px-4 py-2.5"><dt className="text-[#5B6B82]">Total Aset / Kewajiban / Ekuitas</dt><dd className="font-medium tabular-nums">{formatRupiah(budgetDetail.snapshot?.neraca?.asset ?? 0)} / {formatRupiah(budgetDetail.snapshot?.neraca?.liability ?? 0)} / {formatRupiah(budgetDetail.snapshot?.neraca?.equity ?? 0)}</dd></div>
                         </dl>
                         {(budgetDetail.snapshot?.kasBank?.accounts ?? []).length > 0 && (
                             <div>
-                                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Rincian Kas & Bank saat ditutup</p>
-                                <ul className="space-y-1 rounded-xl bg-[#F5F7FA] p-3 text-xs">
+                                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Rincian Kas & Bank saat ditutup</p>
+                                <ul className="space-y-1 rounded-xl bg-[#F3F6FA] p-3 text-xs">
                                     {(budgetDetail.snapshot.kasBank.accounts as any[]).map((a, i) => (
                                         <li key={i} className="flex justify-between"><span>{a.name}</span><span className="font-mono tabular-nums">{formatRupiah(a.balance ?? 0)}</span></li>
                                     ))}

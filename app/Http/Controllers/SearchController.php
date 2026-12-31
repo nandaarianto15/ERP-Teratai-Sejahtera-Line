@@ -31,7 +31,7 @@ class SearchController extends Controller
     private const MAX_PER_GROUP = 5;
 
     private const VOYAGE_STATUS = [
-        'draft' => 'Draft',
+        'draft' => 'Draf',
         'planned' => 'Direncanakan',
         'document_preparation' => 'Persiapan Dokumen',
         'internal_review' => 'Pemeriksaan Internal',
@@ -48,7 +48,7 @@ class SearchController extends Controller
 
     private const DOC_STATUS = [
         'missing' => 'Belum Ada',
-        'draft' => 'Draft',
+        'draft' => 'Draf',
         'uploaded' => 'Terunggah',
         'under_review' => 'Dalam Tinjauan',
         'revision_required' => 'Perlu Revisi',

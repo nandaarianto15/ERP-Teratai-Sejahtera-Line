@@ -2,6 +2,7 @@ import Badge, { type BadgeTone } from '@/Components/ui/Badge';
 import PageHeader from '@/Components/ui/PageHeader';
 import TabNav from '@/Components/ui/TabNav';
 import { voyageStatusLabel } from '@/Constants/navigation';
+import FilterPanel, { FilterActionLabel, FilterField } from '@/Components/ui/FilterPanel';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { type PageProps } from '@/types';
@@ -9,9 +10,11 @@ import { Head, Link, router } from '@inertiajs/react';
 import {
     Anchor,
     CheckCircle2,
+    ChevronRight,
     ClipboardCheck,
     Plus,
     RotateCcw,
+    Search,
     SearchX,
     Ship,
     XCircle,
@@ -98,7 +101,7 @@ export default function VoyagesIndex({
 
     return (
         <AuthenticatedLayout>
-            <Head title="Voyage Management" />
+            <Head title="Perjalanan Kapal" />
 
             <style>{`
                 @keyframes bt-rise {
@@ -124,7 +127,7 @@ export default function VoyagesIndex({
                     canCreate && (
                         <Link
                             href="/perjalanan/create"
-                            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#BA0C2F] px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-[#8E0924]"
+                            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4E9E] px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-[#173F82]"
                         >
                             <Plus size={16} aria-hidden="true" />
                             Buat Perjalanan
@@ -142,22 +145,30 @@ export default function VoyagesIndex({
                 }}
             />
 
-            <div
-                className="bt-anim mt-3 mb-5 rounded-2xl border p-4 shadow-[0_18px_40px_-30px_rgba(17,24,39,0.35)]"
-                style={{ animation: `bt-rise 0.45s ${EASE} 110ms both`, borderColor: '#E3E8F0', background: '#fff' }}
+            <FilterPanel
+                className="bt-anim mt-3"
+                activeCount={activeFilterCount}
+                onReset={resetFilters}
+                hint="Cari kode, asal, atau tujuan lalu saring status dan kapal"
             >
-                <Row gutter={[12, 12]} align="middle">
-                    <Col xs={24} sm={12} md={8}>
-                        <Input.Search
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        apply();
+                    }}
+                    className="grid grid-cols-1 items-end gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                >
+                    <FilterField label="Cari perjalanan">
+                        <Input
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            onSearch={() => apply()}
-                            placeholder="Cari kode, asal, atau tujuan…"
-                            enterButton="Terapkan"
+                            placeholder="Kode, asal, atau tujuan…"
+                            prefix={<Search size={15} className="text-[#8796AA]" />}
                             allowClear
+                            aria-label="Cari perjalanan"
                         />
-                    </Col>
-                    <Col xs={12} sm={6} md={5}>
+                    </FilterField>
+                    <FilterField label="Status perjalanan">
                         <Select
                             value={filters.status ?? ''}
                             onChange={(value) => apply({ status: value || undefined })}
@@ -165,8 +176,8 @@ export default function VoyagesIndex({
                             className="w-full"
                             placeholder="Status"
                         />
-                    </Col>
-                    <Col xs={12} sm={6} md={5}>
+                    </FilterField>
+                    <FilterField label="Kapal">
                         <Select
                             value={filters.vessel_id ? String(filters.vessel_id) : ''}
                             onChange={(value) => apply({ vessel_id: value || undefined })}
@@ -179,36 +190,33 @@ export default function VoyagesIndex({
                             showSearch
                             optionFilterProp="label"
                         />
-                    </Col>
-                    {activeFilterCount > 0 && (
-                        <Col xs={24} md={6} className="text-right">
-                            <span className="me-2 font-mono text-xs text-[#5B6474]">{activeFilterCount} filter aktif</span>
-                            <Button type="link" size="small" onClick={resetFilters} icon={<RotateCcw size={13} />}>
-                                Reset
-                            </Button>
-                        </Col>
-                    )}
-                </Row>
-            </div>
+                    </FilterField>
+                    <FilterField label={<FilterActionLabel />} className="xl:w-auto">
+                        <Button type="primary" htmlType="submit" icon={<Search size={15} />} className="h-10 w-full px-6 xl:w-auto">
+                            Terapkan
+                        </Button>
+                    </FilterField>
+                </form>
+            </FilterPanel>
 
             <section className="bt-anim" style={{ animation: `bt-rise 0.45s ${EASE} 150ms both` }}>
                 {voyages.length > 0 && (
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#5B6474]">
+                        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#5B6B82]">
                             {formatNumber(voyages.length)} perjalanan ditemukan
                         </p>
                     </div>
                 )}
 
                 {voyages.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-[#E3E8F0] bg-[#F5F7FA]/40 px-6 py-16 text-center">
-                        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white text-[#5B6474] shadow-sm">
+                    <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F3F6FA]/40 px-6 py-16 text-center">
+                        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white text-[#5B6B82] shadow-sm">
                             {isFilteredEmpty ? <SearchX size={20} /> : <Anchor size={20} />}
                         </span>
-                        <p className="mt-4 text-sm font-semibold text-[#111827]">
+                        <p className="mt-4 text-sm font-semibold text-[#0F172A]">
                             {isFilteredEmpty ? 'Tidak ada perjalanan cocok' : 'Belum ada perjalanan'}
                         </p>
-                        <p className="mt-1 text-xs text-[#5B6474]">
+                        <p className="mt-1 text-xs text-[#5B6B82]">
                             {isFilteredEmpty
                                 ? 'Ubah kata kunci, status, atau kapal yang dipakai.'
                                 : 'Buat perjalanan pertama. Checklist akan dibuat otomatis sesuai kapal dan muatan.'}
@@ -220,7 +228,7 @@ export default function VoyagesIndex({
                         ) : canCreate ? (
                             <Link
                                 href="/perjalanan/create"
-                                className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#BA0C2F] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
+                                className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#1D4E9E] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
                             >
                                 <Plus size={15} />
                                 Buat Perjalanan Pertama
@@ -228,14 +236,15 @@ export default function VoyagesIndex({
                         ) : null}
                     </div>
                 ) : (
-                    <div className="overflow-x-auto rounded-2xl border border-[#E3E8F0] bg-white shadow-[0_20px_44px_-32px_rgba(17,24,39,0.4)]">
-                        <table className="w-full" style={{ minWidth: '56rem' }}>
+                    <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_20px_44px_-32px_rgba(15,23,42,0.4)]">
+                        <div className="overflow-x-auto">
+                        <table className="w-full" style={{ minWidth: '58rem' }}>
                             <thead>
-                                <tr className="border-b border-[#E3E8F0] bg-[#F5F7FA]/70">
+                                <tr className="border-b border-[#E2E8F0] bg-[#F3F6FA]/70">
                                     {['Perjalanan', 'Rute', 'Jadwal', 'Status', 'Persetujuan Eksternal', ''].map((label, index) => (
                                         <th
                                             key={label || index}
-                                            className={`px-4 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6474] ${
+                                            className={`px-4 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82] ${
                                                 index === 5 ? 'text-right' : 'text-left'
                                             }`}
                                         >
@@ -248,7 +257,7 @@ export default function VoyagesIndex({
                                 {voyages.map((row) => {
                                     const railColor =
                                         row.voyage_status === 'cancelled'
-                                            ? '#BA0C2F'
+                                            ? '#1D4E9E'
                                             : row.voyage_status === 'delayed'
                                               ? '#B45309'
                                               : null;
@@ -256,7 +265,7 @@ export default function VoyagesIndex({
                                         <tr
                                             key={row.id}
                                             id={`record-voyage-${row.id}`}
-                                            className="border-b border-[#E3E8F0] transition-colors duration-150 hover:bg-[#F5F7FA]/50"
+                                            className="border-b border-[#E2E8F0] transition-colors duration-150 hover:bg-[#F3F6FA]/50"
                                         >
                                             <td className="relative px-4 py-3.5 align-middle">
                                                 {railColor && (
@@ -267,40 +276,40 @@ export default function VoyagesIndex({
                                                     />
                                                 )}
                                                 <div className="flex items-center gap-3">
-                                                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E3E8F0] bg-[#F5F7FA] text-[#5B6474]">
+                                                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#F3F6FA] text-[#5B6B82]">
                                                         <Ship size={16} aria-hidden="true" />
                                                     </span>
                                                     <div className="min-w-0">
                                                         <Link
                                                             href={`/perjalanan/${row.id}`}
-                                                            className="text-sm font-semibold text-[#111827] transition-colors hover:underline"
+                                                            className="whitespace-nowrap text-sm font-semibold text-[#0F172A] transition-colors hover:underline"
                                                         >
                                                             {row.voyage_code}
                                                         </Link>
-                                                        <p className="mt-0.5 text-xs text-[#5B6474]">
+                                                        <p className="mt-0.5 text-xs text-[#5B6B82]">
                                                             {row.vessel_name ?? '-'} · {String(row.activity_type ?? '-').replace('_', ' ')}
                                                         </p>
                                                     </div>
                                                 </div>
                                             </td>
                                             <td className="px-4 py-3.5 align-middle">
-                                                <p className="text-sm text-[#111827]">
-                                                    {row.origin ?? '-'} <span className="text-[#5B6474]">→</span> {row.destination ?? '-'}
+                                                <p className="text-sm text-[#0F172A]">
+                                                    {row.origin ?? '-'} <span className="text-[#5B6B82]">→</span> {row.destination ?? '-'}
                                                 </p>
-                                                <p className="mt-0.5 text-xs text-[#5B6474]">{row.person_in_charge ?? 'PIC belum diatur'}</p>
+                                                <p className="mt-0.5 text-xs text-[#5B6B82]">{row.person_in_charge ?? 'PIC belum diatur'}</p>
                                             </td>
                                             <td className="px-4 py-3.5 align-middle">
-                                                <p className="font-mono text-[13px] text-[#111827]">{formatDateTime(row.planned_departure)}</p>
-                                                <p className="mt-0.5 text-xs text-[#5B6474]">
+                                                <p className="whitespace-nowrap font-mono text-[13px] text-[#0F172A]">{formatDateTime(row.planned_departure)}</p>
+                                                <p className="mt-0.5 whitespace-nowrap text-xs text-[#5B6B82]">
                                                     Tiba: {row.actual_arrival ? formatDateTime(row.actual_arrival) : '-'}
                                                 </p>
                                             </td>
-                                            <td className="px-4 py-3.5 align-middle">
+                                            <td className="whitespace-nowrap px-4 py-3.5 align-middle">
                                                 <Badge tone={STATUS_TONES[row.voyage_status] ?? 'neutral'}>
                                                     {voyageStatusLabel(row.voyage_status, statusOptions, row.status_label)}
                                                 </Badge>
                                             </td>
-                                            <td className="px-4 py-3.5 align-middle">
+                                            <td className="whitespace-nowrap px-4 py-3.5 align-middle">
                                                 <Badge
                                                     tone={
                                                         row.external_approval_status === 'terkonfirmasi'
@@ -318,11 +327,8 @@ export default function VoyagesIndex({
                                                 </Badge>
                                             </td>
                                             <td className="px-4 py-3.5 text-right align-middle">
-                                                <Link
-                                                    href={`/perjalanan/${row.id}`}
-                                                    className="text-sm font-semibold text-[#BA0C2F] hover:underline"
-                                                >
-                                                    Detail
+                                                <Link href={`/perjalanan/${row.id}`} className="btn-detail">
+                                                    Lihat Detail <ChevronRight size={13} aria-hidden="true" />
                                                 </Link>
                                             </td>
                                         </tr>
@@ -330,6 +336,7 @@ export default function VoyagesIndex({
                                 })}
                             </tbody>
                         </table>
+                        </div>
                     </div>
                 )}
             </section>

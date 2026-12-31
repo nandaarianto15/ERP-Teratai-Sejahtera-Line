@@ -13,7 +13,7 @@ export default function FleetEdit({ vessel }: { vessel: Record<string, any> }) {
 
     return (
         <AuthenticatedLayout>
-            <Head title={`Fleet Management / Edit ${nama}`} />
+            <Head title={`Ubah Kapal - ${nama}`} />
 
             <style>{`
                 @keyframes bt-rise {
@@ -34,7 +34,7 @@ export default function FleetEdit({ vessel }: { vessel: Record<string, any> }) {
             `}</style>
 
             <section
-                className="bt-anim relative mb-6 overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white shadow-[0_1px_3px_rgba(17,24,39,0.04),0_8px_24px_-8px_rgba(17,24,39,0.06)]"
+                className="bt-anim relative mb-6 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04),0_8px_24px_-8px_rgba(15,23,42,0.06)]"
                 style={{
                     animation: `bt-rise 0.55s ${EASE} both`,
                 }}
@@ -47,29 +47,29 @@ export default function FleetEdit({ vessel }: { vessel: Record<string, any> }) {
                     <div className="max-w-2xl">
                         <Link
                             href={vessel ? `/armada/${vessel.id}` : '/armada'}
-                            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#5B6474] transition-colors hover:text-[#BA0C2F]"
+                            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#5B6B82] transition-colors hover:text-[#1D4E9E]"
                         >
                             <ArrowLeft size={13} aria-hidden="true" />
                             Detail Kapal
                         </Link>
-                        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl">
+                        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-[#0F172A] sm:text-3xl">
                             Ubah Data Kapal.
                         </h1>
-                        <p className="mt-2 text-sm leading-relaxed text-[#5B6474]">
+                        <p className="mt-2 text-sm leading-relaxed text-[#5B6B82]">
                             Perbarui data {nama}. Perubahan langsung tampil di registry
                             armada dan detail kapal setelah disimpan.
                         </p>
                         <div className="mt-4 flex flex-wrap gap-2">
-                            <Tag className="inline-flex items-center gap-1.5 rounded-full border border-[#E3E8F0] bg-[#F5F7FA] px-3 py-1 text-[11px] font-medium text-[#5B6474]">
-                                <ClipboardCheck size={12} aria-hidden="true" style={{ color: '#00205B' }} />
+                            <Tag className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F3F6FA] px-3 py-1 text-[11px] font-medium text-[#5B6B82]">
+                                <ClipboardCheck size={12} aria-hidden="true" style={{ color: '#0B223D' }} />
                                 Navigasi kelengkapan data
                             </Tag>
-                            <Tag className="inline-flex items-center gap-1.5 rounded-full border border-[#E3E8F0] bg-[#F5F7FA] px-3 py-1 text-[11px] font-medium text-[#5B6474]">
-                                <Pencil size={12} aria-hidden="true" style={{ color: '#00205B' }} />
+                            <Tag className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F3F6FA] px-3 py-1 text-[11px] font-medium text-[#5B6B82]">
+                                <Pencil size={12} aria-hidden="true" style={{ color: '#0B223D' }} />
                                 Tampil di registry dan detail kapal
                             </Tag>
-                            <Tag className="inline-flex items-center gap-1.5 rounded-full border border-[#E3E8F0] bg-[#F5F7FA] px-3 py-1 text-[11px] font-medium text-[#5B6474]">
-                                <FileStack size={12} aria-hidden="true" style={{ color: '#00205B' }} />
+                            <Tag className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F3F6FA] px-3 py-1 text-[11px] font-medium text-[#5B6B82]">
+                                <FileStack size={12} aria-hidden="true" style={{ color: '#0B223D' }} />
                                 Navigasi menentukan template dokumen
                             </Tag>
                         </div>

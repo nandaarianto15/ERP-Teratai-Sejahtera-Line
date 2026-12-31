@@ -45,9 +45,6 @@ export default function Dashboard({
         <AuthenticatedLayout>
             <Head title="Dashboard" />
             {renderByRole()}
-            <p className="mt-5 text-right font-mono text-[10px] text-[#8A94A6]">
-                Diperbarui {new Date(generatedAt.replace(' ', 'T')).toLocaleString('id-ID')} WITA
-            </p>
         </AuthenticatedLayout>
     );
 }

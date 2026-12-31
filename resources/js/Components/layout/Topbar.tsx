@@ -1,25 +1,42 @@
-import { ROLE_LABELS } from '@/Constants/navigation';
+import { findActiveNav, ROLE_LABELS } from '@/Constants/navigation';
 import SyncStatusChip from '@/Components/sync/SyncStatusChip';
 import UniversalSearch from '@/Components/layout/UniversalSearch';
 import { formatDateTime } from '@/lib/format';
 import { type PageProps, type RecentNotification } from '@/types';
 import { useSync } from '@/lib/sync/SyncProvider';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
-import { Avatar, Badge, ConfigProvider, Dropdown, Popover, type MenuProps } from 'antd';
-import { Bell, BellOff, CheckCheck, ChevronDown, LogOut, Menu, Search, User, X } from 'lucide-react';
+import { Avatar, Badge, Dropdown, Popover, type MenuProps } from 'antd';
+import {
+    Bell,
+    BellOff,
+    CheckCheck,
+    ChevronDown,
+    ChevronRight,
+    Clock3,
+    LogOut,
+    Menu,
+    Search,
+    User,
+    X,
+} from 'lucide-react';
 import { FormEventHandler, useEffect, useMemo, useState } from 'react';
 
 const CLOCK_TZ = 'Asia/Makassar';
 const POP_KEY = 'bt-sidebar-pop';
 
 function notificationTone(type: string): string {
-    if (type.includes('kedaluwarsa') || type.includes('terlambat') || type.includes('tolak')) return '#BA0C2F';
+    if (type.includes('kedaluwarsa') || type.includes('terlambat') || type.includes('tolak')) return '#C0262D';
     if (type.includes('mendekati') || type.includes('revisi') || type.includes('jatuh_tempo') || type.includes('belum')) return '#B45309';
-    return '#00205B';
+    return '#1D4E9E';
 }
 
+/**
+ * Topbar — ringan dan fungsional: breadcrumb modul, pencarian global,
+ * status sinkronisasi, notifikasi, dan menu pengguna.
+ */
 export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
-    const { auth, unreadNotifications, recentNotifications = [] } = usePage<PageProps>().props;
+    const page = usePage<PageProps>();
+    const { auth, unreadNotifications, recentNotifications = [] } = page.props;
     const { state: syncState } = useSync();
     const badgeCount = (unreadNotifications ?? 0) + syncState.notificationsHint;
     const user = auth.user;
@@ -29,7 +46,18 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
         .map((w) => w[0])
         .join('')
         .toUpperCase();
-    const roles = (user?.roles ?? []).map((r) => ROLE_LABELS[r] ?? r);
+    const roleSlugs = user?.roles ?? [];
+    const roles = roleSlugs.map((r) => ROLE_LABELS[r] ?? r);
+    const activeNav = findActiveNav(page.url, roleSlugs, user?.permissions ?? []);
+    const path = page.url.split('?')[0];
+    const pageLabel = activeNav?.label
+        ?? (path.startsWith('/notifikasi')
+            ? 'Notifikasi'
+            : path.startsWith('/profile')
+              ? 'Profil Saya'
+              : path.startsWith('/search')
+                ? 'Hasil Pencarian'
+                : 'Dashboard');
 
     const photo =
         (user as { profile_photo_url?: string } | undefined)?.profile_photo_url ??
@@ -42,7 +70,7 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
 
     useEffect(() => {
         const dateFmt = new Intl.DateTimeFormat('id-ID', {
-            weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: CLOCK_TZ,
+            weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: CLOCK_TZ,
         });
         const timeFmt = new Intl.DateTimeFormat('id-ID', {
             hour: '2-digit', minute: '2-digit', hour12: false, timeZone: CLOCK_TZ,
@@ -52,7 +80,7 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
             setNow({ date: dateFmt.format(d), time: timeFmt.format(d).replace(/\./g, ':') });
         };
         tick();
-        const id = setInterval(tick, 1000);
+        const id = setInterval(tick, 30000);
         return () => clearInterval(id);
     }, []);
 
@@ -83,25 +111,25 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
                 key: 'user-info',
                 type: 'group',
                 label: (
-                    <div className="px-1 py-1">
+                    <div className="px-1 py-1.5">
                         <div className="flex items-center gap-3">
                             <Avatar
-                                size={44}
+                                size={42}
                                 src={photo}
-                                style={{ background: 'linear-gradient(135deg, #BA0C2F, #00205B)', color: '#FFFFFF' }}
+                                style={{ background: '#1D4E9E', color: '#FFFFFF', fontWeight: 700 }}
                             >
                                 {initials}
                             </Avatar>
                             <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold text-[#111827]">{user?.name}</p>
-                                <p className="mt-0.5 truncate font-mono text-[11px] text-[#5B6474]">{user?.email}</p>
+                                <p className="truncate text-[13.5px] font-semibold text-ink">{user?.name}</p>
+                                <p className="mt-0.5 truncate text-[11.5px] text-muted">{user?.email}</p>
                             </div>
                         </div>
-                        <div className="mt-2 flex flex-wrap gap-1">
+                        <div className="mt-2.5 flex flex-wrap gap-1">
                             {roles.map((role) => (
                                 <span
                                     key={role}
-                                    className="rounded-md border border-[#E3E8F0] bg-[#F5F7FA] px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-[#5B6474]"
+                                    className="rounded-md border border-primary/15 bg-primary-tint px-2 py-0.5 text-[10px] font-semibold text-primary"
                                 >
                                     {role}
                                 </span>
@@ -127,7 +155,7 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
                 ),
             },
         ],
-        [user, photo, initials, roles],
+        [user, photo, initials, roles.join(',')],
     );
 
     const openNotification = (n: RecentNotification) => {
@@ -146,11 +174,11 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
     };
 
     const notificationContent = (
-        <div className="w-[min(88vw,22rem)]">
-            <div className="flex items-center justify-between border-b border-[#EEF1F5] px-4 py-3">
+        <div className="w-[min(88vw,23rem)]">
+            <div className="flex items-center justify-between border-b border-hairline-soft px-4 py-3.5">
                 <div>
-                    <p className="text-sm font-semibold text-[#111827]">Notifikasi</p>
-                    <p className="mt-0.5 text-[11px] text-[#5B6474]">
+                    <p className="text-[14px] font-bold text-ink">Notifikasi</p>
+                    <p className="mt-0.5 text-[11.5px] text-muted">
                         {badgeCount > 0 ? `${unreadNotifications ?? 0} belum dibaca` : 'Semua sudah dibaca'}
                     </p>
                 </div>
@@ -158,20 +186,20 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
                     <button
                         type="button"
                         onClick={() => router.post('/notifikasi/read-all', {}, { preserveScroll: true })}
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#BA0C2F] transition-colors hover:bg-[#FBEAEE]"
+                        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-semibold text-primary transition-colors hover:bg-primary-tint"
                     >
-                        <CheckCheck size={13} /> Tandai dibaca
+                        <CheckCheck size={14} /> Tandai dibaca
                     </button>
                 ) : null}
             </div>
 
             {recentNotifications.length === 0 ? (
-                <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F5F7FA] text-[#5B6474]">
-                        <BellOff size={18} />
+                <div className="flex flex-col items-center gap-1.5 px-4 py-9 text-center">
+                    <span className="mb-1 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F3F6FA] text-muted">
+                        <BellOff size={19} />
                     </span>
-                    <p className="text-sm font-medium text-[#111827]">Belum ada notifikasi</p>
-                    <p className="text-xs text-[#5B6474]">Notifikasi terbaru Anda akan tampil di sini.</p>
+                    <p className="text-[13.5px] font-semibold text-ink">Belum ada notifikasi</p>
+                    <p className="text-[12px] text-muted">Notifikasi terbaru Anda akan tampil di sini.</p>
                 </div>
             ) : (
                 <div className="max-h-[60vh] overflow-y-auto py-1">
@@ -180,8 +208,8 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
                             key={n.id}
                             type="button"
                             onClick={() => openNotification(n)}
-                            className={`flex w-full items-start gap-3 px-4 py-2.5 text-left transition-colors hover:bg-[#F5F7FA] ${
-                                n.read_status ? '' : 'bg-[#FDF7F8]'
+                            className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F5F8FD] ${
+                                n.read_status ? '' : 'bg-[#F7FAFF]'
                             }`}
                         >
                             <span
@@ -192,15 +220,15 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
                             </span>
                             <span className="min-w-0 flex-1">
                                 <span className="flex items-start gap-2">
-                                    <span className={`line-clamp-1 flex-1 text-[12.5px] ${n.read_status ? 'font-medium text-[#111827]' : 'font-semibold text-[#111827]'}`}>
+                                    <span className={`line-clamp-1 flex-1 text-[12.5px] ${n.read_status ? 'font-medium text-ink' : 'font-semibold text-ink'}`}>
                                         {n.title}
                                     </span>
-                                    {!n.read_status && <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#BA0C2F]" />}
+                                    {!n.read_status && <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />}
                                 </span>
-                                <span className="mt-0.5 line-clamp-2 block text-[11px] leading-relaxed text-[#5B6474]">
+                                <span className="mt-0.5 line-clamp-2 block text-[11.5px] leading-relaxed text-muted">
                                     {n.message}
                                 </span>
-                                <span className="mt-1 block font-mono text-[9.5px] text-[#8A94A6]">
+                                <span className="mt-1 block text-[10.5px] text-subtle">
                                     {n.created_at ? formatDateTime(n.created_at) : ''}
                                 </span>
                             </span>
@@ -209,77 +237,76 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
                 </div>
             )}
 
-            <div className="border-t border-[#EEF1F5] p-2">
+            <div className="border-t border-hairline-soft p-2">
                 <Link
                     href="/notifikasi"
                     onClick={() => setNotifOpen(false)}
-                    className="flex w-full items-center justify-center rounded-xl bg-[#F5F7FA] px-3 py-2 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                    className="flex w-full items-center justify-center rounded-lg bg-[#F3F6FA] px-3 py-2 text-[12px] font-semibold text-ink transition-colors hover:bg-primary-tint hover:text-primary"
                 >
-                    Lihat Semua
+                    Lihat semua notifikasi
                 </Link>
             </div>
         </div>
     );
 
     return (
-        <header className="relative z-20 flex h-16 shrink-0 items-center gap-2 border-b border-[#E3E8F0] bg-white px-3 sm:gap-3 sm:px-4 lg:px-6">
+        <header className="relative z-30 flex h-16 shrink-0 items-center gap-2 border-b border-hairline bg-white px-3 sm:gap-3 sm:px-5 lg:px-7">
             <style>{`
-                @keyframes bt-menu {
-                    0% { opacity: 0; transform: translateY(-6px); }
-                    100% { opacity: 1; transform: translateY(0); }
-                }
-                .bt-menu { animation: bt-menu 0.2s cubic-bezier(0.22,1,0.36,1) both; }
-                .bt-user-menu .ant-dropdown-menu-item { border-radius: 10px; }
-                .bt-user-menu .bt-logout-item { color: #BA0C2F !important; }
+                .bt-user-menu .ant-dropdown-menu-item { border-radius: 9px; }
+                .bt-user-menu .bt-logout-item { color: #C0262D !important; }
                 .bt-user-menu .bt-logout-item:hover,
-                .bt-user-menu .bt-logout-item.ant-dropdown-menu-item-active,
-                .bt-user-menu .bt-logout-item.ant-dropdown-menu-item:hover {
-                    background: #BA0C2F !important;
-                    color: #FFFFFF !important;
+                .bt-user-menu .bt-logout-item.ant-dropdown-menu-item-active {
+                    background: #FDECEC !important;
+                    color: #9F1D24 !important;
                 }
-                .bt-user-menu .bt-logout-item:hover *,
-                .bt-user-menu .bt-logout-item.ant-dropdown-menu-item-active *,
-                .bt-user-menu .bt-logout-item.ant-dropdown-menu-item:hover * {
-                    color: #FFFFFF !important;
-                }
+                .bt-user-menu .bt-logout-item:hover * { color: #9F1D24 !important; }
             `}</style>
 
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 shrink-0 items-center gap-1.5">
                 <button
                     type="button"
                     onClick={onOpenSidebar}
                     aria-label="Buka menu"
-                    className="rounded-xl p-2 text-[#5B6474] transition-colors hover:bg-[#F5F7FA] hover:text-[#111827] lg:hidden"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-[#F3F6FA] hover:text-ink lg:hidden"
                 >
                     <Menu size={20} />
                 </button>
-                <div className="hidden min-w-0 items-center gap-3 rounded-full border border-[#E3E8F0] bg-[#F5F7FA] py-1.5 ps-4 pe-4 lg:flex">
-                    <span className="min-w-0 truncate text-[12px] font-medium text-[#5B6474]">
-                        {now?.date ?? '\u00A0'}
+                <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-[13px] md:flex">
+                    <span className="text-subtle">ERP</span>
+                    <ChevronRight size={13} className="shrink-0 text-[#B2BFCE]" aria-hidden="true" />
+                    <span className="truncate font-semibold text-ink">
+                        {pageLabel}
                     </span>
-                    <span aria-hidden="true" className="h-1 w-1 shrink-0 rounded-full bg-[#BA0C2F]" />
-                    <span className="min-w-0 shrink-0 font-mono text-[12px] tabular-nums text-[#111827]">
-                        {now?.time ?? '\u00A0'}
-                        <span className="ms-1.5 hidden text-[10px] text-[#5B6474] xl:inline">WITA</span>
-                    </span>
-                </div>
+                </nav>
             </div>
 
-            <div className="hidden min-w-0 flex-1 sm:block lg:max-w-[34rem]">
+            <div className="hidden min-w-0 flex-1 sm:block md:mx-3 md:max-w-[27rem] lg:max-w-[32rem]">
                 <UniversalSearch className="w-full" />
             </div>
 
-            <div className="ms-auto flex shrink-0 items-center justify-end gap-1 sm:gap-1.5">
+            <div className="ms-auto flex shrink-0 items-center justify-end gap-1 sm:gap-2">
+                {now && (
+                    <div className="hidden h-9 items-center gap-2 rounded-lg border border-hairline bg-[#F8FAFC] px-3 text-[12px] xl:flex">
+                        <Clock3 size={14} className="text-subtle" aria-hidden="true" />
+                        <span className="text-muted">{now.date}</span>
+                        <span aria-hidden="true" className="h-3.5 w-px bg-hairline" />
+                        <span className="tsl-num font-mono font-medium text-ink">{now.time}</span>
+                        <span className="text-[10px] font-medium text-subtle">WITA</span>
+                    </div>
+                )}
+
                 <button
                     type="button"
                     onClick={() => setSearchOpen(true)}
                     aria-label="Cari data"
-                    className="rounded-xl p-2 text-[#5B6474] transition-colors hover:bg-[#F5F7FA] hover:text-[#111827] sm:hidden"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-[#F3F6FA] hover:text-ink sm:hidden"
                 >
                     <Search size={19} />
                 </button>
 
-                <SyncStatusChip />
+                <div className="hidden sm:block">
+                    <SyncStatusChip />
+                </div>
 
                 <Popover
                     open={notifOpen}
@@ -294,48 +321,49 @@ export default function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void })
                         type="button"
                         title="Notifikasi"
                         aria-label={`Notifikasi (${badgeCount})`}
-                        className="relative rounded-xl p-2 text-[#5B6474] transition-colors hover:bg-[#F5F7FA] hover:text-[#111827]"
+                        className="relative flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-[#F3F6FA] hover:text-ink"
                     >
-                        <Badge count={badgeCount} size="small" offset={[-2, 2]} overflowCount={9999}>
+                        <Badge count={badgeCount} size="small" offset={[2, -1]} overflowCount={9999} color="#1D4E9E">
                             <Bell size={19} />
                         </Badge>
                     </button>
                 </Popover>
 
-                <span aria-hidden="true" className="mx-1 hidden h-6 w-px bg-[#E3E8F0] lg:block" />
+                <span aria-hidden="true" className="mx-0.5 hidden h-6 w-px bg-hairline lg:block" />
 
-                <ConfigProvider theme={{ components: { Dropdown: { controlItemBgActive: '#F5F7FA' } } }}>
-                    <Dropdown menu={{ items: userMenuItems, className: 'bt-user-menu' }} trigger={['click']} overlayClassName="bt-menu">
-                        <button
-                            type="button"
-                            className="group flex items-center gap-2.5 rounded-full py-1 ps-1.5 pe-1.5 transition-colors hover:bg-[#F5F7FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA0C2F]/40 lg:pe-2.5"
+                <Dropdown menu={{ items: userMenuItems, className: 'bt-user-menu' }} trigger={['click']} placement="bottomRight">
+                    <button
+                        type="button"
+                        className="group flex items-center gap-2.5 rounded-full py-1 ps-1 pe-1 transition-colors hover:bg-[#F3F6FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 lg:pe-2"
+                    >
+                        <Avatar
+                            size={34}
+                            src={photo}
+                            style={{ background: '#1D4E9E', flexShrink: 0, fontWeight: 700 }}
                         >
-                            <Avatar
-                                size={36}
-                                src={photo}
-                                style={{ background: 'linear-gradient(135deg, #BA0C2F, #00205B)', flexShrink: 0 }}
-                            >
-                                {initials}
-                            </Avatar>
-                            <span className="hidden min-w-0 text-left lg:block">
-                                <span className="block max-w-[10rem] truncate text-sm font-medium leading-4 text-[#111827]">
-                                    {user?.name}
-                                </span>
-                                <span className="block max-w-[10rem] truncate text-[11px] leading-4 text-[#5B6474]">
-                                    {roles.join(' · ')}
-                                </span>
+                            {initials}
+                        </Avatar>
+                        <span className="hidden min-w-0 text-left lg:block">
+                            <span className="block max-w-[9.5rem] truncate text-[12.5px] font-semibold leading-4 text-ink">
+                                {user?.name}
                             </span>
-                            <ChevronDown size={14} className="hidden text-[#5B6474] lg:block" />
-                        </button>
-                    </Dropdown>
-                </ConfigProvider>
+                            <span className="mt-0.5 block max-w-[9.5rem] truncate text-[10.5px] leading-4 text-muted">
+                                {roles.join(' · ')}
+                            </span>
+                        </span>
+                        <ChevronDown size={14} className="hidden text-subtle lg:block" />
+                    </button>
+                </Dropdown>
             </div>
 
             {searchOpen && (
-                <div className="fixed inset-0 z-[120] bg-[#111827]/45 p-3 backdrop-blur-sm sm:hidden" onClick={() => setSearchOpen(false)}>
+                <div
+                    className="fixed inset-0 z-[120] bg-[#0B223D]/45 p-3 backdrop-blur-sm sm:hidden"
+                    onClick={() => setSearchOpen(false)}
+                >
                     <div className="mx-auto mt-2 w-full max-w-xl" onClick={(e) => e.stopPropagation()}>
                         <div className="mb-2 flex items-center justify-between">
-                            <p className="text-sm font-semibold text-white">Universal Search</p>
+                            <p className="text-sm font-semibold text-white">Cari data</p>
                             <button
                                 type="button"
                                 onClick={() => setSearchOpen(false)}

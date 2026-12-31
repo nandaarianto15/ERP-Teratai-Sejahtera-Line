@@ -368,7 +368,7 @@ export default function VoyagesShow({
             `}</style>
 
             <section
-                className="bt-anim relative mb-6 overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white shadow-[0_1px_3px_rgba(17,24,39,0.04),0_8px_24px_-8px_rgba(17,24,39,0.06)]"
+                className="bt-anim relative mb-6 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04),0_8px_24px_-8px_rgba(15,23,42,0.06)]"
                 style={{ animation: `bt-rise 0.55s ${EASE} both` }}
             >
                 <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -379,23 +379,23 @@ export default function VoyagesShow({
                     <div className="min-w-0 max-w-3xl">
                         <Link
                             href="/perjalanan"
-                            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#5B6474] transition-colors hover:text-[#BA0C2F]"
+                            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#5B6B82] transition-colors hover:text-[#1D4E9E]"
                         >
                             <ArrowLeft size={13} aria-hidden="true" />
                             Register Perjalanan
                         </Link>
-                        <p className="mt-3 flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-[#5B6474]">
+                        <p className="mt-3 flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-[#5B6B82]">
                             <span
                                 aria-hidden="true"
                                 className="bt-anim h-2 w-2 rounded-full"
-                                style={{ background: '#00205B', animation: 'bt-pulse-dot 2.4s ease-in-out infinite' }}
+                                style={{ background: '#0B223D', animation: 'bt-pulse-dot 2.4s ease-in-out infinite' }}
                             />
                             Detail Perjalanan
                         </p>
-                        <h1 className="mt-3 text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl">
+                        <h1 className="mt-3 text-2xl font-semibold tracking-tight text-[#0F172A] sm:text-3xl">
                             {voyage.voyage_code}
                         </h1>
-                        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#5B6474]">
+                        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#5B6B82]">
                             <span>{voyage.vessel_name}</span>
                             <span aria-hidden="true">·</span>
                             <span>{voyage.origin} → {voyage.destination}</span>
@@ -431,7 +431,7 @@ export default function VoyagesShow({
                         {actions.can_update && (
                             <Link
                                 href={`/perjalanan/${voyage.id}/edit`}
-                                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#BA0C2F] px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-[#8E0924]"
+                                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4E9E] px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-[#173F82]"
                             >
                                 <Pencil size={16} aria-hidden="true" />
                                 Edit Data
@@ -454,7 +454,7 @@ export default function VoyagesShow({
                     </div>
                 </div>
 
-                <div className="relative grid grid-cols-2 gap-3 border-t border-[#E3E8F0] p-6 pt-5 sm:gap-4 lg:grid-cols-4 lg:p-7 lg:pt-6">
+                <div className="relative grid grid-cols-2 gap-3 border-t border-[#E2E8F0] p-6 pt-5 sm:gap-4 lg:grid-cols-4 lg:p-7 lg:pt-6">
                     {[
                         {
                             label: 'Status Perjalanan',
@@ -478,20 +478,20 @@ export default function VoyagesShow({
                         },
                     ].map((metric) => (
                         <div key={metric.label} className="min-w-0">
-                            <p className="truncate font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                            <p className="truncate font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                                 {metric.label}
                             </p>
-                            <p className="mt-1 truncate text-[22px] font-semibold leading-tight tracking-tight text-[#111827] tabular-nums">
+                            <p className="mt-1 truncate text-[22px] font-semibold leading-tight tracking-tight text-[#0F172A] tabular-nums">
                                 {metric.value}
                             </p>
-                            <p className="mt-0.5 truncate text-[11px] text-[#5B6474]">{metric.sub}</p>
+                            <p className="mt-0.5 truncate text-[11px] text-[#5B6B82]">{metric.sub}</p>
                         </div>
                     ))}
                 </div>
             </section>
 
             <div
-                className="bt-anim mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white shadow-[0_18px_40px_-30px_rgba(17,24,39,0.35)] sm:grid-cols-3 lg:grid-cols-5"
+                className="bt-anim mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_18px_40px_-30px_rgba(15,23,42,0.35)] sm:grid-cols-3 lg:grid-cols-5"
                 style={{ animation: `bt-rise 0.45s ${EASE} 70ms both` }}
             >
                 {[
@@ -506,11 +506,11 @@ export default function VoyagesShow({
                             : voyage.vessel_name,
                     },
                 ].map((item) => (
-                    <div key={item.label} className="border-r border-b border-[#E3E8F0] px-4 py-3.5 last:border-r-0">
-                        <p className="truncate font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                    <div key={item.label} className="border-r border-b border-[#E2E8F0] px-4 py-3.5 last:border-r-0">
+                        <p className="truncate font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                             {item.label}
                         </p>
-                        <p className="mt-1 truncate text-sm font-semibold capitalize text-[#111827]" title={item.value}>
+                        <p className="mt-1 truncate text-sm font-semibold capitalize text-[#0F172A]" title={item.value}>
                             {item.value}
                         </p>
                     </div>
@@ -531,7 +531,7 @@ export default function VoyagesShow({
                                 <Icon size={14} aria-hidden="true" />
                                 {label}
                                 {typeof count === 'number' && (
-                                    <span className="rounded-full bg-[#F5F7FA] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#5B6474]">
+                                    <span className="rounded-full bg-[#F3F6FA] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#5B6B82]">
                                         {count}
                                     </span>
                                 )}
@@ -546,8 +546,8 @@ export default function VoyagesShow({
                     <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
                         <Card title="Status Perjalanan" className="h-fit self-start xl:col-span-2">
                             {/* Current Status Badge - Large & Prominent */}
-                            <div className="mb-6 overflow-hidden rounded-xl border border-[#E3E8F0] bg-white">
-                                <div className="border-l-4 border-[#BA0C2F] p-5">
+                            <div className="mb-6 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
+                                <div className="border-l-4 border-[#1D4E9E] p-5">
                                     <div className="flex flex-wrap items-start justify-between gap-4">
                                         <div className="flex-1">
                                             <Text type="secondary" className="text-xs uppercase tracking-wide">
@@ -607,14 +607,14 @@ export default function VoyagesShow({
                                         strokeColor={checklistTerpenuhi.length === checklistWajib.length && checklistWajib.length > 0 ? '#15803D' : '#B45309'}
                                         className="flex-1"
                                     />
-                                    <Text strong className="text-sm tabular-nums text-[#111827]">
+                                    <Text strong className="text-sm tabular-nums text-[#0F172A]">
                                         {checklistTerpenuhi.length}/{checklistWajib.length}
                                     </Text>
                                 </div>
                             </div>
 
                             {/* Disclaimer */}
-                            <div className="rounded-lg bg-[#00205B]/5 p-2.5">
+                            <div className="rounded-lg bg-[#0B223D]/5 p-2.5">
                                 <Text type="secondary" className="text-[11px]">
                                     Status kesiapan adalah <strong>indikator internal sistem</strong> - bukan
                                     pengganti penilaian nakhoda atau persetujuan otoritas pelayaran.
@@ -648,16 +648,16 @@ export default function VoyagesShow({
                                     ['Kelebihan Hari', (demurrage?.demurrage_days ?? 0) > 0 ? `${demurrage?.demurrage_days} hari` : 'Dalam batas'],
                                     ['Estimasi Demurrage', (demurrage?.demurrage_amount ?? 0) > 0 ? formatRupiah(demurrage?.demurrage_amount ?? 0) : 'Rp 0'],
                                 ].map(([k, v]) => (
-                                    <div key={k as string} className="rounded-lg border border-[#E3E8F0] bg-[#F5F7FA]/30 p-3">
+                                    <div key={k as string} className="rounded-lg border border-[#E2E8F0] bg-[#F3F6FA]/30 p-3">
                                         <Text type="secondary" className="text-xs uppercase tracking-wide">{k}</Text>
-                                        <p className="mt-1 font-semibold text-[#111827]">{v as string}</p>
+                                        <p className="mt-1 font-semibold text-[#0F172A]">{v as string}</p>
                                     </div>
                                 ))}
                             </div>
-                            <Divider style={{ margin: '16px 0 12px', borderColor: '#E3E8F0' }} />
+                            <Divider style={{ margin: '16px 0 12px', borderColor: '#E2E8F0' }} />
                             <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
                                 <Text type="secondary">
-                                    Status kepatuhan: <Text strong className="text-[#111827]">{demurrage?.status ?? 'Dalam batas laytime'}</Text>
+                                    Status kepatuhan: <Text strong className="text-[#0F172A]">{demurrage?.status ?? 'Dalam batas laytime'}</Text>
                                 </Text>
                                 <div className="flex gap-2">
                                     <Button type="link" size="small" onClick={() => setTab('berkas')}>
@@ -674,10 +674,10 @@ export default function VoyagesShow({
 
                 {tab === 'vessel' && (
                     <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-                        <Card title="Vessel Utama">
+                        <Card title="Kapal Utama">
                             <Link
                                 href={`/armada/${voyage.vessel_id}`}
-                                className="inline-flex items-center gap-2 text-sm font-semibold text-[#BA0C2F] hover:underline"
+                                className="inline-flex items-center gap-2 text-sm font-semibold text-[#1D4E9E] hover:underline"
                             >
                                 <Ship size={16} /> {voyage.vessel_name} ({voyage.vessel_type?.replace('_', ' ')})
                             </Link>
@@ -693,7 +693,7 @@ export default function VoyagesShow({
                             ) : (
                                 relationships.map((r, i) => (
                                     <div key={i} className="flex items-center gap-3 text-sm">
-                                        <span className="rounded-lg bg-[#00205B]/10 px-2.5 py-1 font-medium text-[#00205B]">
+                                        <span className="rounded-lg bg-[#0B223D]/10 px-2.5 py-1 font-medium text-[#0B223D]">
                                             {r.tugboat_name}
                                         </span>
                                         <Text type="secondary">menarik</Text>
@@ -705,10 +705,10 @@ export default function VoyagesShow({
                             )}
                             {cargo.length > 0 && (
                                 <>
-                                    <Divider style={{ margin: '16px 0', borderColor: '#E3E8F0' }} />
+                                    <Divider style={{ margin: '16px 0', borderColor: '#E2E8F0' }} />
                                     <Text type="secondary" className="mb-2 block text-xs font-semibold uppercase tracking-wide">Muatan</Text>
                                     {cargo.map((c) => (
-                                        <div key={c.id} className="text-sm text-[#111827]">
+                                        <div key={c.id} className="text-sm text-[#0F172A]">
                                             <span className="capitalize">{c.commodity_type?.replace('_', ' ')}</span>
                                             {c.weight_ton && (
                                                 <Text type="secondary"> · {formatNumber(c.weight_ton, 1)} ton</Text>
@@ -730,8 +730,8 @@ export default function VoyagesShow({
                             ) : (
                                 <ul className="space-y-2">
                                     {documents.map((d) => (
-                                        <li key={d.id} className="flex items-center justify-between gap-2 rounded-lg border border-[#E3E8F0] px-3 py-2 text-sm">
-                                            <Link href={`/dokumen/${d.id}`} className="min-w-0 font-medium text-[#111827] hover:text-[#BA0C2F]">
+                                        <li key={d.id} className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm">
+                                            <Link href={`/dokumen/${d.id}`} className="min-w-0 font-medium text-[#0F172A] hover:text-[#1D4E9E]">
                                                 {d.document_name}
                                             </Link>
                                             <div className="ms-auto flex shrink-0 items-center gap-2">
@@ -767,7 +767,7 @@ export default function VoyagesShow({
                             >
                                 <select
                                     name="document_id"
-                                    className="block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
+                                    className="block w-full rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20"
                                 >
                                     <option value="">Pilih dokumen</option>
                                     {(linkableDocuments ?? []).map((d) => (
@@ -785,22 +785,22 @@ export default function VoyagesShow({
                 )}
 
                 {tab === 'checklist' && (
-                    <div className="overflow-hidden rounded-xl border border-[#E3E8F0] bg-white shadow-sm">
-                        <table className="min-w-full divide-y divide-[#E3E8F0] text-sm">
-                            <thead className="bg-[#F5F7FA]">
+                    <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-sm">
+                        <table className="min-w-full divide-y divide-[#E2E8F0] text-sm">
+                            <thead className="bg-[#F3F6FA]">
                                 <tr>
                                     {['Grup', 'Persyaratan', 'Sifat', 'Status', 'Aksi'].map((h) => (
-                                        <th key={h} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-[#5B6474]">
+                                        <th key={h} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">
                                             {h}
                                         </th>
                                     ))}
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#E3E8F0]">
+                            <tbody className="divide-y divide-[#E2E8F0]">
                                 {checklists.map((c) => (
                                     <tr key={c.id}>
-                                        <td className="px-4 py-3 text-[#5B6474]">{c.group_code}</td>
-                                        <td className="px-4 py-3 font-medium text-[#111827]">{c.name}</td>
+                                        <td className="px-4 py-3 text-[#5B6B82]">{c.group_code}</td>
+                                        <td className="px-4 py-3 font-medium text-[#0F172A]">{c.name}</td>
                                         <td className="px-4 py-3">
                                             <Badge tone={c.applicability === 'wajib' ? 'info' : 'neutral'}>
                                                 {c.applicability === 'wajib' ? 'Wajib' : c.applicability === 'kondisional' ? 'Kondisional' : 'Menunggu Konfirmasi'}
@@ -832,13 +832,13 @@ export default function VoyagesShow({
                                                     <select
                                                         name="completion_status"
                                                         defaultValue={c.completion_status}
-                                                        className="rounded-md border border-[#E3E8F0] bg-white py-1 text-xs shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
+                                                        className="rounded-md border border-[#E2E8F0] bg-white py-1 text-xs shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20"
                                                     >
                                                         <option value="terpenuhi">Terpenuhi</option>
                                                         <option value="belum">Belum</option>
                                                         <option value="tidak_berlaku">Tidak Berlaku</option>
                                                     </select>
-                                                    <button type="submit" className="text-xs font-medium text-[#BA0C2F] hover:underline">
+                                                    <button type="submit" className="text-xs font-medium text-[#1D4E9E] hover:underline">
                                                         Simpan
                                                     </button>
                                                 </form>
@@ -850,7 +850,7 @@ export default function VoyagesShow({
                                 ))}
                             </tbody>
                         </table>
-                        <div className="border-t border-[#E3E8F0] bg-[#F5F7FA] p-3">
+                        <div className="border-t border-[#E2E8F0] bg-[#F3F6FA] p-3">
                             <Text type="secondary" className="text-xs">
                                 Item kondisional tidak diwajibkan untuk semua perjalanan, hanya berlaku sesuai
                                 jenis kapal & muatan.
@@ -882,11 +882,11 @@ export default function VoyagesShow({
                                                 dsr_date: fd.get('dsr_date') || null,
                                             }, { preserveScroll: true });
                                         }}
-                                        className="mt-4 flex flex-wrap items-end gap-3 border-t border-[#E3E8F0] pt-4"
+                                        className="mt-4 flex flex-wrap items-end gap-3 border-t border-[#E2E8F0] pt-4"
                                     >
                                         <div>
                                             <Text type="secondary" className="text-xs font-medium">Tahap saat ini</Text>
-                                            <select name="charter_stage" defaultValue={voyage.charter_stage} className="mt-1 block rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20">
+                                            <select name="charter_stage" defaultValue={voyage.charter_stage} className="mt-1 block rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20">
                                                 {CHARTER_STAGES.map((s) => (
                                                     <option key={s} value={s}>{CHARTER_LABELS[s]}</option>
                                                 ))}
@@ -894,11 +894,11 @@ export default function VoyagesShow({
                                         </div>
                                         <div>
                                             <Text type="secondary" className="text-xs font-medium">DSR - Total Muatan (MT)</Text>
-                                            <NumericInput name="dsr_mt" decimalPlaces={2} defaultValue={voyage.dsr_mt ?? ''} className="mt-1 block w-32 rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20" />
+                                            <NumericInput name="dsr_mt" decimalPlaces={2} defaultValue={voyage.dsr_mt ?? ''} className="mt-1 block w-32 rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20" />
                                         </div>
                                         <div>
                                             <Text type="secondary" className="text-xs font-medium">Tanggal DSR</Text>
-                                            <input name="dsr_date" type="date" defaultValue={voyage.dsr_date ?? ''} className="mt-1 block rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20" />
+                                            <input name="dsr_date" type="date" defaultValue={voyage.dsr_date ?? ''} className="mt-1 block rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20" />
                                         </div>
                                         <Button type="primary" htmlType="submit">
                                             Simpan Tahap
@@ -939,14 +939,14 @@ export default function VoyagesShow({
                                 />
                                 {(charterInvoices ?? []).length > 0 && (
                                     <>
-                                        <Divider style={{ margin: '16px 0 12px', borderColor: '#E3E8F0' }} />
+                                        <Divider style={{ margin: '16px 0 12px', borderColor: '#E2E8F0' }} />
                                         <Text type="secondary" className="mb-2 block text-xs font-semibold uppercase tracking-wide">
                                             Invoice Charter (DP / Pelunasan)
                                         </Text>
                                         <ul className="space-y-1.5">
                                             {(charterInvoices ?? []).map((inv: any) => (
-                                                <li key={inv.id} className="flex items-center justify-between gap-2 rounded-lg border border-[#E3E8F0] px-3 py-2 text-sm">
-                                                    <span className="font-medium text-[#111827]">
+                                                <li key={inv.id} className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm">
+                                                    <span className="font-medium text-[#0F172A]">
                                                         {inv.number}
                                                         <Text type="secondary" className="ms-2 text-xs font-normal">
                                                             {inv.fp_number ? `FP: ${inv.fp_number}` : 'FP: -'}
@@ -956,8 +956,8 @@ export default function VoyagesShow({
                                                         <Badge tone={inv.status === 'paid' ? 'success' : inv.status === 'partial' ? 'warning' : 'danger'}>
                                                             {inv.status}
                                                         </Badge>
-                                                        <span className="tabular-nums text-[#111827]">{formatRupiah(inv.total)}</span>
-                                                        <a href={`/cetak/invoice-charter/${inv.id}?kind=${inv.invoice_kind === 'pelunasan' ? 'pelunasan' : 'dp'}`} target="_blank" rel="noreferrer" className="text-xs font-medium text-[#BA0C2F] hover:underline">
+                                                        <span className="tabular-nums text-[#0F172A]">{formatRupiah(inv.total)}</span>
+                                                        <a href={`/cetak/invoice-charter/${inv.id}?kind=${inv.invoice_kind === 'pelunasan' ? 'pelunasan' : 'dp'}`} target="_blank" rel="noreferrer" className="text-xs font-medium text-[#1D4E9E] hover:underline">
                                                             Cetak
                                                         </a>
                                                     </span>
@@ -966,7 +966,7 @@ export default function VoyagesShow({
                                         </ul>
                                     </>
                                 )}
-                                <Divider style={{ margin: '16px 0 12px', borderColor: '#E3E8F0' }} />
+                                <Divider style={{ margin: '16px 0 12px', borderColor: '#E2E8F0' }} />
                                 <Text type="secondary" className="mb-2 block text-xs font-semibold uppercase tracking-wide">Terbitkan Invoice Charter</Text>
                                 <Text type="secondary" className="mb-2 block text-xs">
                                     Auto-fill dari SPAL (rate x MT). Pelunasan memakai DSR. PPN 11%, PPh 1,2%, nomor terbit urut, PDF otomatis terarsip. Kolom FP: nomor & file (sistem tidak menerbitkan FP).
@@ -983,7 +983,7 @@ export default function VoyagesShow({
                                         <select
                                             value={issueInvForm.data.kind}
                                             onChange={(e) => issueInvForm.setData('kind', e.target.value)}
-                                            className="mt-1 block w-44 rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
+                                            className="mt-1 block w-44 rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20"
                                         >
                                             <option value="dp">DP (50% / terms)</option>
                                             <option value="dp100">DP 100% (penuh)</option>
@@ -996,7 +996,7 @@ export default function VoyagesShow({
                                             value={issueInvForm.data.fp_number}
                                             onChange={(e) => issueInvForm.setData('fp_number', e.target.value)}
                                             placeholder="010.045-777.197.2026"
-                                            className="mt-1 block w-56 rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
+                                            className="mt-1 block w-56 rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20"
                                         />
                                     </div>
                                     <PrimaryButton type="submit" disabled={issueInvForm.processing || !voyage.spal_number || !voyage.freight_rate}>
@@ -1004,7 +1004,7 @@ export default function VoyagesShow({
                                     </PrimaryButton>
                                 </form>
                                 {!voyage.spal_number && <Text type="secondary" className="mt-1.5 block text-xs">Terbitkan SPAL terlebih dahulu.</Text>}
-                                {issueInvForm.errors?.kind && <p className="mt-1 text-xs text-[#BA0C2F]">{issueInvForm.errors.kind}</p>}
+                                {issueInvForm.errors?.kind && <p className="mt-1 text-xs text-[#C0262D]">{issueInvForm.errors.kind}</p>}
                             </Card>
                         )}
 
@@ -1014,24 +1014,24 @@ export default function VoyagesShow({
                             ) : (
                                 <ul className="space-y-2">
                                     {(agency ?? []).map((ag: any) => (
-                                        <li key={ag.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E3E8F0] px-3 py-2.5 text-sm">
+                                        <li key={ag.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] px-3 py-2.5 text-sm">
                                             <div>
-                                                <p className="font-medium text-[#111827]">
+                                                <p className="font-medium text-[#0F172A]">
                                                     <Text type="secondary" className="font-mono text-xs">{ag.letter_no}</Text> · {ag.agent_name}
                                                 </p>
-                                                <p className="text-xs capitalize text-[#5B6474]">
+                                                <p className="text-xs capitalize text-[#5B6B82]">
                                                     {ag.port_type} · {ag.port_name ?? '-'} · Nakhoda: {ag.captain_name ?? '-'} {ag.captain_phone ? `(${ag.captain_phone})` : ''} · GRT {ag.grt ?? '-'}
                                                 </p>
                                             </div>
                                             <div className="flex items-center gap-2 text-xs font-medium">
-                                                <a href={`/cetak/keagenan/${ag.id}`} target="_blank" rel="noreferrer" className="text-[#BA0C2F] hover:underline">Cetak</a>
+                                                <a href={`/cetak/keagenan/${ag.id}`} target="_blank" rel="noreferrer" className="text-[#1D4E9E] hover:underline">Cetak</a>
                                                 <Text type="secondary">{formatDate(ag.letter_date)}</Text>
                                                 {actions.can_update && (
                                                     <Popconfirm
                                                         title="Hapus surat keagenan ini?"
                                                         onConfirm={() => router.delete(`/perjalanan/${voyage.id}/keagenan/${ag.id}`, { preserveScroll: true })}
                                                     >
-                                                        <button type="button" className="text-[#BA0C2F] hover:underline">Hapus</button>
+                                                        <button type="button" className="text-[#C0262D] hover:underline">Hapus</button>
                                                     </Popconfirm>
                                                 )}
                                             </div>
@@ -1049,11 +1049,11 @@ export default function VoyagesShow({
                                             onSuccess: () => (e.currentTarget as HTMLFormElement).reset(),
                                         });
                                     }}
-                                    className="mt-4 grid grid-cols-2 gap-3 border-t border-[#E3E8F0] pt-4 md:grid-cols-4"
+                                    className="mt-4 grid grid-cols-2 gap-3 border-t border-[#E2E8F0] pt-4 md:grid-cols-4"
                                 >
                                     <div>
                                         <Text type="secondary" className="text-xs font-medium">Jenis Pelabuhan *</Text>
-                                        <select name="port_type" className="mt-1 block rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20">
+                                        <select name="port_type" className="mt-1 block rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20">
                                             <option value="muat">Muat</option>
                                             <option value="bongkar">Bongkar</option>
                                             <option value="lainnya">Lainnya</option>
@@ -1061,27 +1061,27 @@ export default function VoyagesShow({
                                     </div>
                                     <div>
                                         <Text type="secondary" className="text-xs font-medium">Nama Pelabuhan</Text>
-                                        <input name="port_name" className="mt-1 block rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20" />
+                                        <input name="port_name" className="mt-1 block rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20" />
                                     </div>
                                     <div>
                                         <Text type="secondary" className="text-xs font-medium">Agen *</Text>
-                                        <input name="agent_name" required className="mt-1 block rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20" />
+                                        <input name="agent_name" required className="mt-1 block rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20" />
                                     </div>
                                     <div>
                                         <Text type="secondary" className="text-xs font-medium">Alamat Agen</Text>
-                                        <input name="agent_address" className="mt-1 block rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20" />
+                                        <input name="agent_address" className="mt-1 block rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20" />
                                     </div>
                                     <div>
                                         <Text type="secondary" className="text-xs font-medium">Nakhoda</Text>
-                                        <input name="captain_name" className="mt-1 block rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20" />
+                                        <input name="captain_name" className="mt-1 block rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20" />
                                     </div>
                                     <div>
                                         <Text type="secondary" className="text-xs font-medium">HP Nakhoda</Text>
-                                        <input name="captain_phone" className="mt-1 block rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20" />
+                                        <input name="captain_phone" className="mt-1 block rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20" />
                                     </div>
                                     <div>
                                         <Text type="secondary" className="text-xs font-medium">Tanggal Surat</Text>
-                                        <input name="letter_date" type="date" className="mt-1 block rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20" />
+                                        <input name="letter_date" type="date" className="mt-1 block rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20" />
                                     </div>
                                     <div className="flex items-end">
                                         <Button type="primary" htmlType="submit">
@@ -1098,8 +1098,8 @@ export default function VoyagesShow({
                             ) : (
                                 <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
                                     {documents.map((d: any) => (
-                                        <li key={d.id} className="flex items-center justify-between gap-2 rounded-lg border border-[#E3E8F0] px-3 py-2 text-sm">
-                                            <Link href={`/dokumen/${d.id}`} className="min-w-0 font-medium text-[#111827] hover:text-[#BA0C2F]">
+                                        <li key={d.id} className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm">
+                                            <Link href={`/dokumen/${d.id}`} className="min-w-0 font-medium text-[#0F172A] hover:text-[#1D4E9E]">
                                                 {d.document_name}
                                             </Link>
                                             <div className="ms-auto flex shrink-0 items-center gap-2">
@@ -1134,9 +1134,9 @@ export default function VoyagesShow({
                                             ['Turun (Landed)', voyage.landed],
                                             ['Batal', voyage.cancelled],
                                         ].map(([k, v]) => (
-                                            <div key={k as string} className="rounded-lg bg-[#F5F7FA] p-3">
+                                            <div key={k as string} className="rounded-lg bg-[#F3F6FA] p-3">
                                                 <Text type="secondary" className="text-xs uppercase tracking-wide">{k}</Text>
-                                                <p className="mt-0.5 text-xl font-semibold tabular-nums text-[#111827]">
+                                                <p className="mt-0.5 text-xl font-semibold tabular-nums text-[#0F172A]">
                                                     {v == null ? '-' : formatNumber(Number(v))}
                                                 </p>
                                             </div>
@@ -1154,11 +1154,11 @@ export default function VoyagesShow({
                                                     { preserveScroll: true },
                                                 );
                                             }}
-                                            className="mt-4 flex flex-wrap items-end gap-2 border-t border-[#E3E8F0] pt-4"
+                                            className="mt-4 flex flex-wrap items-end gap-2 border-t border-[#E2E8F0] pt-4"
                                         >
                                             <div>
                                                 <Text type="secondary" className="text-xs font-medium">Jenis Log</Text>
-                                                <select name="type" className="mt-1 block rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20">
+                                                <select name="type" className="mt-1 block rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20">
                                                     <option value="keberangkatan">Keberangkatan (jumlah naik)</option>
                                                     <option value="kedatangan">Kedatangan (jumlah turun)</option>
                                                     <option value="batal">Pembatalan tiket</option>
@@ -1167,7 +1167,7 @@ export default function VoyagesShow({
                                             </div>
                                             <div>
                                                 <Text type="secondary" className="text-xs font-medium">Jumlah</Text>
-                                                <NumericInput name="count" min={0} className="mt-1 block w-28 rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20" />
+                                                <NumericInput name="count" min={0} className="mt-1 block w-28 rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20" />
                                             </div>
                                             <Button type="primary" htmlType="submit">
                                                 Catat Log
@@ -1193,8 +1193,8 @@ export default function VoyagesShow({
                                     <Paragraph type="secondary" className="text-sm mb-0">Tidak ada data muatan.</Paragraph>
                                 ) : (
                                     cargo.map((c) => (
-                                        <div key={c.id} className="rounded-lg border border-[#E3E8F0] p-3 text-sm">
-                                            <p className="font-semibold capitalize text-[#111827]">
+                                        <div key={c.id} className="rounded-lg border border-[#E2E8F0] p-3 text-sm">
+                                            <p className="font-semibold capitalize text-[#0F172A]">
                                                 {c.commodity_type?.replace('_', ' ')}
                                             </p>
                                             <Text type="secondary">
@@ -1227,7 +1227,7 @@ export default function VoyagesShow({
                             ) : (
                                 <ul className="space-y-3">
                                     {approvals.filter((a) => a.scope === 'internal').map((a) => (
-                                        <li key={a.id} className="rounded-lg border border-[#E3E8F0] p-3">
+                                        <li key={a.id} className="rounded-lg border border-[#E2E8F0] p-3">
                                             <div className="flex items-center justify-between">
                                                 <Badge
                                                     tone={
@@ -1242,8 +1242,8 @@ export default function VoyagesShow({
                                                 </Badge>
                                                 <Text type="secondary" className="text-xs">{formatDateTime(a.decision_timestamp)}</Text>
                                             </div>
-                                            <p className="mt-1.5 text-xs text-[#5B6474]">{a.approver_name} · persetujuan internal</p>
-                                            {a.comments && <p className="mt-1 text-sm italic text-[#111827]">"{a.comments}"</p>}
+                                            <p className="mt-1.5 text-xs text-[#5B6B82]">{a.approver_name} · persetujuan internal</p>
+                                            {a.comments && <p className="mt-1 text-sm italic text-[#0F172A]">"{a.comments}"</p>}
                                         </li>
                                     ))}
                                 </ul>
@@ -1259,8 +1259,8 @@ export default function VoyagesShow({
                                 )
                             }
                         >
-                            <div className="rounded-lg border border-[#E3E8F0] p-3 text-sm">
-                                <p className="font-medium text-[#111827]">
+                            <div className="rounded-lg border border-[#E2E8F0] p-3 text-sm">
+                                <p className="font-medium text-[#0F172A]">
                                     Status:{' '}
                                     {voyage.external_approval_status === 'terkonfirmasi'
                                         ? 'Terkonfirmasi'
@@ -1300,11 +1300,11 @@ export default function VoyagesShow({
                                     const reason = e.reason || (e.payload && e.payload.reason) || null;
 
                                     return {
-                                        color: isBackward ? '#B45309' : '#BA0C2F',
+                                        color: isBackward ? '#B45309' : '#1D4E9E',
                                         children: (
                                             <div>
                                                 <div className="flex flex-wrap items-center gap-2">
-                                                    <p className="text-sm font-semibold text-[#111827]">
+                                                    <p className="text-sm font-semibold text-[#0F172A]">
                                                         {isBackward
                                                             ? 'Status Dimundurkan'
                                                             : (hasStatusChange ? 'Perubahan Status' : e.description)}
@@ -1318,22 +1318,22 @@ export default function VoyagesShow({
                                                 {hasStatusChange && (
                                                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                                                         <Text type="secondary">Status sebelumnya:</Text>
-                                                        <span className="rounded bg-[#F5F7FA] px-2 py-0.5 font-medium text-[#111827]">
+                                                        <span className="rounded bg-[#F3F6FA] px-2 py-0.5 font-medium text-[#0F172A]">
                                                             {fromLabel}
                                                         </span>
                                                         <Text type="secondary">menjadi</Text>
-                                                        <span className="rounded bg-[#BA0C2F]/10 px-2 py-0.5 font-semibold text-[#BA0C2F]">
+                                                        <span className="rounded bg-[#1D4E9E]/10 px-2 py-0.5 font-semibold text-[#1D4E9E]">
                                                             {toLabel}
                                                         </span>
                                                     </div>
                                                 )}
                                                 {reason && (
-                                                    <p className="mt-1.5 rounded bg-[#F5F7FA]/80 px-2.5 py-1.5 text-xs text-[#111827]">
+                                                    <p className="mt-1.5 rounded bg-[#F3F6FA]/80 px-2.5 py-1.5 text-xs text-[#0F172A]">
                                                         <Text type="secondary" className="font-semibold">Alasan: </Text>
                                                         {reason}
                                                     </p>
                                                 )}
-                                                <p className="mt-1 text-xs text-[#5B6474]">
+                                                <p className="mt-1 text-xs text-[#5B6B82]">
                                                     {formatDateTime(e.occurred_at)} · Pelaku: {e.user_name ?? 'Sistem'}
                                                 </p>
                                             </div>
@@ -1350,39 +1350,39 @@ export default function VoyagesShow({
                         title="Monitoring BBM Perjalanan"
                         description="Log konsumsi BBM kapal yang tertaut ke perjalanan ini dari Operations, dianalisis terhadap baseline kapal di Fleet Management."
                         actions={
-                            <Link href="/operasional" className="text-xs font-semibold text-[#BA0C2F] hover:underline">
+                            <Link href="/operasional" className="text-xs font-semibold text-[#1D4E9E] hover:underline">
                                 Buka Operations
                             </Link>
                         }
                     >
                         <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                            <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
-                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Baseline Kapal</p>
-                                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#111827]">
+                            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">Baseline Kapal</p>
+                                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#0F172A]">
                                     {vesselFuelBaseline > 0 ? `${formatNumber(vesselFuelBaseline, 1)} L/jam` : '-'}
                                 </p>
-                                <p className="text-[11px] text-[#5B6474]">Fleet Management</p>
+                                <p className="text-[11px] text-[#5B6B82]">Fleet Management</p>
                             </div>
-                            <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
-                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Total Konsumsi</p>
-                                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#111827]">
+                            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">Total Konsumsi</p>
+                                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#0F172A]">
                                     {formatNumber(totalFuelLiters, 2)} L
                                 </p>
-                                <p className="text-[11px] text-[#5B6474]">{fuelLogs.length} log tercatat</p>
+                                <p className="text-[11px] text-[#5B6B82]">{fuelLogs.length} log tercatat</p>
                             </div>
-                            <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
-                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Total Biaya</p>
-                                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#111827]">
+                            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">Total Biaya</p>
+                                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#0F172A]">
                                     {formatRupiah(totalFuelCost)}
                                 </p>
-                                <p className="text-[11px] text-[#5B6474]">Akumulasi log voyage</p>
+                                <p className="text-[11px] text-[#5B6B82]">Akumulasi log voyage</p>
                             </div>
-                            <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
-                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Anomali</p>
-                                <p className={`mt-1 font-mono text-lg font-semibold tabular-nums ${fuelAnomalyCount > 0 ? 'text-[#BA0C2F]' : 'text-[#15803D]'}`}>
+                            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">Anomali</p>
+                                <p className={`mt-1 font-mono text-lg font-semibold tabular-nums ${fuelAnomalyCount > 0 ? 'text-[#1D4E9E]' : 'text-[#15803D]'}`}>
                                     {fuelAnomalyCount}
                                 </p>
-                                <p className="text-[11px] text-[#5B6474]">Konsumsi Tidak Normal</p>
+                                <p className="text-[11px] text-[#5B6B82]">Konsumsi Tidak Normal</p>
                             </div>
                         </div>
 
@@ -1403,7 +1403,7 @@ export default function VoyagesShow({
                             <div className="overflow-x-auto">
                                 <table className="w-full min-w-[900px] text-left text-sm">
                                     <thead>
-                                        <tr className="border-b border-[#E3E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                                        <tr className="border-b border-[#E2E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">
                                             <th className="py-2 pr-3">Tanggal</th>
                                             <th className="py-2 pr-3">Rute & Muatan</th>
                                             <th className="py-2 pr-3 text-right">Konsumsi</th>
@@ -1413,24 +1413,24 @@ export default function VoyagesShow({
                                             <th className="py-2">Catatan</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-[#E3E8F0]">
+                                    <tbody className="divide-y divide-[#E2E8F0]">
                                         {fuelLogs.map((log) => (
                                             <tr key={log.id} className="align-top">
-                                                <td className="py-2.5 pr-3 whitespace-nowrap text-xs text-[#111827]">{formatDate(log.trip_date)}</td>
+                                                <td className="py-2.5 pr-3 whitespace-nowrap text-xs text-[#0F172A]">{formatDate(log.trip_date)}</td>
                                                 <td className="py-2.5 pr-3">
-                                                    <p className="text-xs font-medium text-[#111827]">{log.route}</p>
-                                                    <p className="mt-0.5 text-[10.5px] text-[#5B6474]">
+                                                    <p className="text-xs font-medium text-[#0F172A]">{log.route}</p>
+                                                    <p className="mt-0.5 text-[10.5px] text-[#5B6B82]">
                                                         {log.cargo_type ? String(log.cargo_type).replaceAll('_', ' ') : 'Tanpa muatan'}
                                                         {log.distance_nm ? ` • ${formatNumber(log.distance_nm, 1)} mil` : ''}
                                                     </p>
                                                 </td>
-                                                <td className="py-2.5 pr-3 text-right font-mono text-xs tabular-nums text-[#111827]">
+                                                <td className="py-2.5 pr-3 text-right font-mono text-xs tabular-nums text-[#0F172A]">
                                                     {formatNumber(log.liters, 2)} L
-                                                    <p className="text-[10px] font-normal text-[#5B6474]">{formatNumber(log.duration_hours, 2)} jam</p>
+                                                    <p className="text-[10px] font-normal text-[#5B6B82]">{formatNumber(log.duration_hours, 2)} jam</p>
                                                 </td>
-                                                <td className="py-2.5 pr-3 text-right font-mono text-xs tabular-nums text-[#111827]">
+                                                <td className="py-2.5 pr-3 text-right font-mono text-xs tabular-nums text-[#0F172A]">
                                                     {formatNumber(log.lph, 1)}
-                                                    <p className="text-[10px] font-normal text-[#5B6474]">
+                                                    <p className="text-[10px] font-normal text-[#5B6B82]">
                                                         baseline {log.baseline_lph ? formatNumber(log.baseline_lph, 1) : '-'}
                                                     </p>
                                                 </td>
@@ -1439,16 +1439,16 @@ export default function VoyagesShow({
                                                         {FUEL_ANALYSIS_LABELS[log.analysis_status] ?? log.analysis_status}
                                                     </Badge>
                                                     {log.analysis_diff_pct !== null && log.analysis_diff_pct !== undefined && (
-                                                        <p className="mt-1 font-mono text-[10px] text-[#5B6474]">
+                                                        <p className="mt-1 font-mono text-[10px] text-[#5B6B82]">
                                                             {Number(log.analysis_diff_pct) > 0 ? '+' : ''}
                                                             {formatNumber(log.analysis_diff_pct, 1)}%
                                                         </p>
                                                     )}
                                                 </td>
-                                                <td className="py-2.5 pr-3 text-right font-mono text-xs tabular-nums text-[#111827]">
+                                                <td className="py-2.5 pr-3 text-right font-mono text-xs tabular-nums text-[#0F172A]">
                                                     {formatRupiah(log.cost)}
                                                 </td>
-                                                <td className="py-2.5 text-xs text-[#5B6474]">
+                                                <td className="py-2.5 text-xs text-[#5B6B82]">
                                                     {log.explanation_note || '-'}
                                                     {log.created_by_name && (
                                                         <p className="mt-0.5 text-[10px] text-[#94A3B8]">oleh {log.created_by_name}</p>
@@ -1473,16 +1473,16 @@ export default function VoyagesShow({
                             <>
                                 <ul className="space-y-2">
                                     {expenses.bills.map((b) => (
-                                        <li key={b.id} className="flex items-center justify-between rounded-lg border border-[#E3E8F0] px-3 py-2 text-sm">
-                                            <span className="font-medium text-[#111827]">{b.number} · {b.category}</span>
-                                            <span className="tabular-nums text-[#111827]">{formatRupiah(b.total)}</span>
+                                        <li key={b.id} className="flex items-center justify-between rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm">
+                                            <span className="font-medium text-[#0F172A]">{b.number} · {b.category}</span>
+                                            <span className="tabular-nums text-[#0F172A]">{formatRupiah(b.total)}</span>
                                         </li>
                                     ))}
                                 </ul>
-                                <Divider style={{ margin: '16px 0', borderColor: '#E3E8F0' }} />
+                                <Divider style={{ margin: '16px 0', borderColor: '#E2E8F0' }} />
                                 <div className="flex items-center justify-between">
-                                    <span className="text-sm font-semibold text-[#111827]">Total Biaya</span>
-                                    <span className="text-lg font-semibold tabular-nums text-[#BA0C2F]">
+                                    <span className="text-sm font-semibold text-[#0F172A]">Total Biaya</span>
+                                    <span className="text-lg font-semibold tabular-nums text-[#1D4E9E]">
                                         {formatRupiah(expenses.total)}
                                     </span>
                                 </div>
@@ -1505,7 +1505,7 @@ export default function VoyagesShow({
                             size="small"
                             items={[
                                 { key: 'code', label: 'Kode', children: voyage.voyage_code },
-                                { key: 'vessel', label: 'Vessel', children: voyage.vessel_name },
+                                { key: 'vessel', label: 'Kapal', children: voyage.vessel_name },
                                 { key: 'route', label: 'Rute', children: `${voyage.origin} → ${voyage.destination}` },
                                 { key: 'status', label: 'Status', children: VOYAGE_STATUS_LABELS[voyage.voyage_status] },
                                 { key: 'dep', label: 'Berangkat', children: formatDateTime(voyage.actual_departure) },
@@ -1515,7 +1515,7 @@ export default function VoyagesShow({
                                 { key: 'pic', label: 'PIC', children: voyage.person_in_charge },
                             ]}
                         />
-                        <div className="mt-6 rounded-lg bg-[#F5F7FA] p-3">
+                        <div className="mt-6 rounded-lg bg-[#F3F6FA] p-3">
                             <Text type="secondary" className="text-xs">
                                 Dokumen resmi PT Teratai Sejahtera Line - DEMO DATA. Indikator kesiapan bersifat internal.
                             </Text>
@@ -1526,32 +1526,32 @@ export default function VoyagesShow({
 
             <Modal show={modal === 'approve'} onClose={() => setModal(null)} maxWidth="md">
                 <form onSubmit={submitApprove} className="p-6">
-                    <h2 className="text-lg font-semibold text-[#111827]">Keputusan Persetujuan Internal</h2>
-                    <p className="mt-1 text-sm text-[#5B6474]">
+                    <h2 className="text-lg font-semibold text-[#0F172A]">Keputusan Persetujuan Internal</h2>
+                    <p className="mt-1 text-sm text-[#5B6B82]">
                         Keputusan tercatat di histori & audit trail. Bukan persetujuan otoritas.
                     </p>
                     <div className="mt-4">
-                        <label className="text-sm font-medium text-[#111827]">Keputusan</label>
+                        <label className="text-sm font-medium text-[#0F172A]">Keputusan</label>
                         <select
                             value={approveForm.data.decision}
                             onChange={(e) => approveForm.setData('decision', e.target.value)}
-                            className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
+                            className="mt-1 block w-full rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20"
                         >
-                            <option value="approved">Approve - Setujui</option>
-                            <option value="revision_required">Request Revision - Minta Revisi</option>
-                            <option value="rejected">Reject - Tolak</option>
+                            <option value="approved">Setujui</option>
+                            <option value="revision_required">Minta Revisi</option>
+                            <option value="rejected">Tolak</option>
                         </select>
                     </div>
                     <div className="mt-4">
-                        <label className="text-sm font-medium text-[#111827]">Komentar *</label>
+                        <label className="text-sm font-medium text-[#0F172A]">Komentar *</label>
                         <textarea
                             value={approveForm.data.comments}
                             onChange={(e) => approveForm.setData('comments', e.target.value)}
                             rows={3}
-                            className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
+                            className="mt-1 block w-full rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20"
                         />
                         {approveForm.errors.comments && (
-                            <p className="mt-1 text-xs text-[#BA0C2F]">{approveForm.errors.comments}</p>
+                            <p className="mt-1 text-xs text-[#C0262D]">{approveForm.errors.comments}</p>
                         )}
                     </div>
                     <div className="mt-5 flex justify-end gap-3">
@@ -1567,26 +1567,26 @@ export default function VoyagesShow({
 
             <Modal show={modal === 'external'} onClose={() => setModal(null)} maxWidth="md">
                 <form onSubmit={submitExternal} className="p-6">
-                    <h2 className="text-lg font-semibold text-[#111827]">Catat Persetujuan Eksternal</h2>
-                    <p className="mt-1 text-sm text-[#5B6474]">
+                    <h2 className="text-lg font-semibold text-[#0F172A]">Catat Persetujuan Eksternal</h2>
+                    <p className="mt-1 text-sm text-[#5B6B82]">
                         Wajib melampirkan bukti sah (berkas dari otoritas/agen/penerima).
                     </p>
                     <div className="mt-4">
-                        <label className="text-sm font-medium text-[#111827]">Lampiran Bukti *</label>
+                        <label className="text-sm font-medium text-[#0F172A]">Lampiran Bukti *</label>
                         <input
                             type="file"
                             accept=".pdf,.jpg,.jpeg,.png"
                             onChange={(e) => externalForm.setData('evidence', e.target.files?.[0] ?? null)}
-                            className="mt-1 block w-full text-sm text-[#5B6474] file:mr-3 file:rounded-lg file:border-0 file:bg-[#F5F7FA] file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-[#111827] hover:file:bg-[#E3E8F0]"
+                            className="mt-1 block w-full text-sm text-[#5B6B82] file:mr-3 file:rounded-lg file:border-0 file:bg-[#F3F6FA] file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-[#0F172A] hover:file:bg-[#E2E8F0]"
                         />
                     </div>
                     <div className="mt-4">
-                        <label className="text-sm font-medium text-[#111827]">Sumber / Keterangan *</label>
+                        <label className="text-sm font-medium text-[#0F172A]">Sumber / Keterangan *</label>
                         <input
                             value={externalForm.data.source_note}
                             onChange={(e) => externalForm.setData('source_note', e.target.value)}
                             placeholder="mis. Surat Persetujuan KSOP Samarinda No. ..."
-                            className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
+                            className="mt-1 block w-full rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20"
                         />
                     </div>
                     <div className="mt-5 flex justify-end gap-3">
@@ -1602,13 +1602,13 @@ export default function VoyagesShow({
 
             <Modal show={modal === 'status'} onClose={() => setModal(null)} maxWidth="2xl">
                 <form onSubmit={submitStatus} className="p-6">
-                    <h2 className="text-lg font-semibold text-[#111827]">Perbarui Progres Perjalanan</h2>
-                    <p className="mt-1 text-sm text-[#5B6474]">
+                    <h2 className="text-lg font-semibold text-[#0F172A]">Perbarui Progres Perjalanan</h2>
+                    <p className="mt-1 text-sm text-[#5B6B82]">
                         Status saat ini: <strong>{voyageStatusLabel(voyage.voyage_status, statusOptions, voyage.status_label)}</strong>.
                     </p>
 
                     {statusFormError && (
-                        <div className="mt-3 rounded-md border border-[#BA0C2F]/25 bg-[#BA0C2F]/5 p-3 text-xs font-medium text-[#BA0C2F]">
+                        <div className="mt-3 rounded-md border border-[#1D4E9E]/25 bg-[#1D4E9E]/5 p-3 text-xs font-medium text-[#1D4E9E]">
                             {statusFormError}
                         </div>
                     )}
@@ -1616,7 +1616,7 @@ export default function VoyagesShow({
                     <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_240px]">
                         <div className="min-w-0 space-y-4">
                             <div>
-                                <label className="text-sm font-medium text-[#111827]">Pindah ke / Status Baru</label>
+                                <label className="text-sm font-medium text-[#0F172A]">Pindah ke / Status Baru</label>
                                 <select
                                     value={statusForm.data.to}
                                     onChange={(e) => {
@@ -1624,7 +1624,7 @@ export default function VoyagesShow({
                                         statusForm.setData('to', e.target.value);
                                         statusForm.clearErrors();
                                     }}
-                                    className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
+                                    className="mt-1 block w-full rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20"
                                 >
                                     {nextStatusChoices.map((s: string) => {
                                         const isBwd = isBackwardTransition(voyage.voyage_status, s);
@@ -1643,14 +1643,14 @@ export default function VoyagesShow({
 
                             {statusForm.data.to === '__custom__' && (
                                 <div>
-                                    <label className="text-sm font-medium text-[#111827]">Ketik status</label>
+                                    <label className="text-sm font-medium text-[#0F172A]">Ketik status</label>
                                     <input
                                         value={statusForm.data.custom_status}
                                         onChange={(e) => statusForm.setData('custom_status', e.target.value)}
                                         placeholder="Ketik status"
-                                        className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
+                                        className="mt-1 block w-full rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20"
                                     />
-                                    <p className="mt-1 text-[11px] text-[#5B6474]">Status baru akan disimpan dan muncul di dropdown status berikutnya.</p>
+                                    <p className="mt-1 text-[11px] text-[#5B6B82]">Status baru akan disimpan dan muncul di dropdown status berikutnya.</p>
                                 </div>
                             )}
 
@@ -1672,45 +1672,45 @@ export default function VoyagesShow({
                             )}
 
                             {targetNeedsStandby && (
-                                <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
-                                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Standby di Area BBM</p>
+                                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Standby di Area BBM</p>
                                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                         <div>
-                                            <label className="text-xs font-medium text-[#5B6474]">Durasi Standby (menit) *</label>
+                                            <label className="text-xs font-medium text-[#5B6B82]">Durasi Standby (menit) *</label>
                                             <input
                                                 type="number"
                                                 min={1}
                                                 value={statusForm.data.standby_duration_minutes}
                                                 onChange={(e) => statusForm.setData('standby_duration_minutes', e.target.value)}
-                                                className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none"
+                                                className="mt-1 block w-full rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none"
                                                 placeholder="mis. 60"
                                             />
                                         </div>
                                         <div>
-                                            <label className="text-xs font-medium text-[#5B6474]">Latitude *</label>
+                                            <label className="text-xs font-medium text-[#5B6B82]">Latitude *</label>
                                             <input
                                                 type="number"
                                                 step="0.000001"
                                                 value={statusForm.data.lat}
                                                 onChange={(e) => statusForm.setData('lat', e.target.value)}
-                                                className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none"
+                                                className="mt-1 block w-full rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none"
                                                 placeholder="mis. -0.502000"
                                             />
                                         </div>
                                         <div>
-                                            <label className="text-xs font-medium text-[#5B6474]">Longitude *</label>
+                                            <label className="text-xs font-medium text-[#5B6B82]">Longitude *</label>
                                             <input
                                                 type="number"
                                                 step="0.000001"
                                                 value={statusForm.data.lng}
                                                 onChange={(e) => statusForm.setData('lng', e.target.value)}
-                                                className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none"
+                                                className="mt-1 block w-full rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none"
                                                 placeholder="mis. 117.153000"
                                             />
                                         </div>
                                     </div>
                                     <div className="mt-3">
-                                        <p className="mb-1.5 text-xs font-medium text-[#5B6474]">Peta Titik Lokasi</p>
+                                        <p className="mb-1.5 text-xs font-medium text-[#5B6B82]">Peta Titik Lokasi</p>
                                         <OperationsMapCanvas
                                             mode="picker"
                                             position={statusPickerPosition}
@@ -1725,37 +1725,37 @@ export default function VoyagesShow({
                                             className="h-[240px]"
                                         />
                                     </div>
-                                    <p className="mt-2 text-[11px] text-[#5B6474]">Titik lokasi kapal akan diperbarui otomatis saat status disimpan.</p>
+                                    <p className="mt-2 text-[11px] text-[#5B6B82]">Titik lokasi kapal akan diperbarui otomatis saat status disimpan.</p>
                                 </div>
                             )}
 
                             {targetAllowsReporting && !targetNeedsStandby && (
-                                <div className="rounded-xl border border-[#E3E8F0] p-3">
-                                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Reporting Perjalanan / Update Titik Lokasi (opsional)</p>
+                                <div className="rounded-xl border border-[#E2E8F0] p-3">
+                                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Reporting Perjalanan / Perbarui Titik Lokasi (opsional)</p>
                                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         <div>
-                                            <label className="text-xs font-medium text-[#5B6474]">Latitude</label>
+                                            <label className="text-xs font-medium text-[#5B6B82]">Latitude</label>
                                             <input
                                                 type="number"
                                                 step="0.000001"
                                                 value={statusForm.data.lat}
                                                 onChange={(e) => statusForm.setData('lat', e.target.value)}
-                                                className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none"
+                                                className="mt-1 block w-full rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none"
                                             />
                                         </div>
                                         <div>
-                                            <label className="text-xs font-medium text-[#5B6474]">Longitude</label>
+                                            <label className="text-xs font-medium text-[#5B6B82]">Longitude</label>
                                             <input
                                                 type="number"
                                                 step="0.000001"
                                                 value={statusForm.data.lng}
                                                 onChange={(e) => statusForm.setData('lng', e.target.value)}
-                                                className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none"
+                                                className="mt-1 block w-full rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none"
                                             />
                                         </div>
                                     </div>
                                     <div className="mt-3">
-                                        <p className="mb-1.5 text-xs font-medium text-[#5B6474]">Peta Titik Lokasi</p>
+                                        <p className="mb-1.5 text-xs font-medium text-[#5B6B82]">Peta Titik Lokasi</p>
                                         <OperationsMapCanvas
                                             mode="picker"
                                             position={statusPickerPosition}
@@ -1774,7 +1774,7 @@ export default function VoyagesShow({
                             )}
 
                             <div>
-                                <label className="text-sm font-medium text-[#111827]">
+                                <label className="text-sm font-medium text-[#0F172A]">
                                     {selectedGuidance?.is_backward
                                         ? 'Alasan Perubahan Status (Wajib)'
                                         : targetAllowsReporting
@@ -1792,7 +1792,7 @@ export default function VoyagesShow({
                                               ? 'mis. cuaca, posisi terkini, kendala perjalanan...'
                                               : 'Catatan opsional...'
                                     }
-                                    className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
+                                    className="mt-1 block w-full rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20"
                                 />
                             </div>
 
@@ -1809,8 +1809,8 @@ export default function VoyagesShow({
                         </div>
 
                         <div className="min-w-0 lg:relative">
-                            <div className="flex flex-col rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3 lg:absolute lg:inset-0">
-                                <p className="mb-2 shrink-0 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Progress Perjalanan</p>
+                            <div className="flex flex-col rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 lg:absolute lg:inset-0">
+                                <p className="mb-2 shrink-0 text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Progress Perjalanan</p>
                                 <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:thin]">
                                     <VoyageProgressSteps statusOptions={statusOptions} currentStatus={voyage.voyage_status} />
                                 </div>

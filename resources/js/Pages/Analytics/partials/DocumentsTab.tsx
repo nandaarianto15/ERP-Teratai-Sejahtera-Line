@@ -65,8 +65,8 @@ export default function DocumentsTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={280} empty={isEmptySeries(expiryData, ['value'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={expiryData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
-                                <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#5B6474' }} interval={0} angle={-15} textAnchor="end" height={48} />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                                <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#5B6B82' }} interval={0} angle={-15} textAnchor="end" height={48} />
                                 <YAxis tick={AXIS_TICK} allowDecimals={false} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any) => [`${num(value)} dokumen`, 'Jumlah']} />
                                 <Bar dataKey="value" name="Jumlah" radius={[4, 4, 0, 0]} maxBarSize={34}>
@@ -101,7 +101,7 @@ export default function DocumentsTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={300} empty={isEmptySeries(groups, ['count'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={groups} layout="vertical" margin={{ top: 5, right: 20, left: 10, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis type="number" tick={AXIS_TICK} allowDecimals={false} />
                                 <YAxis type="category" dataKey="label" tick={AXIS_TICK} width={100} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any) => [`${num(value)} dokumen`, 'Jumlah']} />
@@ -115,7 +115,7 @@ export default function DocumentsTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={300} empty={isEmptySeries(categories, ['count'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={categories} layout="vertical" margin={{ top: 5, right: 20, left: 10, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis type="number" tick={AXIS_TICK} allowDecimals={false} />
                                 <YAxis type="category" dataKey="name" tick={AXIS_TICK} width={140} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any) => [`${num(value)} dokumen`, 'Jumlah']} />
@@ -130,7 +130,7 @@ export default function DocumentsTab({ data }: { data: Record<string, any> }) {
                 <ChartBox height={250} empty={isEmptySeries(expiryMonthly, ['count'])}>
                     <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={expiryMonthly} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                            <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                             <XAxis dataKey="label" tick={AXIS_TICK} />
                             <YAxis tick={AXIS_TICK} allowDecimals={false} />
                             <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any) => [`${num(value)} dokumen`, 'Jumlah']} />
@@ -152,12 +152,12 @@ export default function DocumentsTab({ data }: { data: Record<string, any> }) {
                         scroll={{ x: 760 }}
                         columns={[
                             { title: 'Pemilik', dataIndex: 'owner', key: 'owner', width: 180 },
-                            { title: 'Dokumen', dataIndex: 'document', key: 'document', render: (v: string) => <span className="font-medium text-[#111827]">{v}</span> },
+                            { title: 'Dokumen', dataIndex: 'document', key: 'document', render: (v: string) => <span className="font-medium text-[#0F172A]">{v}</span> },
                             { title: 'Tanggal Kedaluwarsa', dataIndex: 'expiry_date', key: 'expiry_date', width: 150 },
                             {
                                 title: 'Sisa Hari', dataIndex: 'days_left', key: 'days_left', align: 'right' as const, width: 110,
                                 render: (v: number) => (
-                                    <span className={Number(v) < 0 ? 'font-semibold text-[#BA0C2F]' : Number(v) <= 30 ? 'font-semibold text-[#B45309]' : 'font-semibold text-[#00205B]'}>
+                                    <span className={Number(v) < 0 ? 'font-semibold text-[#1D4E9E]' : Number(v) <= 30 ? 'font-semibold text-[#B45309]' : 'font-semibold text-[#0B223D]'}>
                                         {num(v)} hari
                                     </span>
                                 ),

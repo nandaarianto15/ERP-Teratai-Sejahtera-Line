@@ -180,7 +180,7 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
             <div className="min-w-0 space-y-5 xl:col-span-2">
                 <Form form={form} layout="vertical" component={false}>
                 <div className="space-y-5">
-                <Card title={<><span className="inline-flex h-9 w-9 items-center justify-center rounded-lg font-mono text-xs font-semibold" style={{ background: '#F5F7FA', color: '#BA0C2F' }}>01</span> Identitas Kapal</>} className="rounded-2xl border border-[#E3E8F0] shadow-sm">
+                <Card title={<><span className="inline-flex h-9 w-9 items-center justify-center rounded-lg font-mono text-xs font-semibold" style={{ background: '#F3F6FA', color: '#1D4E9E' }}>01</span> Identitas Kapal</>} className="rounded-2xl border border-[#E2E8F0] shadow-sm">
                     <div className="space-y-5">
                         <Form.Item label="Nama Kapal" name="vessel_name" required rules={[{ required: true, message: 'Nama kapal wajib diisi' }]}>
                             <Input
@@ -191,43 +191,43 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                         </Form.Item>
 
                         <Form.Item label="Jenis Kapal" name="vessel_type" required>
-                            <Row gutter={[12, 12]}>
+                            <Row gutter={[12, 12]} align="stretch">
                                 {VESSEL_TYPES.map((t) => {
                                     const isSelected = data.vessel_type === t.value;
                                     const Icon = t.icon;
                                     
                                     return (
-                                        <Col xs={24} sm={12} key={t.value}>
+                                        <Col xs={24} sm={12} key={t.value} className="flex">
                                             <button
                                                 type="button"
                                                 onClick={() => {
                                                     setData('vessel_type', t.value);
                                                     if (t.value !== 'lainnya') setData('vessel_type_custom', '');
                                                 }}
-                                                className={`w-full rounded-xl border-2 p-4 text-left transition-all ${
+                                                className={`flex h-full w-full items-start rounded-xl border-2 p-4 text-left transition-all ${
                                                     isSelected
-                                                        ? 'border-[#BA0C2F] bg-[#BA0C2F]/5 shadow-sm'
-                                                        : 'border-[#E3E8F0] bg-white hover:border-[#BA0C2F]/40 hover:shadow-sm'
+                                                        ? 'border-[#1D4E9E] bg-[#1D4E9E]/5 shadow-sm'
+                                                        : 'border-[#E2E8F0] bg-white hover:border-[#1D4E9E]/40 hover:shadow-sm'
                                                 }`}
                                             >
                                                 <div className="flex items-start gap-3">
                                                     <div
                                                         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
-                                                            isSelected ? 'bg-[#BA0C2F] text-white' : 'bg-[#F5F7FA] text-[#5B6474]'
+                                                            isSelected ? 'bg-[#1D4E9E] text-white' : 'bg-[#F3F6FA] text-[#5B6B82]'
                                                         }`}
                                                     >
                                                         <Icon size={20} />
                                                     </div>
                                                     <div className="flex-1 min-w-0">
-                                                        <div className={`text-sm font-semibold ${isSelected ? 'text-[#BA0C2F]' : 'text-[#111827]'}`}>
+                                                        <div className={`text-sm font-semibold ${isSelected ? 'text-[#1D4E9E]' : 'text-[#0F172A]'}`}>
                                                             {t.label}
                                                         </div>
-                                                        <div className="mt-0.5 text-xs text-[#5B6474] leading-relaxed">
+                                                        <div className="mt-0.5 text-xs text-[#5B6B82] leading-relaxed">
                                                             {t.desc}
                                                         </div>
                                                     </div>
                                                     {isSelected && (
-                                                        <CheckCircle2 size={18} className="shrink-0 text-[#BA0C2F]" />
+                                                        <CheckCircle2 size={18} className="shrink-0 text-[#1D4E9E]" />
                                                     )}
                                                 </div>
                                             </button>
@@ -249,45 +249,47 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                         )}
 
                         <Form.Item label="Tipe Navigasi" name="navigation_type" required>
-                            <Row gutter={[12, 12]}>
-                                {NAVIGATION_TYPES.map((n) => {
-                                    const isSelected = data.navigation_type === n.value;
-                                    const Icon = n.icon;
-                                    
-                                    return (
-                                        <Col xs={24} sm={8} key={n.value}>
-                                            <button
-                                                type="button"
-                                                onClick={() => setData('navigation_type', n.value)}
-                                                className={`w-full rounded-xl border-2 p-3 text-left transition-all ${
+                            <div>
+                                <Row gutter={[12, 12]} align="stretch">
+                                    {NAVIGATION_TYPES.map((n) => {
+                                        const isSelected = data.navigation_type === n.value;
+                                        const Icon = n.icon;
+                                        
+                                        return (
+                                            <Col xs={24} sm={8} key={n.value} className="flex">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setData('navigation_type', n.value)}
+                                                    className={`flex h-full w-full items-center rounded-xl border-2 p-3 text-left transition-all ${
                                                     isSelected
-                                                        ? 'border-[#BA0C2F] bg-[#BA0C2F]/5 shadow-sm'
-                                                        : 'border-[#E3E8F0] bg-white hover:border-[#BA0C2F]/40 hover:shadow-sm'
+                                                        ? 'border-[#1D4E9E] bg-[#1D4E9E]/5 shadow-sm'
+                                                        : 'border-[#E2E8F0] bg-white hover:border-[#1D4E9E]/40 hover:shadow-sm'
                                                 }`}
                                             >
                                                 <div className="flex items-center gap-3">
                                                     <div
                                                         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                                                            isSelected ? 'bg-[#BA0C2F] text-white' : 'bg-[#F5F7FA] text-[#5B6474]'
+                                                            isSelected ? 'bg-[#1D4E9E] text-white' : 'bg-[#F3F6FA] text-[#5B6B82]'
                                                         }`}
                                                     >
                                                         <Icon size={18} />
                                                     </div>
-                                                    <span className={`text-sm font-semibold ${isSelected ? 'text-[#BA0C2F]' : 'text-[#111827]'}`}>
+                                                    <span className={`text-sm font-semibold ${isSelected ? 'text-[#1D4E9E]' : 'text-[#0F172A]'}`}>
                                                         {n.label}
                                                     </span>
                                                     {isSelected && (
-                                                        <CheckCircle2 size={16} className="ms-auto shrink-0 text-[#BA0C2F]" />
+                                                        <CheckCircle2 size={16} className="ms-auto shrink-0 text-[#1D4E9E]" />
                                                     )}
                                                 </div>
                                             </button>
                                         </Col>
                                     );
                                 })}
-                            </Row>
-                            <div className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-[#5B6474]">
-                                <Info size={12} aria-hidden="true" className="mt-0.5 shrink-0" />
-                                Menentukan otoritas wilayah dan template dokumen wajib kapal.
+                                </Row>
+                                <div className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-[#5B6B82]">
+                                    <Info size={12} aria-hidden="true" className="mt-0.5 shrink-0" />
+                                    Menentukan otoritas wilayah dan template dokumen wajib kapal.
+                                </div>
                             </div>
                         </Form.Item>
 
@@ -299,7 +301,7 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                         onChange={(e) => setData('registration_number', e.target.value)}
                                     />
                                 </Form.Item>
-                                <div className="flex items-start gap-1.5 text-[11px] leading-relaxed -mt-3 mb-4" style={{ color: '#5B6474' }}>
+                                <div className="flex items-start gap-1.5 text-[11px] leading-relaxed -mt-3 mb-4" style={{ color: '#5B6B82' }}>
                                     <Info size={12} aria-hidden="true" className="mt-0.5 shrink-0" />
                                     Nomor pada surat registrasi kapal bila sudah terbit.
                                 </div>
@@ -324,7 +326,7 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                         inputMode="numeric"
                                     />
                                 </Form.Item>
-                                <div className="flex items-start gap-1.5 text-[11px] leading-relaxed -mt-3 mb-4" style={{ color: '#5B6474' }}>
+                                <div className="flex items-start gap-1.5 text-[11px] leading-relaxed -mt-3 mb-4" style={{ color: '#5B6B82' }}>
                                     <Info size={12} aria-hidden="true" className="mt-0.5 shrink-0" />
                                     7 digit, untuk kapal yang berlayar internasional.
                                 </div>
@@ -338,7 +340,7 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                         inputMode="numeric"
                                     />
                                 </Form.Item>
-                                <div className="flex items-start gap-1.5 text-[11px] leading-relaxed -mt-3 mb-4" style={{ color: '#5B6474' }}>
+                                <div className="flex items-start gap-1.5 text-[11px] leading-relaxed -mt-3 mb-4" style={{ color: '#5B6B82' }}>
                                     <Info size={12} aria-hidden="true" className="mt-0.5 shrink-0" />
                                     9 digit identitas panggilan digital radio maritim.
                                 </div>
@@ -351,7 +353,7 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                         placeholder="mis. YB2AB"
                                     />
                                 </Form.Item>
-                                <div className="flex items-start gap-1.5 text-[11px] leading-relaxed -mt-3 mb-4" style={{ color: '#5B6474' }}>
+                                <div className="flex items-start gap-1.5 text-[11px] leading-relaxed -mt-3 mb-4" style={{ color: '#5B6B82' }}>
                                     <Info size={12} aria-hidden="true" className="mt-0.5 shrink-0" />
                                     Nama panggilan radio untuk komunikasi pelayaran.
                                 </div>
@@ -370,7 +372,7 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                     </div>
                 </Card>
 
-                <Card title={<><span className="inline-flex h-9 w-9 items-center justify-center rounded-lg font-mono text-xs font-semibold" style={{ background: '#F5F7FA', color: '#BA0C2F' }}>02</span> Spesifikasi & Kapasitas</>} className="rounded-2xl border border-[#E3E8F0] shadow-sm">
+                <Card title={<><span className="inline-flex h-9 w-9 items-center justify-center rounded-lg font-mono text-xs font-semibold" style={{ background: '#F3F6FA', color: '#1D4E9E' }}>02</span> Spesifikasi & Kapasitas</>} className="rounded-2xl border border-[#E2E8F0] shadow-sm">
                     <div className="min-w-0">
                         <Row gutter={[16, 16]}>
                             <Col xs={24} sm={12}>
@@ -383,7 +385,7 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                             placeholder="mis. 32.5"
                                             className="w-full pe-9"
                                         />
-                                        <span aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[11px] font-medium" style={{ color: '#5B6474' }}>m</span>
+                                        <span aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[11px] font-medium" style={{ color: '#5B6B82' }}>m</span>
                                     </div>
                                 </Form.Item>
                             </Col>
@@ -397,7 +399,7 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                             placeholder="mis. 9.8"
                                             className="w-full pe-9"
                                         />
-                                        <span aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[11px] font-medium" style={{ color: '#5B6474' }}>m</span>
+                                        <span aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[11px] font-medium" style={{ color: '#5B6B82' }}>m</span>
                                     </div>
                                 </Form.Item>
                             </Col>
@@ -422,7 +424,7 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                             placeholder="mis. 220"
                                             className="w-full pe-11"
                                         />
-                                        <span aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[11px] font-medium" style={{ color: '#5B6474' }}>ton</span>
+                                        <span aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[11px] font-medium" style={{ color: '#5B6B82' }}>ton</span>
                                     </div>
                                 </Form.Item>
                             </Col>
@@ -480,10 +482,10 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                             placeholder="mis. 85"
                                             className="w-full pe-14"
                                         />
-                                        <span aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[11px] font-medium" style={{ color: '#5B6474' }}>L/jam</span>
+                                        <span aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[11px] font-medium" style={{ color: '#5B6B82' }}>L/jam</span>
                                     </div>
                                 </Form.Item>
-                                <div className="flex items-start gap-1.5 text-[11px] leading-relaxed -mt-3" style={{ color: '#5B6474' }}>
+                                <div className="flex items-start gap-1.5 text-[11px] leading-relaxed -mt-3" style={{ color: '#5B6B82' }}>
                                     <Info size={12} aria-hidden="true" className="mt-0.5 shrink-0" />
                                     Acuan analisis konsumsi BBM normal atau tidak pada setiap perjalanan.
                                 </div>
@@ -492,7 +494,7 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                     </div>
                 </Card>
 
-                <Card title={<><span className="inline-flex h-9 w-9 items-center justify-center rounded-lg font-mono text-xs font-semibold" style={{ background: '#F5F7FA', color: '#BA0C2F' }}>03</span> Kepemilikan & Pangkalan</>} className="rounded-2xl border border-[#E3E8F0] shadow-sm">
+                <Card title={<><span className="inline-flex h-9 w-9 items-center justify-center rounded-lg font-mono text-xs font-semibold" style={{ background: '#F3F6FA', color: '#1D4E9E' }}>03</span> Kepemilikan & Pangkalan</>} className="rounded-2xl border border-[#E2E8F0] shadow-sm">
                     <div className="min-w-0">
                         <Row gutter={[16, 16]}>
                             <Col xs={24} md={12}>
@@ -530,23 +532,23 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                 </div>
                 </Form>
 
-                <div className="flex flex-col gap-4 rounded-2xl border bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between" style={{ borderColor: '#E3E8F0' }}>
+                <div className="flex flex-col gap-4 rounded-2xl border bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between" style={{ borderColor: '#E2E8F0' }}>
                     <div className="min-w-0">
                         {jumlahGalat > 0 ? (
                             <Alert
-                                message={`${jumlahGalat} isian perlu diperbaiki sebelum menyimpan.`}
+                                title={`${jumlahGalat} isian perlu diperbaiki sebelum menyimpan.`}
                                 type="error"
                                 showIcon
                                 icon={<AlertTriangle size={14} />}
                                 className="text-xs"
                             />
                         ) : !namaSiap ? (
-                            <div className="flex items-center gap-2 text-xs" style={{ color: '#5B6474' }}>
+                            <div className="flex items-center gap-2 text-xs" style={{ color: '#5B6B82' }}>
                                 <Info size={14} aria-hidden="true" className="shrink-0" />
                                 Isi nama kapal pada seksi identitas untuk mengaktifkan tombol simpan.
                             </div>
                         ) : (
-                            <div className="flex items-center gap-2 text-xs" style={{ color: '#5B6474' }}>
+                            <div className="flex items-center gap-2 text-xs" style={{ color: '#5B6B82' }}>
                                 <CheckCircle2 size={14} aria-hidden="true" className="shrink-0" style={{ color: '#15803D' }} />
                                 <span className="truncate">Siap disimpan sebagai {data.vessel_name}.</span>
                             </div>
@@ -563,25 +565,25 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                 </div>
             </div>
 
-            <div className="min-w-0 space-y-5 xl:sticky xl:top-6">
-                <Card title="Pratinjau Kartu Kapal" extra={<span className="font-mono text-[10px] uppercase tracking-[0.14em]" style={{ color: '#5B6474' }}>Langsung</span>} className="rounded-2xl border border-[#E3E8F0] shadow-sm">
-                    <div className="rounded-xl border p-4" style={{ borderColor: '#E3E8F0', background: '#F5F7FA' }}>
+            <div className="min-w-0 space-y-5 xl:sticky xl:top-[-18px] xl:max-h-[calc(100dvh-88px)] xl:self-start xl:overflow-y-auto xl:pe-1 xl:[scrollbar-width:thin]">
+                <Card title="Pratinjau Kartu Kapal" extra={<span className="font-mono text-[10px] uppercase tracking-[0.14em]" style={{ color: '#5B6B82' }}>Langsung</span>} className="rounded-2xl border border-[#E2E8F0] shadow-sm">
+                    <div className="rounded-xl border p-4" style={{ borderColor: '#E2E8F0', background: '#F3F6FA' }}>
                         <div className="flex items-start gap-3">
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg shadow-[0_10px_22px_-12px_rgba(186,12,47,0.55)]" style={{ background: '#BA0C2F', color: '#fff' }}>
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg shadow-[0_10px_22px_-12px_rgba(29,78,158,0.55)]" style={{ background: '#1D4E9E', color: '#fff' }}>
                                 <IkonJenis size={18} aria-hidden="true" />
                             </span>
                             <div className="min-w-0 flex-1">
-                                <p className="break-words text-sm font-semibold" style={{ color: '#111827' }}>
-                                    {data.vessel_name.trim() || <span style={{ color: '#5B6474' }}>Nama kapal menyusul</span>}
+                                <p className="break-words text-sm font-semibold" style={{ color: '#0F172A' }}>
+                                    {data.vessel_name.trim() || <span style={{ color: '#5B6B82' }}>Nama kapal menyusul</span>}
                                 </p>
-                                <p className="mt-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em]" style={{ color: '#5B6474' }}>
+                                <p className="mt-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em]" style={{ color: '#5B6B82' }}>
                                     {labelJenis + ' · ' + (NAV_LABELS[data.navigation_type] ?? data.navigation_type)}
                                 </p>
                             </div>
                         </div>
-                        <div className="mt-3.5 space-y-2.5 border-t pt-3.5" style={{ borderColor: '#E3E8F0' }}>
+                        <div className="mt-3.5 space-y-2.5 border-t pt-3.5" style={{ borderColor: '#E2E8F0' }}>
                             <div className="flex items-center justify-between gap-3">
-                                <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide" style={{ color: '#5B6474' }}>
+                                <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide" style={{ color: '#5B6B82' }}>
                                     <Anchor size={12} aria-hidden="true" /> Status
                                 </span>
                                 <Badge tone={STATUS_TONES[data.operational_status] ?? 'neutral'}>
@@ -589,46 +591,46 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                 </Badge>
                             </div>
                             <div className="flex items-center justify-between gap-3">
-                                <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide" style={{ color: '#5B6474' }}>
+                                <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide" style={{ color: '#5B6B82' }}>
                                     <Ruler size={12} aria-hidden="true" /> Dimensi
                                 </span>
-                                <span className="min-w-0 truncate text-xs font-medium" style={{ color: '#111827' }}>
+                                <span className="min-w-0 truncate text-xs font-medium" style={{ color: '#0F172A' }}>
                                     {terisi(teksDimensi) ? `${teksDimensi} m` : 'Belum diisi'}
                                 </span>
                             </div>
                             <div className="flex items-center justify-between gap-3">
-                                <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide" style={{ color: '#5B6474' }}>
+                                <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide" style={{ color: '#5B6B82' }}>
                                     <Hash size={12} aria-hidden="true" /> GT / DWT
                                 </span>
-                                <span className="min-w-0 truncate text-xs font-medium" style={{ color: '#111827' }}>
+                                <span className="min-w-0 truncate text-xs font-medium" style={{ color: '#0F172A' }}>
                                     {teksTonase || 'Belum diisi'}
                                 </span>
                             </div>
                             <div className="flex items-center justify-between gap-3">
-                                <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide" style={{ color: '#5B6474' }}>
+                                <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide" style={{ color: '#5B6B82' }}>
                                     <Boxes size={12} aria-hidden="true" /> Kapasitas
                                 </span>
-                                <span className="min-w-0 truncate text-xs font-medium" style={{ color: '#111827' }}>
+                                <span className="min-w-0 truncate text-xs font-medium" style={{ color: '#0F172A' }}>
                                     {teksKapasitas || 'Belum diisi'}
                                 </span>
                             </div>
                             <div className="flex items-center justify-between gap-3">
-                                <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide" style={{ color: '#5B6474' }}>
+                                <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide" style={{ color: '#5B6B82' }}>
                                     <MapPin size={12} aria-hidden="true" /> Pangkalan
                                 </span>
-                                <span className="min-w-0 truncate text-xs font-medium" style={{ color: '#111827' }}>
+                                <span className="min-w-0 truncate text-xs font-medium" style={{ color: '#0F172A' }}>
                                     {data.base_location.trim() || 'Belum diatur'}
                                 </span>
                             </div>
                         </div>
                     </div>
-                    <p className="mt-3 text-[11px] leading-relaxed" style={{ color: '#5B6474' }}>
+                    <p className="mt-3 text-[11px] leading-relaxed" style={{ color: '#5B6B82' }}>
                         Kartu ini mengikuti isian secara langsung. Kelengkapan dokumen baru terhitung setelah kapal tersimpan dan sertifikasinya diunggah.
                     </p>
                 </Card>
 
-                <Card title="Kelengkapan Data" extra={<span className="font-mono text-[10px] uppercase tracking-[0.14em]" style={{ color: '#5B6474' }}>{jumlahSiap} dari {kelompok.length}</span>} className="rounded-2xl border border-[#E3E8F0] shadow-sm">
-                    <Progress percent={pctSiap} showInfo={false} strokeColor={{ from: '#BA0C2F', to: '#00205B' }} trailColor="#E3E8F0" />
+                <Card title="Kelengkapan Data" extra={<span className="font-mono text-[10px] uppercase tracking-[0.14em]" style={{ color: '#5B6B82' }}>{jumlahSiap} dari {kelompok.length}</span>} className="rounded-2xl border border-[#E2E8F0] shadow-sm">
+                    <Progress percent={pctSiap} showInfo={false} strokeColor={{ from: '#1D4E9E', to: '#0B223D' }} railColor="#E2E8F0" />
                     <ul className="mt-4 space-y-2.5">
                         {kelompok.map((k) => (
                             <li key={k.label} className="flex items-center gap-2.5">
@@ -637,16 +639,16 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                                 ) : (
                                     <Circle size={15} aria-hidden="true" className="shrink-0" style={{ color: 'rgba(91,100,116,0.5)' }} />
                                 )}
-                                <span className={`text-sm ${k.siap ? '' : ''}`} style={{ color: k.siap ? '#111827' : '#5B6474' }}>
+                                <span className={`text-sm ${k.siap ? '' : ''}`} style={{ color: k.siap ? '#0F172A' : '#5B6B82' }}>
                                     {k.label}
-                                    {k.wajib && <span className="ms-0.5" style={{ color: '#BA0C2F' }}>*</span>}
+                                    {k.wajib && <span className="ms-0.5" style={{ color: '#1D4E9E' }}>*</span>}
                                 </span>
                             </li>
                         ))}
                     </ul>
                     {!namaSiap ? (
                         <Alert
-                            message="Nama kapal wajib; kelompok lain bisa menyusul setelah kapal tersimpan."
+                            title="Nama kapal wajib; kelompok lain bisa menyusul setelah kapal tersimpan."
                             type="warning"
                             showIcon
                             icon={<AlertTriangle size={14} />}
@@ -654,7 +656,7 @@ export default function VesselForm({ vessel, isEdit = false }: { vessel?: Record
                         />
                     ) : (
                         <Alert
-                            message="Isian wajib lengkap, kapal siap disimpan."
+                            title="Isian wajib lengkap, kapal siap disimpan."
                             type="success"
                             showIcon
                             icon={<CheckCircle2 size={14} />}

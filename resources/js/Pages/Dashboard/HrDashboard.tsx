@@ -40,20 +40,20 @@ export default function HrDashboard({ data, user }: { data: any; user: any }) {
                 title="Ringkasan SDM & Payroll"
                 subtitle="Pantau kehadiran, cuti, sertifikat awak, dan siklus payroll. Kelola data ABK, karyawan kantor, training, serta Hours of Rest dari satu tempat."
                 icon={Users}
-                accent="#0B4A8F"
+                accent="#0A9ADB"
                 right={
                     <div className="flex flex-wrap gap-2">
-                        <Link href="/sdm" className="inline-flex items-center gap-1.5 rounded-lg bg-[#BA0C2F] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#8E0924]">
+                        <Link href="/sdm" className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4E9E] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#173F82]">
                             <Users size={14} /> Buka SDM
                         </Link>
-                        <Link href="/absensi" className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/40">
+                        <Link href="/absensi" className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#1D4E9E]/40">
                             <CalendarCheck size={14} /> Absensi
                         </Link>
                     </div>
                 }
             />
 
-            <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
                 <StatCard label="ABK Aktif" value={num(s.crew_active)} sub={`${num(s.crew_onboard)} sedang onboard`} icon={Users} tone="navy" href="/sdm?tab=abk" />
                 <StatCard label="Karyawan Kantor" value={num(s.employees_active)} sub={`${num(s.total_people)} total pekerja aktif`} icon={ClipboardList} tone="neutral" href="/sdm?tab=karyawan" />
                 <StatCard label="Hadir (Absensi Terakhir)" value={num(s.attendance_present)} sub={att.date ? `Tanggal ${shortDate(att.date)}` : 'Belum ada data absensi'} icon={CalendarCheck} tone="success" href="/absensi" />
@@ -69,26 +69,26 @@ export default function HrDashboard({ data, user }: { data: any; user: any }) {
                     <div className="space-y-3">
                         <div className="flex items-end justify-between">
                             <div>
-                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Total Tercatat</p>
-                                <p className="mt-1 text-3xl font-semibold tabular-nums text-[#111827]">{num(att.total)}</p>
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">Total Tercatat</p>
+                                <p className="mt-1 text-3xl font-semibold tabular-nums text-[#0F172A]">{num(att.total)}</p>
                             </div>
                             <StatusPill tone="success">{att.total > 0 ? `${Math.round(((att.hadir ?? 0) / att.total) * 100)}% hadir` : 'Belum ada data'}</StatusPill>
                         </div>
                         <div className="space-y-2">
                             <div className="flex items-center gap-3">
-                                <span className="w-20 text-[11.5px] text-[#5B6474]">Hadir</span>
+                                <span className="w-20 text-[11.5px] text-[#5B6B82]">Hadir</span>
                                 <ProgressBar value={att.total ? (att.hadir / att.total) * 100 : 0} tone="success" />
-                                <span className="w-8 text-right text-[11.5px] font-semibold tabular-nums text-[#111827]">{num(att.hadir)}</span>
+                                <span className="w-8 text-right text-[11.5px] font-semibold tabular-nums text-[#0F172A]">{num(att.hadir)}</span>
                             </div>
                             <div className="flex items-center gap-3">
-                                <span className="w-20 text-[11.5px] text-[#5B6474]">Izin/Sakit/Cuti</span>
+                                <span className="w-20 text-[11.5px] text-[#5B6B82]">Izin/Sakit/Cuti</span>
                                 <ProgressBar value={att.total ? (att.izin / att.total) * 100 : 0} tone="warning" />
-                                <span className="w-8 text-right text-[11.5px] font-semibold tabular-nums text-[#111827]">{num(att.izin)}</span>
+                                <span className="w-8 text-right text-[11.5px] font-semibold tabular-nums text-[#0F172A]">{num(att.izin)}</span>
                             </div>
                             <div className="flex items-center gap-3">
-                                <span className="w-20 text-[11.5px] text-[#5B6474]">Lainnya</span>
+                                <span className="w-20 text-[11.5px] text-[#5B6B82]">Lainnya</span>
                                 <ProgressBar value={att.total ? (att.lainnya / att.total) * 100 : 0} tone="danger" />
-                                <span className="w-8 text-right text-[11.5px] font-semibold tabular-nums text-[#111827]">{num(att.lainnya)}</span>
+                                <span className="w-8 text-right text-[11.5px] font-semibold tabular-nums text-[#0F172A]">{num(att.lainnya)}</span>
                             </div>
                         </div>
                     </div>
@@ -97,35 +97,35 @@ export default function HrDashboard({ data, user }: { data: any; user: any }) {
                 <Panel title="Payroll Periode Terakhir" description={payroll.year_month ? `Periode ${payroll.year_month}` : 'Belum ada periode payroll'} action={<SeeAll href="/payroll" />}>
                     <div className="grid grid-cols-2 gap-3">
                         <div className="rounded-xl bg-[#F8FAFC] p-3">
-                            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Total Bruto</p>
-                            <p className="mt-1 text-lg font-semibold tabular-nums text-[#111827]">{compactMoney(payroll.total_bruto)}</p>
+                            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">Total Bruto</p>
+                            <p className="mt-1 text-lg font-semibold tabular-nums text-[#0F172A]">{compactMoney(payroll.total_bruto)}</p>
                         </div>
                         <div className="rounded-xl bg-[#F8FAFC] p-3">
-                            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Total Neto</p>
+                            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">Total Neto</p>
                             <p className="mt-1 text-lg font-semibold tabular-nums text-[#15803D]">{compactMoney(payroll.total_net)}</p>
                         </div>
-                        <div className="rounded-xl border border-[#E3E8F0] p-3">
-                            <p className="text-[10.5px] text-[#5B6474]">Jumlah Slip</p>
-                            <p className="mt-1 text-base font-semibold tabular-nums text-[#111827]">{num(payroll.entries)}</p>
+                        <div className="rounded-xl border border-[#E2E8F0] p-3">
+                            <p className="text-[10.5px] text-[#5B6B82]">Jumlah Slip</p>
+                            <p className="mt-1 text-base font-semibold tabular-nums text-[#0F172A]">{num(payroll.entries)}</p>
                         </div>
-                        <div className="rounded-xl border border-[#E3E8F0] p-3">
-                            <p className="text-[10.5px] text-[#5B6474]">Sudah Dibayar</p>
-                            <p className="mt-1 text-base font-semibold tabular-nums text-[#111827]">{num(payroll.paid)} / {num(payroll.entries)}</p>
+                        <div className="rounded-xl border border-[#E2E8F0] p-3">
+                            <p className="text-[10.5px] text-[#5B6B82]">Sudah Dibayar</p>
+                            <p className="mt-1 text-base font-semibold tabular-nums text-[#0F172A]">{num(payroll.paid)} / {num(payroll.entries)}</p>
                         </div>
                     </div>
-                    <p className="mt-3 text-[11px] text-[#5B6474]">Status periode: <span className="font-semibold uppercase text-[#111827]">{payroll.status ?? '-'}</span></p>
+                    <p className="mt-3 text-[11px] text-[#5B6B82]">Status periode: <span className="font-semibold uppercase text-[#0F172A]">{payroll.status ?? '-'}</span></p>
                 </Panel>
 
                 <Panel title="Sertifikat Mendekati Kedaluwarsa" description="Urut berdasarkan tanggal kedaluwarsa" action={<SeeAll href="/sdm?tab=abk" />}>
                     {(data.certificates ?? []).length ? (
-                        <ul className="divide-y divide-[#F1F4F8]">
+                        <ul className="divide-y divide-[#EEF2F7]">
                             {data.certificates.map((c: any) => {
                                 const expired = (c.days_left ?? 0) < 0;
                                 return (
                                     <li key={c.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                                         <div className="min-w-0">
-                                            <p className="truncate text-[12.5px] font-semibold text-[#111827]">{c.crew_name}</p>
-                                            <p className="truncate text-[11px] text-[#5B6474]">{String(c.cert_type).replace(/_/g, ' ')} · {shortDate(c.expiry_date)}</p>
+                                            <p className="truncate text-[12.5px] font-semibold text-[#0F172A]">{c.crew_name}</p>
+                                            <p className="truncate text-[11px] text-[#5B6B82]">{String(c.cert_type).replace(/_/g, ' ')} · {shortDate(c.expiry_date)}</p>
                                         </div>
                                         <StatusPill tone={expired ? 'danger' : (c.days_left ?? 99) <= 14 ? 'warning' : 'neutral'}>
                                             {expired ? `Lewat ${Math.abs(c.days_left)} hari` : `${c.days_left} hari lagi`}
@@ -146,7 +146,7 @@ export default function HrDashboard({ data, user }: { data: any; user: any }) {
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[600px] text-left">
                                 <thead>
-                                    <tr className="border-b border-[#E3E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                                    <tr className="border-b border-[#E2E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">
                                         <th className="py-2 pr-3">Pekerja</th>
                                         <th className="py-2 pr-3">Jenis</th>
                                         <th className="py-2 pr-3">Periode</th>
@@ -156,10 +156,10 @@ export default function HrDashboard({ data, user }: { data: any; user: any }) {
                                 </thead>
                                 <tbody>
                                     {data.leaveRequests.map((l: any) => (
-                                        <tr key={l.id} className="border-b border-[#F1F4F8] text-[12px] text-[#111827]">
+                                        <tr key={l.id} className="border-b border-[#EEF2F7] text-[12px] text-[#0F172A]">
                                             <td className="py-2.5 pr-3 font-medium">{l.employee_name}</td>
-                                            <td className="py-2.5 pr-3 text-[#5B6474]">{l.type}</td>
-                                            <td className="py-2.5 pr-3 text-[#5B6474]">{shortDate(l.from_date)} – {shortDate(l.to_date)}</td>
+                                            <td className="py-2.5 pr-3 text-[#5B6B82]">{l.type}</td>
+                                            <td className="py-2.5 pr-3 text-[#5B6B82]">{shortDate(l.from_date)} – {shortDate(l.to_date)}</td>
                                             <td className="py-2.5 pr-3 tabular-nums">{l.days}</td>
                                             <td className="py-2.5">
                                                 <StatusPill tone={l.status === 'Disetujui' ? 'success' : l.status === 'Ditolak' ? 'danger' : 'warning'}>{l.status}</StatusPill>

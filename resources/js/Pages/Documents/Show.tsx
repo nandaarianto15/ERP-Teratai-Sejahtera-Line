@@ -36,24 +36,24 @@ import { FormEvent, useState } from 'react';
 const DOT_VALIDITY_COLOR: Record<string, string> = {
     normal: '#15803D',
     expiring_soon: '#B45309',
-    expired: '#BA0C2F',
+    expired: '#C0262D',
     no_expiry: 'rgba(255,255,255,0.5)',
 };
 const DOT_VERIF_COLOR: Record<string, string> = {
     verified: '#15803D',
-    under_review: '#00205B',
+    under_review: '#0B223D',
     revision_required: '#B45309',
-    rejected: '#BA0C2F',
-    uploaded: '#00205B',
-    draft: '#5B6474',
-    missing: '#BA0C2F',
-    archived: '#5B6474',
+    rejected: '#C0262D',
+    uploaded: '#0B223D',
+    draft: '#5B6B82',
+    missing: '#1D4E9E',
+    archived: '#5B6B82',
 };
 
 const FILL_VALIDITY_COLOR: Record<string, string> = {
     normal: '#15803D',
     expiring_soon: '#B45309',
-    expired: '#BA0C2F',
+    expired: '#C0262D',
 };
 
 const tglPendek = (iso?: string | null) => {
@@ -80,24 +80,24 @@ function ModalKepala({
 }) {
     return (
         <header
-            className="relative overflow-hidden border-b border-[#E3E8F0] bg-[#F5F7FA] px-5 py-4"
+            className="relative overflow-hidden border-b border-[#E2E8F0] bg-[#F3F6FA] px-5 py-4"
         >
             <div
                 aria-hidden="true"
                 className="absolute inset-x-6 top-0 h-px"
-                style={{ background: 'linear-gradient(to right, transparent, rgba(0,32,91,0.3), transparent)' }}
+                style={{ background: 'linear-gradient(to right, transparent, rgba(11,34,61,0.3), transparent)' }}
             />
             <div className="pe-12">
-                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#5B6474]">
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#5B6B82]">
                     {eyebrow}
                 </p>
-                <h2 className="mt-1 text-base font-semibold text-[#111827]">{judul}</h2>
+                <h2 className="mt-1 text-base font-semibold text-[#0F172A]">{judul}</h2>
             </div>
             <button
                 type="button"
                 onClick={onClose}
                 aria-label="Tutup"
-                className="absolute end-4 top-4 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E3E8F0] bg-white text-[#5B6474] transition-colors hover:bg-[#F5F7FA] hover:text-[#111827]"
+                className="absolute end-4 top-4 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#5B6B82] transition-colors hover:bg-[#F3F6FA] hover:text-[#0F172A]"
             >
                 <X size={15} />
             </button>
@@ -242,13 +242,13 @@ export default function DocumentsShow({
             return {
                 nilai: formatNumber(Math.abs(dLeft)),
                 unit: 'hari lewat',
-                tone: '#BA0C2F',
+                tone: '#1D4E9E',
                 kecil: false,
             };
         return {
             nilai: formatNumber(dLeft),
             unit: 'hari lagi',
-            tone: document.validity === 'expiring_soon' ? '#B45309' : '#00205B',
+            tone: document.validity === 'expiring_soon' ? '#B45309' : '#0B223D',
             kecil: false,
         };
     })();
@@ -298,54 +298,54 @@ export default function DocumentsShow({
 
             <section
                 id={`record-doc-${document.id}`}
-                className="mb-6 overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white shadow-[0_1px_3px_rgba(17,24,39,0.04),0_8px_24px_-8px_rgba(17,24,39,0.06)]"
+                className="mb-6 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04),0_8px_24px_-8px_rgba(15,23,42,0.06)]"
             >
                 <div className="relative flex flex-col gap-6 p-6 lg:p-7 xl:flex-row xl:items-end xl:justify-between">
                     <div className="min-w-0 max-w-2xl">
                         <Link
                             href="/dokumen"
-                            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#5B6474] transition-colors hover:text-[#BA0C2F]"
+                            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#5B6B82] transition-colors hover:text-[#1D4E9E]"
                         >
                             <Route size={13} />
                             Register Dokumen
                         </Link>
-                        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl">
+                        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-[#0F172A] sm:text-3xl">
                             {document.document_name}
                         </h1>
-                        <p className="mt-2 text-sm text-[#5B6474]">
+                        <p className="mt-2 text-sm text-[#5B6B82]">
                             {kategori} · {pemilik}
                         </p>
                         <div className="mt-4 flex flex-wrap items-center gap-2">
                             <span
-                                className="inline-flex items-center gap-1.5 rounded-full border border-[#E3E8F0] bg-[#F5F7FA] px-3 py-1 text-xs font-medium text-[#5B6474]"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F3F6FA] px-3 py-1 text-xs font-medium text-[#5B6B82]"
                             >
                                 <span
                                     className="h-1.5 w-1.5 shrink-0 rounded-full"
-                                    style={{ background: DOT_VALIDITY_COLOR[document.validity] ?? '#5B6474' }}
+                                    style={{ background: DOT_VALIDITY_COLOR[document.validity] ?? '#5B6B82' }}
                                 />
                                 {VALIDITY_LABELS[document.validity] ?? document.validity}
                                 {sisaHari && ` · ${formatNumber(dLeft)} hari lagi`}
                             </span>
                             <span
-                                className="inline-flex items-center gap-1.5 rounded-full border border-[#E3E8F0] bg-[#F5F7FA] px-3 py-1 text-xs font-medium text-[#5B6474]"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F3F6FA] px-3 py-1 text-xs font-medium text-[#5B6B82]"
                             >
                                 <span
                                     className="h-1.5 w-1.5 shrink-0 rounded-full"
-                                    style={{ background: DOT_VERIF_COLOR[document.verification_status] ?? '#5B6474' }}
+                                    style={{ background: DOT_VERIF_COLOR[document.verification_status] ?? '#5B6B82' }}
                                 />
                                 {VERIFICATION_STATUS_LABELS[document.verification_status] ??
                                     document.verification_status}
                             </span>
                             {document.voided_at && (
                                 <span
-                                    className="inline-flex items-center gap-1.5 rounded-full border border-[#BA0C2F]/30 bg-[#BA0C2F]/5 px-3 py-1 text-xs font-medium text-[#BA0C2F]"
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-[#1D4E9E]/30 bg-[#1D4E9E]/5 px-3 py-1 text-xs font-medium text-[#1D4E9E]"
                                 >
-                                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: '#BA0C2F' }} />
+                                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: '#1D4E9E' }} />
                                     VOID · Dibatalkan
                                 </span>
                             )}
                             {document.document_number && (
-                                <span className="font-mono text-[11px] tracking-wide text-[#5B6474]">
+                                <span className="font-mono text-[11px] tracking-wide text-[#5B6B82]">
                                     No. {document.document_number}
                                 </span>
                             )}
@@ -381,9 +381,9 @@ export default function DocumentsShow({
                 </div>
 
                 <div
-                    className="relative border-t border-[#E3E8F0] p-6 pt-5 lg:p-7 lg:pt-6"
+                    className="relative border-t border-[#E2E8F0] p-6 pt-5 lg:p-7 lg:pt-6"
                 >
-                    <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                    <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                         Masa Berlaku
                     </p>
                     {punyaLinimasa ? (
@@ -391,14 +391,14 @@ export default function DocumentsShow({
                             <div className="relative h-4">
                                 {pctLinimasa >= 8 && pctLinimasa <= 92 && (
                                     <span
-                                        className="absolute bottom-0 -translate-x-1/2 whitespace-nowrap font-mono text-[9px] uppercase tracking-[0.14em] text-[#5B6474]"
+                                        className="absolute bottom-0 -translate-x-1/2 whitespace-nowrap font-mono text-[9px] uppercase tracking-[0.14em] text-[#5B6B82]"
                                         style={{ left: `${pctLinimasa}%` }}
                                     >
                                         Hari ini
                                     </span>
                                 )}
                             </div>
-                            <div className="relative h-1.5 rounded-full bg-[#E3E8F0]">
+                            <div className="relative h-1.5 rounded-full bg-[#E2E8F0]">
                                 <div
                                     className="absolute inset-y-0 left-0 rounded-full"
                                     style={{
@@ -408,19 +408,19 @@ export default function DocumentsShow({
                                 />
                                 <span
                                     aria-hidden="true"
-                                    className="absolute -top-[7px] h-[18px] w-[2px] -translate-x-1/2 rounded-full bg-[#111827]"
+                                    className="absolute -top-[7px] h-[18px] w-[2px] -translate-x-1/2 rounded-full bg-[#0F172A]"
                                     style={{ left: `${pctLinimasa}%` }}
                                 />
                             </div>
-                            <div className="mt-2.5 flex items-center justify-between font-mono text-[10px] tabular-nums text-[#5B6474]">
+                            <div className="mt-2.5 flex items-center justify-between font-mono text-[10px] tabular-nums text-[#5B6B82]">
                                 <span>{tglPendek(document.issue_date)}</span>
                                 <span>{tglPendek(document.expiry_date)}</span>
                             </div>
                         </div>
                     ) : document.has_expiry ? (
-                        <p className="mt-3 text-sm text-[#5B6474]">
+                        <p className="mt-3 text-sm text-[#5B6B82]">
                             Berlaku s/d{' '}
-                            <span className="font-semibold tabular-nums text-[#111827]">
+                            <span className="font-semibold tabular-nums text-[#0F172A]">
                                 {tglPendek(document.expiry_date)}
                             </span>
                         </p>
@@ -428,18 +428,18 @@ export default function DocumentsShow({
                         <div className="mt-4">
                             <div
                                 aria-hidden="true"
-                                className="h-1.5 rounded-full border border-dashed border-[#E3E8F0]"
+                                className="h-1.5 rounded-full border border-dashed border-[#E2E8F0]"
                             />
-                            <p className="mt-2.5 text-xs text-[#5B6474]">
+                            <p className="mt-2.5 text-xs text-[#5B6B82]">
                                 Berlaku tanpa batas waktu; tidak ada tanggal kedaluwarsa pada dokumen ini.
                             </p>
                         </div>
                     )}
                     <dl
-                        className="mt-6 flex flex-wrap items-center gap-x-10 gap-y-5 border-t border-[#E3E8F0] pt-5"
+                        className="mt-6 flex flex-wrap items-center gap-x-10 gap-y-5 border-t border-[#E2E8F0] pt-5"
                     >
                         <div className="min-w-0">
-                            <dt className="font-mono text-[9px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                            <dt className="font-mono text-[9px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                                 {document.validity === 'no_expiry'
                                     ? 'Masa Berlaku'
                                     : document.validity === 'expired'
@@ -453,32 +453,32 @@ export default function DocumentsShow({
                                     </span>
                                 ) : (
                                     <span
-                                        className="text-2xl font-semibold tabular-nums tracking-tight text-[#111827]"
+                                        className="text-2xl font-semibold tabular-nums tracking-tight text-[#0F172A]"
                                         style={{ color: statUtama.tone as string }}
                                     >
                                         {statUtama.nilai}
                                     </span>
                                 )}
                                 {statUtama.unit && (
-                                    <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#5B6474]">
+                                    <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#5B6B82]">
                                         {statUtama.unit}
                                     </span>
                                 )}
                             </dd>
                         </div>
                         <div className="min-w-0">
-                            <dt className="font-mono text-[9px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                            <dt className="font-mono text-[9px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                                 Tanggal Terbit
                             </dt>
-                            <dd className="mt-1 text-sm font-semibold tabular-nums text-[#111827]">
+                            <dd className="mt-1 text-sm font-semibold tabular-nums text-[#0F172A]">
                                 {document.issue_date ? tglPendek(document.issue_date) : 'Tidak tersedia'}
                             </dd>
                         </div>
                         <div className="min-w-0">
-                            <dt className="font-mono text-[9px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                            <dt className="font-mono text-[9px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                                 Berlaku s/d
                             </dt>
-                            <dd className="mt-1 text-sm font-semibold tabular-nums text-[#111827]">
+                            <dd className="mt-1 text-sm font-semibold tabular-nums text-[#0F172A]">
                                 {document.has_expiry
                                     ? document.expiry_date
                                         ? tglPendek(document.expiry_date)
@@ -493,22 +493,22 @@ export default function DocumentsShow({
                     <div
                         className="relative flex items-start gap-3 border-t p-4 lg:px-7"
                         style={{
-                            borderColor: document.validity === 'expired' ? 'rgba(186,12,47,0.25)' : 'rgba(180,83,9,0.25)',
-                            background: document.validity === 'expired' ? 'rgba(186,12,47,0.1)' : 'rgba(180,83,9,0.1)',
+                            borderColor: document.validity === 'expired' ? 'rgba(29,78,158,0.25)' : 'rgba(180,83,9,0.25)',
+                            background: document.validity === 'expired' ? 'rgba(29,78,158,0.1)' : 'rgba(180,83,9,0.1)',
                         }}
                     >
                         <AlertTriangle
                             size={18}
                             className="mt-0.5 shrink-0"
-                            style={{ color: document.validity === 'expired' ? '#BA0C2F' : '#B45309' }}
+                            style={{ color: document.validity === 'expired' ? '#C0262D' : '#B45309' }}
                         />
                         <div className="text-sm">
-                            <p className="font-semibold text-[#111827]">
+                            <p className="font-semibold text-[#0F172A]">
                                 {document.validity === 'expired'
                                     ? 'Dokumen sudah kedaluwarsa'
                                     : 'Mendekati kedaluwarsa'}
                             </p>
-                            <p className="text-[#5B6474]">
+                            <p className="text-[#5B6B82]">
                                 {document.validity === 'expired'
                                     ? `Berlaku s/d ${tglPendek(document.expiry_date)}${
                                           dLeft != null
@@ -539,34 +539,34 @@ export default function DocumentsShow({
             >
                 {hasFile ? (
                     <>
-                        <div className="mb-4 grid grid-cols-2 gap-3 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3 sm:grid-cols-3 lg:grid-cols-6">
+                        <div className="mb-4 grid grid-cols-2 gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 sm:grid-cols-3 lg:grid-cols-6">
                             <div className="min-w-0">
-                                <p className="font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-[#5B6474]">Nama Berkas</p>
-                                <p className="mt-0.5 truncate text-xs font-medium text-[#111827]" title={previewFileName}>{previewFileName}</p>
+                                <p className="font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-[#5B6B82]">Nama Berkas</p>
+                                <p className="mt-0.5 truncate text-xs font-medium text-[#0F172A]" title={previewFileName}>{previewFileName}</p>
                             </div>
                             <div className="min-w-0">
-                                <p className="font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-[#5B6474]">Tipe</p>
-                                <p className="mt-0.5 truncate text-xs font-medium text-[#111827]">{fileTypeLabel(previewMime, previewExt)}</p>
+                                <p className="font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-[#5B6B82]">Tipe</p>
+                                <p className="mt-0.5 truncate text-xs font-medium text-[#0F172A]">{fileTypeLabel(previewMime, previewExt)}</p>
                             </div>
                             <div className="min-w-0">
-                                <p className="font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-[#5B6474]">Ukuran</p>
-                                <p className="mt-0.5 truncate text-xs font-medium text-[#111827]">{formatFileSize(previewFileSize)}</p>
+                                <p className="font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-[#5B6B82]">Ukuran</p>
+                                <p className="mt-0.5 truncate text-xs font-medium text-[#0F172A]">{formatFileSize(previewFileSize)}</p>
                             </div>
                             <div className="min-w-0">
-                                <p className="font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-[#5B6474]">Pemilik</p>
-                                <p className="mt-0.5 truncate text-xs font-medium text-[#111827]" title={pemilik}>{pemilik}</p>
+                                <p className="font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-[#5B6B82]">Pemilik</p>
+                                <p className="mt-0.5 truncate text-xs font-medium text-[#0F172A]" title={pemilik}>{pemilik}</p>
                             </div>
                             <div className="min-w-0">
-                                <p className="font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-[#5B6474]">Tanggal</p>
-                                <p className="mt-0.5 truncate text-xs font-medium text-[#111827]">{tglPendek(document.issue_date ?? (document.created_at ? String(document.created_at).slice(0, 10) : null))}</p>
+                                <p className="font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-[#5B6B82]">Tanggal</p>
+                                <p className="mt-0.5 truncate text-xs font-medium text-[#0F172A]">{tglPendek(document.issue_date ?? (document.created_at ? String(document.created_at).slice(0, 10) : null))}</p>
                             </div>
                             <div className="min-w-0">
-                                <p className="font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-[#5B6474]">Kategori</p>
-                                <p className="mt-0.5 truncate text-xs font-medium text-[#111827]" title={kategori}>{kategori}</p>
+                                <p className="font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-[#5B6B82]">Kategori</p>
+                                <p className="mt-0.5 truncate text-xs font-medium text-[#0F172A]" title={kategori}>{kategori}</p>
                             </div>
                         </div>
                         {isImage ? (
-                            <div className="overflow-hidden rounded-lg border border-[#E3E8F0] bg-[#F5F7FA]">
+                            <div className="overflow-hidden rounded-lg border border-[#E2E8F0] bg-[#F3F6FA]">
                                 <img
                                     src={imageUrl}
                                     alt={`Pratinjau ${document.document_name}`}
@@ -574,12 +574,12 @@ export default function DocumentsShow({
                                 />
                             </div>
                         ) : (
-                            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#E3E8F0] bg-[#F5F7FA]/50 px-6 py-10 text-center">
-                                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#5B6474] shadow-sm">
+                            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] bg-[#F3F6FA]/50 px-6 py-10 text-center">
+                                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#5B6B82] shadow-sm">
                                     <FileText size={20} aria-hidden="true" />
                                 </span>
-                                <p className="mt-3 text-sm font-semibold text-[#111827]">Dokumen siap diunduh</p>
-                                <p className="mt-1 max-w-md text-xs leading-relaxed text-[#5B6474]">
+                                <p className="mt-3 text-sm font-semibold text-[#0F172A]">Dokumen siap diunduh</p>
+                                <p className="mt-1 max-w-md text-xs leading-relaxed text-[#5B6B82]">
                                     Tidak ada pratinjau PDF di aplikasi. Silakan unduh berkas terlebih dahulu untuk memeriksa isinya sebelum memberikan persetujuan.
                                 </p>
                                 <a href={`/dokumen/${document.id}/download`} className="mt-4">
@@ -589,12 +589,12 @@ export default function DocumentsShow({
                         )}
                     </>
                 ) : (
-                    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#E3E8F0] bg-[#F5F7FA]/50 px-6 py-14 text-center">
-                        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#5B6474] shadow-sm">
+                    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] bg-[#F3F6FA]/50 px-6 py-14 text-center">
+                        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#5B6B82] shadow-sm">
                             <FileText size={20} aria-hidden="true" />
                         </span>
-                        <p className="mt-3 text-sm font-semibold text-[#111827]">Belum ada berkas</p>
-                        <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#5B6474]">
+                        <p className="mt-3 text-sm font-semibold text-[#0F172A]">Belum ada berkas</p>
+                        <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#5B6B82]">
                             Dokumen ini belum memiliki berkas yang dapat diunduh.
                             {actions.can_upload_version ? ' Unggah versi baru untuk melampirkan berkas.' : ''}
                         </p>
@@ -604,17 +604,17 @@ export default function DocumentsShow({
 
             {(actions.can_submit || actions.can_verify || actions.can_edit || document.can_void) && (
                 <Card className="mb-6">
-                    <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                    <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                         Alur Dokumen
                     </p>
-                    <h2 className="mt-1 text-sm font-semibold text-[#111827]">Verifikasi & Tindakan</h2>
+                    <h2 className="mt-1 text-sm font-semibold text-[#0F172A]">Verifikasi & Tindakan</h2>
 
                     {actions.can_submit && (
                         <div className="mt-5">
-                            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                                 Pengajuan
                             </p>
-                            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5B6474]">
+                            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5B6B82]">
                                 Dokumen belum diajukan. Ajukan agar Direktur dapat memeriksa
                                 kelengkapan dan menetapkan keputusan.
                             </p>
@@ -627,11 +627,11 @@ export default function DocumentsShow({
                     )}
 
                     {actions.can_verify && (
-                        <div className={`mt-5 ${actions.can_submit ? 'border-t border-[#E3E8F0] pt-5' : ''}`}>
-                            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                        <div className={`mt-5 ${actions.can_submit ? 'border-t border-[#E2E8F0] pt-5' : ''}`}>
+                            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                                 Keputusan Direktur
                             </p>
-                            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5B6474]">
+                            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5B6B82]">
                                 Tetapkan keputusan atas dokumen ini. Keputusan beserta komentarnya
                                 tercatat permanen pada Histori Persetujuan.
                             </p>
@@ -662,9 +662,9 @@ export default function DocumentsShow({
                                     onClick={() => setModal('reject')}
                                     icon={<ShieldX size={16} />}
                                     style={{
-                                        borderColor: 'rgba(186,12,47,0.4)',
-                                        background: 'rgba(186,12,47,0.1)',
-                                        color: '#BA0C2F',
+                                        borderColor: 'rgba(29,78,158,0.4)',
+                                        background: 'rgba(29,78,158,0.1)',
+                                        color: '#1D4E9E',
                                     }}
                                 >
                                     Tolak
@@ -677,14 +677,14 @@ export default function DocumentsShow({
                         <div
                             className={`mt-5 ${
                                 actions.can_submit || actions.can_verify
-                                    ? 'border-t border-[#E3E8F0] pt-5'
+                                    ? 'border-t border-[#E2E8F0] pt-5'
                                     : ''
                             }`}
                         >
-                            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                                 Tindakan Lanjutan
                             </p>
-                            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5B6474]">
+                            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5B6B82]">
                                 Pengarsipan menyembunyikan dokumen dari register, sedangkan void
                                 menandai terbitan batal. Keduanya tidak menghapus berkas dari penyimpanan.
                             </p>
@@ -713,40 +713,42 @@ export default function DocumentsShow({
             )}
 
             <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-                <section className="min-w-0 rounded-2xl border border-[#E3E8F0] bg-white shadow-sm xl:col-span-2">
-                    <header className="flex items-center justify-between gap-3 border-b border-[#E3E8F0] px-5 py-4 lg:px-6">
-                        <h2 className="text-sm font-semibold text-[#111827]">Register Dokumen</h2>
-                        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6474]">
+                <section className="min-w-0 rounded-2xl border border-[#E2E8F0] bg-white shadow-sm xl:col-span-2">
+                    <header className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] px-5 py-4 lg:px-6">
+                        <h2 className="text-sm font-semibold text-[#0F172A]">Register Dokumen</h2>
+                        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6B82]">
                             {formatNumber(versions.length)} versi · {formatNumber((relations ?? []).length)} relasi
                         </span>
                     </header>
                     <div className="p-5 lg:p-6">
-                        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                             Identitas
                         </p>
                         <Descriptions
                             column={{ xs: 1, sm: 2, md: 3 }}
                             className="mt-3"
                             items={identitasItems}
-                            labelStyle={{
-                                fontFamily: 'monospace',
-                                fontSize: 10,
-                                fontWeight: 500,
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.14em',
-                                color: '#5B6474',
-                                paddingBottom: 4,
-                            }}
-                            contentStyle={{
-                                fontSize: 14,
-                                fontWeight: 500,
-                                color: '#111827',
-                                paddingBottom: 16,
+                            styles={{
+                                label: {
+                                    fontFamily: 'monospace',
+                                    fontSize: 10,
+                                    fontWeight: 500,
+                                    textTransform: 'uppercase',
+                                    letterSpacing: '0.14em',
+                                    color: '#5B6B82',
+                                    paddingBottom: 4,
+                                },
+                                content: {
+                                    fontSize: 14,
+                                    fontWeight: 500,
+                                    color: '#0F172A',
+                                    paddingBottom: 16,
+                                },
                             }}
                         />
 
-                        <div className="mt-6 border-t border-[#E3E8F0] pt-5">
-                            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                        <div className="mt-6 border-t border-[#E2E8F0] pt-5">
+                            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                                 Arsip & Sumber
                             </p>
                             <Descriptions
@@ -759,20 +761,20 @@ export default function DocumentsShow({
                                     fontWeight: 500,
                                     textTransform: 'uppercase',
                                     letterSpacing: '0.14em',
-                                    color: '#5B6474',
+                                    color: '#5B6B82',
                                     paddingBottom: 4,
                                 }}
                                 contentStyle={{
                                     fontSize: 14,
                                     fontWeight: 500,
-                                    color: '#111827',
+                                    color: '#0F172A',
                                     paddingBottom: 16,
                                 }}
                             />
                         </div>
 
-                        <div className="mt-6 border-t border-[#E3E8F0] pt-5">
-                            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                        <div className="mt-6 border-t border-[#E2E8F0] pt-5">
+                            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                                 Endorsement
                             </p>
                             {document.has_endorsement ? (
@@ -788,29 +790,31 @@ export default function DocumentsShow({
                                                     ? `${item.children} (${formatNumber(document.endorsement_days_left)} hari lagi)`
                                                     : item.children,
                                         }))}
-                                        labelStyle={{
-                                            fontFamily: 'monospace',
-                                            fontSize: 10,
-                                            fontWeight: 500,
-                                            textTransform: 'uppercase',
-                                            letterSpacing: '0.14em',
-                                            color: '#5B6474',
-                                            paddingBottom: 4,
-                                        }}
-                                        contentStyle={{
-                                            fontSize: 14,
-                                            fontWeight: 500,
-                                            color: '#111827',
-                                            paddingBottom: 16,
+                                        styles={{
+                                            label: {
+                                                fontFamily: 'monospace',
+                                                fontSize: 10,
+                                                fontWeight: 500,
+                                                textTransform: 'uppercase',
+                                                letterSpacing: '0.14em',
+                                                color: '#5B6B82',
+                                                paddingBottom: 4,
+                                            },
+                                            content: {
+                                                fontSize: 14,
+                                                fontWeight: 500,
+                                                color: '#0F172A',
+                                                paddingBottom: 16,
+                                            },
                                         }}
                                     />
-                                    <p className="mt-3 text-xs leading-relaxed text-[#5B6474]">
+                                    <p className="mt-3 text-xs leading-relaxed text-[#5B6B82]">
                                         Siklus endorsement berlaku untuk dokumen seperti Surat Laut
                                         dan Sertifikat Klasifikasi.
                                     </p>
                                 </>
                             ) : (
-                                <p className="mt-3 text-sm leading-relaxed text-[#5B6474]">
+                                <p className="mt-3 text-sm leading-relaxed text-[#5B6B82]">
                                     Dokumen ini tidak mengikuti siklus endorsement.
                                 </p>
                             )}
@@ -820,16 +824,16 @@ export default function DocumentsShow({
                             <div
                                 className="mt-6 flex items-start gap-3 rounded-xl border p-4"
                                 style={{
-                                    borderColor: 'rgba(186,12,47,0.3)',
-                                    background: 'rgba(186,12,47,0.06)',
+                                    borderColor: 'rgba(29,78,158,0.3)',
+                                    background: 'rgba(29,78,158,0.06)',
                                 }}
                             >
-                                <ShieldX size={18} className="mt-0.5 shrink-0" style={{ color: '#BA0C2F' }} />
+                                <ShieldX size={18} className="mt-0.5 shrink-0" style={{ color: '#1D4E9E' }} />
                                 <div className="text-sm">
-                                    <p className="font-semibold" style={{ color: '#BA0C2F' }}>
+                                    <p className="font-semibold" style={{ color: '#1D4E9E' }}>
                                         Terbitan dibatalkan (VOID)
                                     </p>
-                                    <p className="mt-0.5 text-[#111827]">
+                                    <p className="mt-0.5 text-[#0F172A]">
                                         Dibatalkan {formatDateTime(document.voided_at)}
                                         {document.void_reason ? ` · Alasan: ${document.void_reason}` : ''}
                                     </p>
@@ -840,21 +844,21 @@ export default function DocumentsShow({
                         {document.notes && (
                             <div
                                 className="mt-6 rounded-xl border p-4"
-                                style={{ borderColor: '#E3E8F0', background: '#F5F7FA' }}
+                                style={{ borderColor: '#E2E8F0', background: '#F3F6FA' }}
                             >
-                                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                                     Catatan
                                 </p>
-                                <p className="mt-2 text-sm leading-relaxed text-[#111827]">{document.notes}</p>
+                                <p className="mt-2 text-sm leading-relaxed text-[#0F172A]">{document.notes}</p>
                             </div>
                         )}
 
-                        <div className="mt-6 border-t border-[#E3E8F0] pt-5">
-                            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                        <div className="mt-6 border-t border-[#E2E8F0] pt-5">
+                            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                                 Tertaut ke Perjalanan · {formatNumber(voyages.length)}
                             </p>
                             {voyages.length === 0 ? (
-                                <p className="mt-3 text-sm leading-relaxed text-[#5B6474]">
+                                <p className="mt-3 text-sm leading-relaxed text-[#5B6B82]">
                                     Belum ditautkan ke perjalanan mana pun. Dokumen dapat dipakai
                                     ulang pada perjalanan berikutnya tanpa perlu unggah ulang.
                                 </p>
@@ -863,8 +867,8 @@ export default function DocumentsShow({
                                     {voyages.map((v) => (
                                         <Link key={v.id} href={`/perjalanan/${v.id}`}>
                                             <span
-                                                className="inline-flex items-center rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-medium text-[#111827] transition-colors hover:text-[#BA0C2F]"
-                                                style={{ borderColor: '#E3E8F0' }}
+                                                className="inline-flex items-center rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-medium text-[#0F172A] transition-colors hover:text-[#1D4E9E]"
+                                                style={{ borderColor: '#E2E8F0' }}
                                             >
                                                 {v.voyage_code}
                                             </span>
@@ -874,12 +878,12 @@ export default function DocumentsShow({
                             )}
                         </div>
 
-                        <div className="mt-6 border-t border-[#E3E8F0] pt-5">
-                            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                        <div className="mt-6 border-t border-[#E2E8F0] pt-5">
+                            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                                 Dokumen Terkait · {formatNumber((relations ?? []).length)}
                             </p>
                             {(relations ?? []).length === 0 ? (
-                                <p className="mt-3 text-sm leading-relaxed text-[#5B6474]">
+                                <p className="mt-3 text-sm leading-relaxed text-[#5B6B82]">
                                     Belum ada relasi dengan dokumen lain. Relasi dibuat otomatis
                                     oleh sistem, misalnya saat invoice terbit dari SPAL, FP
                                     melampiri invoice, atau bukti bayar terkait bill.
@@ -889,25 +893,25 @@ export default function DocumentsShow({
                                     {(relations ?? []).map((r: any) => (
                                         <li
                                             key={r.id}
-                                            className="flex items-center justify-between gap-3 rounded-lg border border-[#E3E8F0] px-3 py-2.5 transition-colors hover:border-[rgba(186,12,47,0.4)]"
+                                            className="flex items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] px-3 py-2.5 transition-colors hover:border-[rgba(29,78,158,0.4)]"
                                         >
                                             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                                                 <Badge tone="neutral">{r.relation_type}</Badge>
-                                                <span className="text-[11px] uppercase tracking-wide text-[#5B6474]">
+                                                <span className="text-[11px] uppercase tracking-wide text-[#5B6B82]">
                                                     {r.direction}
                                                 </span>
                                                 {r.related?.id ? (
                                                     <Link
                                                         href={`/dokumen/${r.related.id}`}
-                                                        className="truncate text-sm font-medium text-[#BA0C2F] hover:underline"
+                                                        className="truncate text-sm font-medium text-[#1D4E9E] hover:underline"
                                                     >
                                                         {r.related.document_name}
                                                     </Link>
                                                 ) : (
-                                                    <span className="text-sm text-[#5B6474]">(terhapus)</span>
+                                                    <span className="text-sm text-[#5B6B82]">(terhapus)</span>
                                                 )}
                                             </div>
-                                            <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#5B6474]">
+                                            <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#5B6B82]">
                                                 {r.related?.document_number ?? ''}
                                             </span>
                                         </li>
@@ -922,7 +926,7 @@ export default function DocumentsShow({
                     <Card
                         title="Riwayat Versi"
                         actions={
-                            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6474]">
+                            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6B82]">
                                 {formatNumber(versions.length)} tersimpan
                             </span>
                         }
@@ -931,7 +935,7 @@ export default function DocumentsShow({
                             <span
                                 aria-hidden="true"
                                 className="absolute bottom-3 left-[5px] top-3 w-px"
-                                style={{ background: '#E3E8F0' }}
+                                style={{ background: '#E2E8F0' }}
                             />
                             {versions.map((v) => (
                                 <li key={v.id} className="relative pb-5 ps-6 last:pb-0">
@@ -939,34 +943,34 @@ export default function DocumentsShow({
                                         aria-hidden="true"
                                         className="absolute left-0 top-4 h-2.5 w-2.5 rounded-full"
                                         style={{
-                                            background: v.is_current ? '#00205B' : 'transparent',
-                                            border: v.is_current ? 'none' : '2px solid #E3E8F0',
+                                            background: v.is_current ? '#0B223D' : 'transparent',
+                                            border: v.is_current ? 'none' : '2px solid #E2E8F0',
                                         }}
                                     />
                                     <div
                                         className="rounded-xl border p-3.5"
                                         style={{
-                                            borderColor: v.is_current ? 'rgba(0,32,91,0.5)' : '#E3E8F0',
-                                            background: v.is_current ? 'rgba(0,32,91,0.06)' : 'transparent',
+                                            borderColor: v.is_current ? 'rgba(11,34,61,0.5)' : '#E2E8F0',
+                                            background: v.is_current ? 'rgba(11,34,61,0.06)' : 'transparent',
                                         }}
                                     >
                                         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                                            <p className="flex items-center gap-2 text-sm font-semibold text-[#111827]">
+                                            <p className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
                                                 v{v.version_number}
                                                 {v.is_current && (
                                                     <span
-                                                        className="rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#111827]"
-                                                        style={{ background: '#00205B' }}
+                                                        className="rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#0F172A]"
+                                                        style={{ background: '#0B223D' }}
                                                     >
                                                         Aktif
                                                     </span>
                                                 )}
                                             </p>
-                                            <p className="font-mono text-[10px] tabular-nums text-[#5B6474]">
+                                            <p className="font-mono text-[10px] tabular-nums text-[#5B6B82]">
                                                 {formatDateTime(v.uploaded_at)}
                                             </p>
                                         </div>
-                                        <p className="mt-1.5 text-xs leading-relaxed text-[#5B6474]">
+                                        <p className="mt-1.5 text-xs leading-relaxed text-[#5B6B82]">
                                             {v.revision_notes || 'Tanpa catatan revisi'} ·{' '}
                                             {v.uploaded_by ?? 'Tidak diketahui'}
                                             {v.file_size ? ` · ${(v.file_size / 1024).toFixed(1)} KB` : ''}
@@ -980,13 +984,13 @@ export default function DocumentsShow({
                     <Card
                         title="Histori Persetujuan"
                         actions={
-                            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6474]">
+                            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6B82]">
                                 Keputusan Direktur
                             </span>
                         }
                     >
                         {approvals.length === 0 ? (
-                            <p className="text-sm leading-relaxed text-[#5B6474]">
+                            <p className="text-sm leading-relaxed text-[#5B6B82]">
                                 Belum ada keputusan Direktur.
                             </p>
                         ) : (
@@ -994,7 +998,7 @@ export default function DocumentsShow({
                                 <span
                                     aria-hidden="true"
                                     className="absolute bottom-3 left-[5px] top-3 w-px"
-                                    style={{ background: '#E3E8F0' }}
+                                    style={{ background: '#E2E8F0' }}
                                 />
                                 {approvals.map((a) => {
                                     const disetujui = a.approval_status === 'approved';
@@ -1008,11 +1012,11 @@ export default function DocumentsShow({
                                                     background: disetujui
                                                         ? '#15803D'
                                                         : ditolak
-                                                          ? '#BA0C2F'
+                                                          ? '#1D4E9E'
                                                           : '#B45309',
                                                 }}
                                             />
-                                            <div className="rounded-xl border border-[#E3E8F0] p-3.5">
+                                            <div className="rounded-xl border border-[#E2E8F0] p-3.5">
                                                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                                                     <Badge
                                                         tone={
@@ -1029,17 +1033,17 @@ export default function DocumentsShow({
                                                               ? 'Ditolak'
                                                               : 'Perlu Revisi'}
                                                     </Badge>
-                                                    <p className="font-mono text-[10px] tabular-nums text-[#5B6474]">
+                                                    <p className="font-mono text-[10px] tabular-nums text-[#5B6B82]">
                                                         {formatDateTime(a.decision_timestamp)}
                                                     </p>
                                                 </div>
-                                                <p className="mt-1.5 text-xs text-[#5B6474]">
+                                                <p className="mt-1.5 text-xs text-[#5B6B82]">
                                                     {a.approver_name} · persetujuan internal
                                                 </p>
                                                 {a.comments && (
                                                     <p
-                                                        className="mt-2 border-s-2 ps-3 text-sm italic leading-relaxed text-[#111827]"
-                                                        style={{ borderColor: '#E3E8F0' }}
+                                                        className="mt-2 border-s-2 ps-3 text-sm italic leading-relaxed text-[#0F172A]"
+                                                        style={{ borderColor: '#E2E8F0' }}
                                                     >
                                                         "{a.comments}"
                                                     </p>
@@ -1051,11 +1055,11 @@ export default function DocumentsShow({
                             </ol>
                         )}
                         <div
-                            className="mt-4 rounded-lg p-3 text-[11px] leading-relaxed text-[#5B6474]"
-                            style={{ background: '#F5F7FA' }}
+                            className="mt-4 rounded-lg p-3 text-[11px] leading-relaxed text-[#5B6B82]"
+                            style={{ background: '#F3F6FA' }}
                         >
                             Persetujuan di sistem ini adalah{' '}
-                            <strong className="font-semibold text-[#111827]">verifikasi internal</strong>,
+                            <strong className="font-semibold text-[#0F172A]">verifikasi internal</strong>,
                             bukan persetujuan resmi dari otoritas pelayaran.
                         </div>
                     </Card>
@@ -1070,11 +1074,11 @@ export default function DocumentsShow({
                         onClose={() => setModal(null)}
                     />
                     <div className="p-5">
-                        <p className="text-sm leading-relaxed text-[#5B6474]">
+                        <p className="text-sm leading-relaxed text-[#5B6B82]">
                             Alasan {modal === 'reject' ? 'penolakan' : 'revisi'} wajib diisi dan
                             akan tersimpan pada histori persetujuan.
                         </p>
-                        <label className="mt-4 block text-xs font-medium text-[#5B6474]">
+                        <label className="mt-4 block text-xs font-medium text-[#5B6B82]">
                             Alasan / Komentar *
                         </label>
                         <Input.TextArea
@@ -1089,7 +1093,7 @@ export default function DocumentsShow({
                             className="mt-1"
                         />
                         {errors.comments && (
-                            <p className="mt-1 text-xs text-[#BA0C2F]">{errors.comments}</p>
+                            <p className="mt-1 text-xs text-[#C0262D]">{errors.comments}</p>
                         )}
                         <div className="mt-5 flex justify-end gap-3">
                             <Button onClick={() => setModal(null)}>Batal</Button>
@@ -1119,12 +1123,12 @@ export default function DocumentsShow({
                         onClose={() => setModal(null)}
                     />
                     <div className="p-5">
-                        <p className="text-sm leading-relaxed text-[#5B6474]">
+                        <p className="text-sm leading-relaxed text-[#5B6B82]">
                             Versi lama tetap tersimpan sebagai jejak audit. Setelah versi baru
                             diunggah, status dokumen kembali ke Terunggah. Format yang diterima:
                             PDF maksimal 5 MB atau JPG/PNG maksimal 2 MB.
                         </p>
-                        <label className="mt-4 block text-xs font-medium text-[#5B6474]">Berkas *</label>
+                        <label className="mt-4 block text-xs font-medium text-[#5B6B82]">Berkas *</label>
                         <Input
                             type="file"
                             accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
@@ -1153,12 +1157,12 @@ export default function DocumentsShow({
                             className="mt-1"
                         />
                         {versionWarning && (
-                            <p className="mt-1 text-xs text-[#BA0C2F]">{versionWarning}</p>
+                            <p className="mt-1 text-xs text-[#1D4E9E]">{versionWarning}</p>
                         )}
                         {errors.file && (
-                            <p className="mt-1 text-xs text-[#BA0C2F]">{errors.file}</p>
+                            <p className="mt-1 text-xs text-[#C0262D]">{errors.file}</p>
                         )}
-                        <label className="mt-4 block text-xs font-medium text-[#5B6474]">Catatan Revisi</label>
+                        <label className="mt-4 block text-xs font-medium text-[#5B6B82]">Catatan Revisi</label>
                         <Input
                             value={data.revision_notes}
                             onChange={(e) => setData('revision_notes', e.target.value)}
@@ -1183,24 +1187,24 @@ export default function DocumentsShow({
                         onClose={() => setModal(null)}
                     />
                     <div className="p-5">
-                        <p className="text-xs leading-relaxed text-[#5B6474]">
+                        <p className="text-xs leading-relaxed text-[#5B6B82]">
                             Perubahan tercatat pada audit trail dan berkas tidak ikut berubah.
                             Gunakan Unggah Versi Baru bila berkasnya perlu diganti.
                         </p>
                         <Row gutter={16} className="mt-4">
                             <Col span={24}>
-                                <label className="block text-xs font-medium text-[#5B6474]">Nama Dokumen *</label>
+                                <label className="block text-xs font-medium text-[#5B6B82]">Nama Dokumen *</label>
                                 <Input
                                     value={editForm.data.document_name}
                                     onChange={(e) => editForm.setData('document_name', e.target.value)}
                                     className="mt-1"
                                 />
                                 {editForm.errors.document_name && (
-                                    <p className="mt-1 text-xs text-[#BA0C2F]">{editForm.errors.document_name}</p>
+                                    <p className="mt-1 text-xs text-[#C0262D]">{editForm.errors.document_name}</p>
                                 )}
                             </Col>
                             <Col span={12}>
-                                <label className="mt-4 block text-xs font-medium text-[#5B6474]">Kategori *</label>
+                                <label className="mt-4 block text-xs font-medium text-[#5B6B82]">Kategori *</label>
                                 <Select
                                     value={editForm.data.category_id ? String(editForm.data.category_id) : ''}
                                     onChange={(v) => editForm.setData('category_id', Number(v))}
@@ -1211,11 +1215,11 @@ export default function DocumentsShow({
                                     }))}
                                 />
                                 {editForm.errors.category_id && (
-                                    <p className="mt-1 text-xs text-[#BA0C2F]">{editForm.errors.category_id}</p>
+                                    <p className="mt-1 text-xs text-[#C0262D]">{editForm.errors.category_id}</p>
                                 )}
                             </Col>
                             <Col span={12}>
-                                <label className="mt-4 block text-xs font-medium text-[#5B6474]">
+                                <label className="mt-4 block text-xs font-medium text-[#5B6B82]">
                                     Requirement (kelengkapan)
                                 </label>
                                 <Select
@@ -1233,7 +1237,7 @@ export default function DocumentsShow({
                                 />
                             </Col>
                             <Col span={12}>
-                                <label className="mt-4 block text-xs font-medium text-[#5B6474]">Nomor Dokumen</label>
+                                <label className="mt-4 block text-xs font-medium text-[#5B6B82]">Nomor Dokumen</label>
                                 <Input
                                     value={editForm.data.document_number}
                                     onChange={(e) => editForm.setData('document_number', e.target.value)}
@@ -1241,7 +1245,7 @@ export default function DocumentsShow({
                                 />
                             </Col>
                             <Col span={12}>
-                                <label className="mt-4 block text-xs font-medium text-[#5B6474]">Tanggal Terbit</label>
+                                <label className="mt-4 block text-xs font-medium text-[#5B6B82]">Tanggal Terbit</label>
                                 <Input
                                     type="date"
                                     value={editForm.data.issue_date}
@@ -1252,17 +1256,17 @@ export default function DocumentsShow({
                             <Col span={24}>
                                 <div
                                     className="mt-4 rounded-xl border p-4"
-                                    style={{ borderColor: '#E3E8F0', background: '#F5F7FA' }}
+                                    style={{ borderColor: '#E2E8F0', background: '#F3F6FA' }}
                                 >
                                     <Checkbox
                                         checked={editForm.data.has_expiry}
                                         onChange={(e) => editForm.setData('has_expiry', e.target.checked)}
                                     >
-                                        <span className="text-sm text-[#111827]">Punya masa berlaku</span>
+                                        <span className="text-sm text-[#0F172A]">Punya masa berlaku</span>
                                     </Checkbox>
                                     {editForm.data.has_expiry && (
                                         <div className="mt-3 max-w-xs">
-                                            <label className="block text-xs font-medium text-[#5B6474]">Berlaku s/d *</label>
+                                            <label className="block text-xs font-medium text-[#5B6B82]">Berlaku s/d *</label>
                                             <Input
                                                 type="date"
                                                 value={editForm.data.expiry_date}
@@ -1270,7 +1274,7 @@ export default function DocumentsShow({
                                                 className="mt-1"
                                             />
                                             {editForm.errors.expiry_date && (
-                                                <p className="mt-1 text-xs text-[#BA0C2F]">{editForm.errors.expiry_date}</p>
+                                                <p className="mt-1 text-xs text-[#C0262D]">{editForm.errors.expiry_date}</p>
                                             )}
                                         </div>
                                     )}
@@ -1285,7 +1289,7 @@ export default function DocumentsShow({
                                         checked={editForm.data.has_endorsement}
                                         onChange={(e) => editForm.setData('has_endorsement', e.target.checked)}
                                     >
-                                        <span className="text-sm text-[#111827]">
+                                        <span className="text-sm text-[#0F172A]">
                                             Punya siklus <strong>endorsement</strong> (Surat Laut &
                                             Sertifikat Klasifikasi)
                                         </span>
@@ -1293,7 +1297,7 @@ export default function DocumentsShow({
                                     {editForm.data.has_endorsement && (
                                         <Row gutter={12} className="mt-3 max-w-md">
                                             <Col span={12}>
-                                                <label className="block text-xs font-medium text-[#5B6474]">
+                                                <label className="block text-xs font-medium text-[#5B6B82]">
                                                     Endorsement Terakhir
                                                 </label>
                                                 <Input
@@ -1306,7 +1310,7 @@ export default function DocumentsShow({
                                                 />
                                             </Col>
                                             <Col span={12}>
-                                                <label className="block text-xs font-medium text-[#5B6474]">
+                                                <label className="block text-xs font-medium text-[#5B6B82]">
                                                     Endorsement Berikutnya *
                                                 </label>
                                                 <Input
@@ -1323,7 +1327,7 @@ export default function DocumentsShow({
                                 </div>
                             </Col>
                             <Col span={12}>
-                                <label className="mt-4 block text-xs font-medium text-[#5B6474]">Penanggung Jawab</label>
+                                <label className="mt-4 block text-xs font-medium text-[#5B6B82]">Penanggung Jawab</label>
                                 <Input
                                     value={editForm.data.responsible_person}
                                     onChange={(e) => editForm.setData('responsible_person', e.target.value)}
@@ -1331,7 +1335,7 @@ export default function DocumentsShow({
                                 />
                             </Col>
                             <Col span={12}>
-                                <label className="mt-4 block text-xs font-medium text-[#5B6474]">Lokasi Arsip</label>
+                                <label className="mt-4 block text-xs font-medium text-[#5B6B82]">Lokasi Arsip</label>
                                 <Input
                                     value={editForm.data.archive_location}
                                     onChange={(e) => editForm.setData('archive_location', e.target.value)}
@@ -1339,7 +1343,7 @@ export default function DocumentsShow({
                                 />
                             </Col>
                             <Col span={24}>
-                                <label className="mt-4 block text-xs font-medium text-[#5B6474]">Catatan</label>
+                                <label className="mt-4 block text-xs font-medium text-[#5B6B82]">Catatan</label>
                                 <Input.TextArea
                                     rows={3}
                                     value={editForm.data.notes}
@@ -1373,7 +1377,7 @@ export default function DocumentsShow({
                             >
                                 <AlertTriangle size={18} />
                             </span>
-                            <p className="text-sm leading-relaxed text-[#111827]">
+                            <p className="text-sm leading-relaxed text-[#0F172A]">
                                 Dokumen{' '}
                                 <strong className="font-semibold">{document.document_name}</strong>{' '}
                                 akan disembunyikan dari register (soft delete). Berkas tetap
@@ -1430,14 +1434,14 @@ export default function DocumentsShow({
                         onClose={() => setModal(null)}
                     />
                     <div className="p-5">
-                        <p className="text-sm leading-relaxed text-[#5B6474]">
-                            <strong className="font-semibold text-[#111827]">
+                        <p className="text-sm leading-relaxed text-[#5B6B82]">
+                            <strong className="font-semibold text-[#0F172A]">
                                 {document.document_number || document.document_name}
                             </strong>{' '}
                             akan ditandai sebagai dibatalkan. Nomor tidak dipakai ulang dan berkas
                             tetap tersimpan sebagai arsip.
                         </p>
-                        <label className="mt-4 block text-xs font-medium text-[#5B6474]">Alasan void *</label>
+                        <label className="mt-4 block text-xs font-medium text-[#5B6B82]">Alasan void *</label>
                         <Input.TextArea
                             rows={3}
                             value={voidReason}

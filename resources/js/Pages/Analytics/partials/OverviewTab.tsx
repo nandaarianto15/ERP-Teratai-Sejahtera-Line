@@ -46,7 +46,7 @@ export default function OverviewTab({ data }: { data: Record<string, any> }) {
             <section>
                 <SectionLabel hint="Temuan otomatis dari analisis lintas modul">Temuan & Rekomendasi</SectionLabel>
                 {insights.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-[#E3E8F0] bg-white p-6 text-center text-sm text-[#5B6474]">
+                    <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-white p-6 text-center text-sm text-[#5B6B82]">
                         Belum ada temuan otomatis untuk periode ini.
                     </div>
                 ) : (
@@ -70,7 +70,7 @@ export default function OverviewTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={320} empty={isEmptySeries(monthly, ['revenue', 'cost'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <ComposedChart data={monthly} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                                 <YAxis tick={AXIS_TICK} tickFormatter={compactRp} width={72} />
                                 <Tooltip
@@ -101,7 +101,7 @@ export default function OverviewTab({ data }: { data: Record<string, any> }) {
                                             <stop offset="100%" stopColor={VIZ.primary} stopOpacity={0.02} />
                                         </linearGradient>
                                     </defs>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                     <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                                     <YAxis tick={AXIS_TICK} tickFormatter={compactRp} width={72} />
                                     <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [rp(value), String(name)]} />
@@ -118,7 +118,7 @@ export default function OverviewTab({ data }: { data: Record<string, any> }) {
                         <ChartBox height={290} empty={isEmptySeries(agingData, ['AR', 'AP'])}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={agingData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                     <XAxis dataKey="label" tick={AXIS_TICK} />
                                     <YAxis tick={AXIS_TICK} tickFormatter={compactRp} width={72} />
                                     <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [rp(value), String(name) === 'AR' ? 'Piutang' : 'Hutang']} />
@@ -159,7 +159,7 @@ export default function OverviewTab({ data }: { data: Record<string, any> }) {
                         <ChartBox height={280} empty={isEmptySeries(budgetData, ['Anggaran', 'Realisasi'])}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={budgetData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                     <XAxis dataKey="name" tick={AXIS_TICK} interval="preserveStartEnd" />
                                     <YAxis tick={AXIS_TICK} tickFormatter={compactRp} width={72} />
                                     <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [rp(value), String(name)]} />
@@ -183,7 +183,7 @@ export default function OverviewTab({ data }: { data: Record<string, any> }) {
                         <ChartBox height={300} empty={voyageSeries.statuses.length === 0 || isEmptySeries(voyageSeries.data, voyageSeries.statuses)}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={voyageSeries.data} margin={{ top: 5, right: 8, left: -14, bottom: 0 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                     <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                                     <YAxis tick={AXIS_TICK} allowDecimals={false} />
                                     <Tooltip contentStyle={TOOLTIP_STYLE} />
@@ -207,7 +207,7 @@ export default function OverviewTab({ data }: { data: Record<string, any> }) {
                         <ChartBox height={300} empty={isEmptySeries(fuelMonthly, ['liters', 'cost'])}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <ComposedChart data={fuelMonthly} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                     <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                                     <YAxis yAxisId="left" tick={AXIS_TICK} tickFormatter={compactNum} width={58} />
                                     <YAxis yAxisId="right" orientation="right" tick={AXIS_TICK} tickFormatter={compactRp} width={70} />
@@ -229,7 +229,7 @@ export default function OverviewTab({ data }: { data: Record<string, any> }) {
                         <ChartBox height={310} empty={topRoutes.length === 0}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={topRoutes.slice(0, 8)} layout="vertical" margin={{ top: 5, right: 18, left: 8, bottom: 0 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                     <XAxis type="number" tick={AXIS_TICK} tickFormatter={compactRp} />
                                     <YAxis type="category" dataKey="route" tick={AXIS_TICK} width={132} />
                                     <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [rp(value), String(name)]} />
@@ -245,7 +245,7 @@ export default function OverviewTab({ data }: { data: Record<string, any> }) {
                         <ChartBox height={310} empty={isEmptySeries(payrollMonthly, ['gross', 'net', 'pph21'])}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <ComposedChart data={payrollMonthly} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                     <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                                     <YAxis tick={AXIS_TICK} tickFormatter={compactRp} width={72} />
                                     <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [rp(value), String(name)]} />
@@ -290,7 +290,7 @@ export default function OverviewTab({ data }: { data: Record<string, any> }) {
                                             <stop offset="100%" stopColor={VIZ.primary} stopOpacity={0.02} />
                                         </linearGradient>
                                     </defs>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                     <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                                     <YAxis domain={[0, 100]} tick={AXIS_TICK} unit="%" width={46} />
                                     <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any) => [`${num(value, 1)}%`, 'Kehadiran']} />
@@ -312,7 +312,7 @@ export default function OverviewTab({ data }: { data: Record<string, any> }) {
                         <ChartBox height={290} empty={isEmptySeries(inventoryValueData, ['value'])}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={inventoryValueData} layout="vertical" margin={{ top: 5, right: 24, left: 14, bottom: 0 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                     <XAxis type="number" tick={AXIS_TICK} tickFormatter={compactRp} />
                                     <YAxis type="category" dataKey="name" tick={AXIS_TICK} width={132} />
                                     <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any) => [rp(value), 'Nilai Stok']} />
@@ -326,7 +326,7 @@ export default function OverviewTab({ data }: { data: Record<string, any> }) {
                         <ChartBox height={290} empty={isEmptySeries(bbmMonthly, ['sales_amount', 'purchase_amount', 'margin'])}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <ComposedChart data={bbmMonthly} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                     <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                                     <YAxis tick={AXIS_TICK} tickFormatter={compactRp} width={72} />
                                     <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [rp(value), String(name)]} />
@@ -345,7 +345,7 @@ export default function OverviewTab({ data }: { data: Record<string, any> }) {
                         <ChartBox height={280} empty={isEmptySeries(verification, ['count'])}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={verification} layout="vertical" margin={{ top: 5, right: 20, left: 10, bottom: 0 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                     <XAxis type="number" tick={AXIS_TICK} allowDecimals={false} />
                                     <YAxis type="category" dataKey="label" tick={AXIS_TICK} width={128} />
                                     <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any) => [`${num(value)} dokumen`, 'Jumlah']} />
@@ -359,7 +359,7 @@ export default function OverviewTab({ data }: { data: Record<string, any> }) {
                         <ChartBox height={280} empty={isEmptySeries(expiryMonthly, ['count'])}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={expiryMonthly} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                     <XAxis dataKey="label" tick={AXIS_TICK} />
                                     <YAxis tick={AXIS_TICK} allowDecimals={false} />
                                     <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any) => [`${num(value)} dokumen`, 'Jumlah']} />

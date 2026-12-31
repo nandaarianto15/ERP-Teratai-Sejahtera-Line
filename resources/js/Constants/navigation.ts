@@ -32,29 +32,31 @@ export interface NavItem {
 /**
  * Urutan modul mengikuti alur kerja bisnis dari awal (persiapan armada & SDM)
  * sampai akhir (operasional pelayaran, keuangan, pelaporan, administrasi sistem).
+ * Label menggunakan Bahasa Indonesia yang konsisten; istilah teknis yang sudah
+ * umum di operasional pelayaran (BBM, Payroll, Dashboard) tetap dipertahankan.
  */
 export const NAV_ITEMS: NavItem[] = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'menu.dashboard' },
 
     // Persiapan & kepatuhan
-    { href: '/armada', label: 'Fleet Management', icon: Ship, permission: 'menu.fleet' },
-    { href: '/dokumen', label: 'Document Center', icon: FileStack, permission: 'menu.documents' },
+    { href: '/armada', label: 'Armada Kapal', icon: Ship, permission: 'menu.fleet' },
+    { href: '/dokumen', label: 'Dokumen', icon: FileStack, permission: 'menu.documents' },
+
+    // Operasional pelayaran
+    { href: '/perjalanan', label: 'Perjalanan Kapal', icon: Anchor, permission: 'menu.voyages' },
+    { href: '/operasional', label: 'Operasional', icon: Gauge, permission: 'menu.operations' },
+    { href: '/inventory', label: 'Inventory', icon: Boxes, permission: 'menu.inventory' },
+    { href: '/bbm', label: 'BBM', icon: Fuel, permission: 'menu.bbm' },
+    { href: '/persetujuan', label: 'Persetujuan', icon: ClipboardCheck, permission: 'menu.approvals' },
 
     // SDM & payroll
     { href: '/sdm', label: 'SDM & Karyawan', icon: Users, permission: 'menu.hr' },
     { href: '/absensi', label: 'Absensi', icon: CalendarCheck, permission: 'menu.attendance' },
     { href: '/payroll', label: 'Payroll', icon: WalletCards, permission: 'menu.payroll' },
 
-    // Operasional pelayaran
-    { href: '/perjalanan', label: 'Voyage Management', icon: Anchor, permission: 'menu.voyages' },
-    { href: '/operasional', label: 'Operations', icon: Gauge, permission: 'menu.operations' },
-    { href: '/inventory', label: 'Inventory', icon: Boxes, permission: 'menu.inventory' },
-    { href: '/bbm', label: 'BBM', icon: Fuel, permission: 'menu.bbm' },
-    { href: '/persetujuan', label: 'Approvals', icon: ClipboardCheck, permission: 'menu.approvals' },
-
     // Keuangan & analitik
     { href: '/keuangan', label: 'Keuangan', icon: Landmark, permission: 'menu.finance' },
-    { href: '/analytics', label: 'Analytics', icon: ChartNoAxesCombined, permission: 'menu.analytics' },
+    { href: '/analytics', label: 'Analitik', icon: ChartNoAxesCombined, permission: 'menu.analytics' },
     { href: '/laporan', label: 'Laporan', icon: ScrollText, permission: 'menu.reports' },
 
     // Administrasi sistem
@@ -96,8 +98,8 @@ export interface NavGroup {
 export const NAV_GROUP_DEFS: Array<{ key: string; label: string; hrefs: string[] }> = [
     { key: 'utama', label: 'Utama', hrefs: ['/dashboard'] },
     { key: 'persiapan', label: 'Persiapan & Kepatuhan', hrefs: ['/armada', '/dokumen'] },
-    { key: 'sdm', label: 'SDM & Payroll', hrefs: ['/sdm', '/absensi', '/payroll'] },
     { key: 'operasional', label: 'Operasional Pelayaran', hrefs: ['/perjalanan', '/operasional', '/inventory', '/bbm', '/persetujuan'] },
+    { key: 'sdm', label: 'SDM & Payroll', hrefs: ['/sdm', '/absensi', '/payroll'] },
     { key: 'keuangan', label: 'Keuangan & Analitik', hrefs: ['/keuangan', '/analytics', '/laporan'] },
     { key: 'sistem', label: 'Administrasi Sistem', hrefs: ['/audit', '/pengaturan', '/developer'] },
 ];
@@ -117,9 +119,24 @@ export function visibleNavGroups(userRoles: string[], permissions: string[] = []
         .filter((group) => group.items.length > 0);
 }
 
+/** Cari item navigasi yang paling sesuai dengan URL aktif (untuk breadcrumb topbar). */
+export function findActiveNav(url: string, userRoles: string[], permissions: string[] = []): NavItem | null {
+    const path = (url.split('?')[0] ?? '').replace(/\/+$/, '') || '/';
+    return (
+        visibleNavItems(userRoles, permissions)
+            .filter((item) => path === item.href || path.startsWith(item.href + '/'))
+            .sort((a, b) => b.href.length - a.href.length)[0] ?? null
+    );
+}
+
 // label status (pusat, dipakai seluruh UI)
 export const VOYAGE_STATUS_LABELS: Record<string, string> = {
+    draft: 'Draf',
     planned: 'Direncanakan',
+    document_preparation: 'Persiapan Dokumen',
+    internal_review: 'Pemeriksaan Internal',
+    awaiting_external_approval: 'Menunggu Persetujuan Eksternal',
+    voyage_closure: 'Penutupan Perjalanan',
     standby_bbm: 'Standby di Area BBM',
     filling_bbm: 'Proses Pengisian BBM',
     to_vessel_point: 'Selesai Pengisian BBM / Menuju Titik Vessel',
@@ -138,12 +155,12 @@ export const VOYAGE_STATUS_LABELS: Record<string, string> = {
 export function voyageStatusLabel(status?: string | null, options?: Array<{ code: string; label: string }>, fallback?: string | null): string {
     if (!status) return '-';
     const custom = options?.find((option) => option.code === status)?.label;
-    return custom ?? fallback ?? VOYAGE_STATUS_LABELS[status] ?? status.replaceAll('_', ' ');
+    return custom ?? VOYAGE_STATUS_LABELS[status] ?? fallback ?? status.replaceAll('_', ' ');
 }
 
 export const VERIFICATION_STATUS_LABELS: Record<string, string> = {
     missing: 'Belum Ada',
-    draft: 'Draft',
+    draft: 'Draf',
     uploaded: 'Terunggah',
     under_review: 'Dalam Tinjauan',
     revision_required: 'Perlu Revisi',

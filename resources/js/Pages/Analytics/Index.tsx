@@ -1,4 +1,5 @@
 import PageHeader from '@/Components/ui/PageHeader';
+import FilterPanel, { FilterActionLabel, FilterField } from '@/Components/ui/FilterPanel';
 import TabNav from '@/Components/ui/TabNav';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatDateTime } from '@/lib/format';
@@ -9,12 +10,14 @@ import {
     Activity,
     Boxes,
     CalendarCheck,
+    CalendarDays,
     Download,
     FileSpreadsheet,
     FileText,
     Fuel,
     Landmark,
     RefreshCw,
+    Search,
     Ship,
     TrendingUp,
     Users,
@@ -79,6 +82,7 @@ export default function AnalyticsIndex({
     const [to, setTo] = useState(filters.to);
     const [loading, setLoading] = useState(false);
     const [pdfOpen, setPdfOpen] = useState(false);
+    const [showDateRange, setShowDateRange] = useState(false);
     const [selectedLabels, setSelectedLabels] = useState<string[]>(exportLabels.map((l) => l.key));
 
     useEffect(() => {
@@ -207,7 +211,7 @@ export default function AnalyticsIndex({
         {
             label: 'Hutang Usaha',
             value: rp(overview.payables),
-            sub: `${finance.summary?.bill_count ?? 0} bill periode ini`,
+            sub: `${finance.summary?.bill_count ?? 0} tagihan periode ini`,
             icon: Wallet,
             tone: Number(overview.payables ?? 0) > 0 ? 'warning' : 'neutral',
         },
@@ -268,12 +272,12 @@ export default function AnalyticsIndex({
 
     return (
         <AuthenticatedLayout>
-            <Head title="Analytics" />
+            <Head title="Analitik" />
 
             <PageHeader
-                eyebrow="Analytics & Business Intelligence"
-                title="Analytics"
-                description="Analisis lintas modul dari keuangan, operasional, armada, SDM, payroll, absensi, inventory, BBM POS, dan dokumen. Seluruh angka dihitung langsung dari data sistem."
+                eyebrow="Analitik & Intelijen Bisnis"
+                title="Analitik"
+                description="Pantau kinerja keuangan, operasional, armada, SDM, inventory, BBM, dan dokumen dalam satu tampilan. Seluruh angka dihitung langsung dari data sistem."
                 actions={
                     <>
                         <Button
@@ -284,69 +288,46 @@ export default function AnalyticsIndex({
                             Muat Ulang
                         </Button>
                         <Button icon={<FileText size={14} />} onClick={() => setPdfOpen(true)}>
-                            Export PDF
+                            Ekspor PDF
                         </Button>
                         {canFullExport && (
                             <Button
                                 type="primary"
                                 icon={<FileSpreadsheet size={14} />}
                                 onClick={exportXlsx}
-                                style={{ background: '#BA0C2F', borderColor: '#BA0C2F' }}
+                                style={{ background: '#1D4E9E', borderColor: '#1D4E9E' }}
                             >
-                                Export Excel
+                                Ekspor Excel
                             </Button>
                         )}
                     </>
                 }
             />
 
-            <Panel className="mb-4 !p-3.5">
-                <div className="flex flex-nowrap items-end gap-2.5 overflow-x-auto pb-1">
-                    <div className="w-[190px] shrink-0">
-                        <label className="block text-xs font-medium text-[#5B6474]">Kapal</label>
+                        <FilterPanel
+                title="Filter Analitik"
+                hint="Pilih kapal, periode cepat, atau atur rentang tanggal khusus"
+                activeCount={(vesselId !== 'all' ? 1 : 0) + (showDateRange ? 1 : 0)}
+                onReset={() => {
+                    setVesselId('all');
+                    setShowDateRange(false);
+                    apply('', '', 'all');
+                }}
+            >
+                <div className="flex flex-wrap items-end gap-3">
+                    <FilterField label="Kapal" className="w-full sm:w-[200px]">
                         <Select
                             value={vesselId}
                             onChange={setVesselId}
-                            className="mt-1 w-full"
+                            className="w-full"
                             options={[
                                 { value: 'all', label: 'Semua Kapal' },
                                 ...vessels.map((v) => ({ value: String(v.id), label: v.vessel_name })),
                             ]}
                         />
-                    </div>
-                    <div className="w-[140px] shrink-0">
-                        <label className="block text-xs font-medium text-[#5B6474]">Dari Tanggal</label>
-                        <input
-                            type="date"
-                            value={from}
-                            onChange={(e) => setFrom(e.target.value)}
-                            className="mt-1 h-8 w-full rounded-lg border border-[#E3E8F0] bg-white px-2.5 text-sm text-[#111827] focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
-                        />
-                    </div>
-                    <div className="w-[140px] shrink-0">
-                        <label className="block text-xs font-medium text-[#5B6474]">Sampai Tanggal</label>
-                        <input
-                            type="date"
-                            value={to}
-                            onChange={(e) => setTo(e.target.value)}
-                            className="mt-1 h-8 w-full rounded-lg border border-[#E3E8F0] bg-white px-2.5 text-sm text-[#111827] focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
-                        />
-                    </div>
-                    <div className="shrink-0">
-                        <label className="block select-none text-xs font-medium text-transparent" aria-hidden="true">Terapkan</label>
-                        <Button
-                            type="primary"
-                            onClick={() => apply()}
-                            className="mt-1 h-8"
-                           
-                        >
-                            Terapkan Filter
-                        </Button>
-                    </div>
-                    <div className="mx-1 h-9 w-px shrink-0 self-end bg-[#E3E8F0]" aria-hidden="true" />
-                    <div className="shrink-0">
-                        <label className="block text-xs font-medium text-[#5B6474]">Periode Cepat</label>
-                        <div className="mt-1 flex items-center gap-1.5">
+                    </FilterField>
+                    <FilterField label="Periode cepat" className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
                             {([
                                 ['month', 'Bulan Ini'],
                                 ['3m', '3 Bulan'],
@@ -357,23 +338,57 @@ export default function AnalyticsIndex({
                                     key={key}
                                     type="button"
                                     onClick={() => applyPreset(key)}
-                                    className="h-8 whitespace-nowrap rounded-lg border border-[#E3E8F0] bg-[#F8FAFC] px-2.5 text-xs font-medium text-[#111827] transition-colors hover:border-[#BA0C2F]/40 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                                    className="h-10 whitespace-nowrap rounded-lg border border-[#E2E8F0] bg-white px-3.5 text-xs font-semibold text-[#0F172A] transition-colors hover:border-primary/40 hover:bg-[#EEF4FC] hover:text-primary"
                                 >
                                     {label}
                                 </button>
                             ))}
+                            <Button
+                                icon={<CalendarDays size={14} />}
+                                onClick={() => setShowDateRange((v) => !v)}
+                                className="h-10"
+                                type={showDateRange ? 'primary' : 'default'}
+                                ghost={showDateRange}
+                            >
+                                {showDateRange ? 'Tutup Tanggal' : 'Pilih Tanggal'}
+                            </Button>
                         </div>
-                    </div>
+                    </FilterField>
+                    <FilterField label={<FilterActionLabel />}>
+                        <Button type="primary" icon={<Search size={15} />} onClick={() => apply()} className="h-10 w-full px-6 sm:w-auto">
+                            Terapkan Filter
+                        </Button>
+                    </FilterField>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[#EEF1F5] pt-3 text-[11px] text-[#5B6474]">
-                    <span>Periode analisis: <strong className="font-medium text-[#111827]">{meta.period_label ?? '-'}</strong></span>
-                    <span>Cakupan: <strong className="font-medium text-[#111827]">{meta.vessel_name ?? 'Semua Kapal'}</strong></span>
-                    <span>Jumlah bulan: <strong className="font-medium text-[#111827]">{meta.months_count ?? 0}</strong></span>
-                    <span>Dibuat: <strong className="font-medium text-[#111827]">{meta.generated_at ?? '-'}</strong> oleh {meta.generated_by ?? 'Sistem'}</span>
-                    <span className="text-[#8A94A6]">Rentang analisis maksimal 24 bulan.</span>
+                {showDateRange && (
+                    <div className="mt-3 flex flex-wrap items-end gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                        <FilterField label="Dari tanggal" className="w-full sm:w-[170px]">
+                            <input
+                                type="date"
+                                value={from}
+                                onChange={(e) => setFrom(e.target.value)}
+                                className="h-10 w-full rounded-[10px] border border-hairline bg-white px-3 text-[13.5px] text-ink transition focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary/10"
+                            />
+                        </FilterField>
+                        <FilterField label="Sampai tanggal" className="w-full sm:w-[170px]">
+                            <input
+                                type="date"
+                                value={to}
+                                onChange={(e) => setTo(e.target.value)}
+                                className="h-10 w-full rounded-[10px] border border-hairline bg-white px-3 text-[13.5px] text-ink transition focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary/10"
+                            />
+                        </FilterField>
+                        <p className="pb-2.5 text-[11px] text-[#8796AA]">Rentang analisis maksimal 24 bulan.</p>
+                    </div>
+                )}
+
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[#EEF2F7] pt-3 text-[11px] text-[#5B6B82]">
+                    <span>Periode: <strong className="font-medium text-[#0F172A]">{meta.period_label ?? '-'}</strong></span>
+                    <span>Cakupan: <strong className="font-medium text-[#0F172A]">{meta.vessel_name ?? 'Semua Kapal'}</strong></span>
+                    <span className="text-[#8796AA]">Dibuat {meta.generated_at ?? '-'} oleh {meta.generated_by ?? 'Sistem'}</span>
                 </div>
-            </Panel>
+            </FilterPanel>
 
             {hasOverview && (
                 <>
@@ -394,14 +409,14 @@ export default function AnalyticsIndex({
 
                     <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                         {secondary.map((item) => (
-                            <div key={item.label} className="flex items-center gap-3 rounded-2xl border border-[#E3E8F0] bg-[#F8FAFC] px-4 py-3">
-                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#00205B] shadow-[0_1px_2px_rgba(17,24,39,0.06)]">
+                            <div key={item.label} className="flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
+                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#0B223D] shadow-[0_1px_2px_rgba(15,23,42,0.06)]">
                                     <item.icon size={16} />
                                 </span>
                                 <div className="min-w-0">
-                                    <p className="truncate font-mono text-[9.5px] font-medium uppercase tracking-[0.13em] text-[#5B6474]">{item.label}</p>
-                                    <p className="truncate text-sm font-semibold tabular-nums text-[#111827]">{item.value}</p>
-                                    <p className="truncate text-[10.5px] text-[#5B6474]">{item.sub}</p>
+                                    <p className="truncate font-mono text-[9.5px] font-medium uppercase tracking-[0.13em] text-[#5B6B82]">{item.label}</p>
+                                    <p className="truncate text-sm font-semibold tabular-nums text-[#0F172A]">{item.value}</p>
+                                    <p className="truncate text-[10.5px] text-[#5B6B82]">{item.sub}</p>
                                 </div>
                             </div>
                         ))}
@@ -422,8 +437,8 @@ export default function AnalyticsIndex({
                 {tab === 'dokumen' && <DocumentsTab data={analytics} />}
             </div>
 
-            <p className="mt-5 text-[11px] leading-relaxed text-[#5B6474]">
-                Analytics bersifat internal untuk membantu pengambilan keputusan manajemen. Export PDF dan Excel menggunakan format laporan manajemen tersendiri,
+            <p className="mt-5 text-[11px] leading-relaxed text-[#5B6B82]">
+                Analytics bersifat internal untuk membantu pengambilan keputusan manajemen. Ekspor PDF dan Excel menggunakan format laporan manajemen tersendiri,
                 bukan salinan tampilan halaman ini. Data mengikuti filter kapal dan periode yang sedang diterapkan.
             </p>
 
@@ -432,19 +447,19 @@ export default function AnalyticsIndex({
                 onCancel={() => setPdfOpen(false)}
                 footer={null}
                 width={780}
-                title="Export PDF Analytics"
+                title="Ekspor PDF Analitik"
                 destroyOnHidden
             >
                 <div className="space-y-5 pt-1">
                     <div>
-                        <h3 className="text-sm font-semibold text-[#111827]">Export Per Label</h3>
-                        <p className="mt-1 text-xs text-[#5B6474]">Unduh satu bagian analisis sebagai PDF tersendiri.</p>
+                        <h3 className="text-sm font-semibold text-[#0F172A]">Ekspor Per Label</h3>
+                        <p className="mt-1 text-xs text-[#5B6B82]">Unduh satu bagian analisis sebagai PDF tersendiri.</p>
                         <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                             {exportLabels.map((label) => (
-                                <div key={label.key} className="flex flex-col justify-between gap-2.5 rounded-xl border border-[#E3E8F0] bg-white p-3">
+                                <div key={label.key} className="flex flex-col justify-between gap-2.5 rounded-xl border border-[#E2E8F0] bg-white p-3">
                                     <div>
-                                        <p className="text-[13px] font-semibold text-[#111827]">{label.label}</p>
-                                        <p className="mt-1 text-[11px] leading-relaxed text-[#5B6474]">{label.description}</p>
+                                        <p className="text-[13px] font-semibold text-[#0F172A]">{label.label}</p>
+                                        <p className="mt-1 text-[11px] leading-relaxed text-[#5B6B82]">{label.description}</p>
                                     </div>
                                     <div>
                                         <Button
@@ -461,11 +476,11 @@ export default function AnalyticsIndex({
                     </div>
 
                     {canBatch && (
-                    <div className="rounded-2xl border border-[#E3E8F0] bg-[#F8FAFC] p-4">
+                    <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div className="min-w-0">
-                                <h3 className="text-sm font-semibold text-[#111827]">Semua Analisis dalam 1 PDF - Khusus Developer</h3>
-                                <p className="mt-1 text-xs leading-relaxed text-[#5B6474]">
+                                <h3 className="text-sm font-semibold text-[#0F172A]">Semua Analisis dalam 1 PDF - Khusus Developer</h3>
+                                <p className="mt-1 text-xs leading-relaxed text-[#5B6B82]">
                                     Menggabungkan Ringkasan, Keuangan, Operasional, SDM & Payroll, Inventory & BBM, dan Dokumen menjadi satu laporan PDF lengkap.
                                 </p>
                             </div>
@@ -473,7 +488,7 @@ export default function AnalyticsIndex({
                                 type="primary"
                                 icon={<Download size={14} />}
                                 onClick={() => triggerDownload(exportUrls.pdf)}
-                                style={{ background: '#BA0C2F', borderColor: '#BA0C2F' }}
+                                style={{ background: '#1D4E9E', borderColor: '#1D4E9E' }}
                             >
                                 Unduh PDF Lengkap
                             </Button>
@@ -482,11 +497,11 @@ export default function AnalyticsIndex({
                     )}
 
                     {canBatch && (
-                    <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4">
+                    <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
                         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                             <div>
-                                <h3 className="text-sm font-semibold text-[#111827]">Batch ZIP (Beberapa Label) - Khusus Developer</h3>
-                                <p className="mt-1 text-xs leading-relaxed text-[#5B6474]">
+                                <h3 className="text-sm font-semibold text-[#0F172A]">Batch ZIP (Beberapa Label) - Khusus Developer</h3>
+                                <p className="mt-1 text-xs leading-relaxed text-[#5B6B82]">
                                     Pilih beberapa label. Setiap label dibuat sebagai berkas PDF terpisah di dalam satu arsip ZIP beserta daftar berkas.
                                 </p>
                             </div>
@@ -501,7 +516,7 @@ export default function AnalyticsIndex({
                                     checked={selectedLabels.includes(label.key)}
                                     onChange={() => toggleLabel(label.key)}
                                 >
-                                    <span className="text-xs text-[#111827]">{label.label}</span>
+                                    <span className="text-xs text-[#0F172A]">{label.label}</span>
                                 </Checkbox>
                             ))}
                         </div>
@@ -514,7 +529,7 @@ export default function AnalyticsIndex({
                             >
                                 Unduh Batch ZIP ({selectedLabels.length} label)
                             </Button>
-                            <span className="text-[11px] text-[#5B6474]">Filter kapal dan periode mengikuti filter yang sedang diterapkan.</span>
+                            <span className="text-[11px] text-[#5B6B82]">Filter kapal dan periode mengikuti filter yang sedang diterapkan.</span>
                         </div>
                     </div>
                     )}

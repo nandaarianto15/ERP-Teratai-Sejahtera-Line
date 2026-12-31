@@ -2,8 +2,10 @@ import Badge, { type BadgeTone } from '@/Components/ui/Badge';
 import Card from '@/Components/ui/Card';
 import ConfirmModal from '@/Components/ui/ConfirmModal';
 import EmptyState from '@/Components/ui/EmptyState';
+import FilterPanel, { FilterField } from '@/Components/ui/FilterPanel';
 import PageHeader from '@/Components/ui/PageHeader';
 import StatCard from '@/Components/ui/StatCard';
+import TabNav from '@/Components/ui/TabNav';
 import FormErrors from '@/Components/FormErrors';
 import Modal from '@/Components/Modal';
 import PayrollPayModal, { type PayrollPayEntry } from '@/Components/PayrollPayModal';
@@ -14,11 +16,12 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatDate, formatNumber, formatRupiah } from '@/lib/format';
 import { type PageProps } from '@/types';
 import { Head, router, useForm } from '@inertiajs/react';
-import { Button, Input, Select as AntSelect, Table } from 'antd';
+import { Button, Dropdown, Input, Select as AntSelect, Table } from 'antd';
 import {
     ArrowRight,
     Calculator,
     CheckCircle2,
+    ChevronDown,
     Download,
     FileText,
     HandCoins,
@@ -406,7 +409,7 @@ export default function PayrollIndex({
                             Bayar
                         </Button>
                     ) : (
-                        <span className="text-xs text-[#5B6474]">Menunggu Finance</span>
+                        <span className="text-xs text-[#5B6B82]">Menunggu Finance</span>
                     )
                 )}
                 {s === 'Dihitung' && canManage && (
@@ -465,7 +468,7 @@ export default function PayrollIndex({
                                 Bayar
                             </Button>
                         ) : (
-                            <span className="text-xs text-[#5B6474]">Menunggu Finance</span>
+                            <span className="text-xs text-[#5B6B82]">Menunggu Finance</span>
                         )}
                         {canManage && (
                             <Button size="small" icon={<RotateCcw size={12} />} onClick={() => transition(entry, 'Draft')}>Kembalikan</Button>
@@ -480,14 +483,14 @@ export default function PayrollIndex({
     };
 
     const gajiColumns: any[] = [
-        { title: 'ID', dataIndex: 'id', key: 'id', width: 64, render: (v: number) => <span className="font-mono text-xs text-[#5B6474]">#{v}</span> },
+        { title: 'ID', dataIndex: 'id', key: 'id', width: 64, render: (v: number) => <span className="font-mono text-xs text-[#5B6B82]">#{v}</span> },
         {
             title: 'Pekerja',
             key: 'person',
             render: (_: any, r: Entry) => (
                 <div>
-                    <p className="font-medium text-[#111827]">{r.person_name}</p>
-                    <p className="text-xs text-[#5B6474]">{r.category} · {r.employment_type} · {r.wage_type}</p>
+                    <p className="font-medium text-[#0F172A]">{r.person_name}</p>
+                    <p className="text-xs text-[#5B6B82]">{r.category} · {r.employment_type} · {r.wage_type}</p>
                 </div>
             ),
         },
@@ -496,28 +499,28 @@ export default function PayrollIndex({
         { title: 'Lembur', dataIndex: 'overtime_pay', key: 'overtime_pay', align: 'right' as const, render: (v: number, r: Entry) => <span className="tabular-nums" title={`${formatNumber(r.overtime_hours, 1)} jam`}>{formatRupiah(v)}</span> },
         { title: 'Kasbon', dataIndex: 'kasbon_pot', key: 'kasbon_pot', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span> },
         { title: 'Pot. Manual', dataIndex: 'deductions_manual', key: 'deductions_manual', align: 'right' as const, render: (v: number, r: Entry) => <span className="tabular-nums" title={`Potongan tidak dibayar ${formatRupiah(r.unpaid_pot ?? 0)}`}>{formatRupiah(v)}</span> },
-        { title: 'PPh 21', dataIndex: 'pph21', key: 'pph21', align: 'right' as const, render: (v: number) => <span className="tabular-nums text-[#5B6474]">{formatRupiah(v)}</span> },
+        { title: 'PPh 21', dataIndex: 'pph21', key: 'pph21', align: 'right' as const, render: (v: number) => <span className="tabular-nums text-[#5B6B82]">{formatRupiah(v)}</span> },
         { title: 'BPJS (Kar)', key: 'bpjs', align: 'right' as const, render: (_: any, r: Entry) => <span className="tabular-nums">{formatRupiah(Number(r.bpjs_kes_kar ?? 0) + Number(r.bpjs_tk_kar ?? 0))}</span> },
-        { title: 'Gaji Bersih', dataIndex: 'total', key: 'total', align: 'right' as const, render: (v: number) => <span className="font-semibold tabular-nums text-[#111827]">{formatRupiah(v)}</span> },
+        { title: 'Gaji Bersih', dataIndex: 'total', key: 'total', align: 'right' as const, render: (v: number) => <span className="font-semibold tabular-nums text-[#0F172A]">{formatRupiah(v)}</span> },
         { title: 'Status', dataIndex: 'status', key: 'status', width: 110, render: (v: string) => <Badge tone={STATUS_TONE[v] ?? 'neutral'}>{v === 'draft' ? 'Draft' : v}</Badge> },
         { title: 'Aksi', key: 'actions', align: 'right' as const, render: (_: any, r: Entry) => renderRowActions(r) },
     ];
 
     const otherColumns: any[] = [
-        { title: 'ID', dataIndex: 'id', key: 'id', width: 64, render: (v: number) => <span className="font-mono text-xs text-[#5B6474]">#{v}</span> },
+        { title: 'ID', dataIndex: 'id', key: 'id', width: 64, render: (v: number) => <span className="font-mono text-xs text-[#5B6B82]">#{v}</span> },
         {
             title: 'Pekerja',
             key: 'person',
             render: (_: any, r: Entry) => (
                 <div>
-                    <p className="font-medium text-[#111827]">{r.person_name}</p>
-                    <p className="text-xs text-[#5B6474]">{r.category} · {r.employment_type}</p>
+                    <p className="font-medium text-[#0F172A]">{r.person_name}</p>
+                    <p className="text-xs text-[#5B6B82]">{r.category} · {r.employment_type}</p>
                 </div>
             ),
         },
         { title: 'Tipe', dataIndex: 'type', key: 'type', render: (v: string) => <Badge tone={v === 'THR' ? 'warning' : 'info'}>{v}</Badge> },
         { title: 'Nominal', dataIndex: 'total', key: 'total', align: 'right' as const, render: (v: number) => <span className="font-semibold tabular-nums">{formatRupiah(v)}</span> },
-        { title: 'PPh 21', dataIndex: 'pph21', key: 'pph21', align: 'right' as const, render: (v: number) => <span className="tabular-nums text-[#5B6474]">{formatRupiah(v)}</span> },
+        { title: 'PPh 21', dataIndex: 'pph21', key: 'pph21', align: 'right' as const, render: (v: number) => <span className="tabular-nums text-[#5B6B82]">{formatRupiah(v)}</span> },
         {
             title: 'Keterangan',
             key: 'note',
@@ -530,20 +533,20 @@ export default function PayrollIndex({
     ];
 
     const advanceColumns: any[] = [
-        { title: 'ID', dataIndex: 'id', key: 'id', render: (v: number) => <span className="font-mono text-xs text-[#5B6474]">KSB-{v}</span> },
-        { title: 'Pekerja', dataIndex: 'employee_name', key: 'employee_name', render: (v: string, r: Entry) => <div><p className="font-medium text-[#111827]">{v}</p><p className="text-xs text-[#5B6474]">{r.employee_type === 'abk' ? 'ABK / Awak Kapal' : 'Karyawan Kantor'}</p></div> },
+        { title: 'ID', dataIndex: 'id', key: 'id', render: (v: number) => <span className="font-mono text-xs text-[#5B6B82]">KSB-{v}</span> },
+        { title: 'Pekerja', dataIndex: 'employee_name', key: 'employee_name', render: (v: string, r: Entry) => <div><p className="font-medium text-[#0F172A]">{v}</p><p className="text-xs text-[#5B6B82]">{r.employee_type === 'abk' ? 'ABK / Awak Kapal' : 'Karyawan Kantor'}</p></div> },
         { title: 'Tanggal', dataIndex: 'date', key: 'date', render: (v: string) => formatDate(v) },
         { title: 'Jumlah', dataIndex: 'amount', key: 'amount', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span> },
         { title: 'Cicilan', dataIndex: 'installment', key: 'installment', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}/bln</span> },
-        { title: 'Sisa', dataIndex: 'remaining', key: 'remaining', align: 'right' as const, render: (v: number) => <span className="font-semibold tabular-nums text-[#111827]">{formatRupiah(v)}</span> },
+        { title: 'Sisa', dataIndex: 'remaining', key: 'remaining', align: 'right' as const, render: (v: number) => <span className="font-semibold tabular-nums text-[#0F172A]">{formatRupiah(v)}</span> },
         {
             title: 'Riwayat Cicilan',
             key: 'history',
             render: (_: any, r: Entry) => {
                 const history = Array.isArray(r.history) ? r.history : [];
-                if (history.length === 0) return <span className="text-xs text-[#5B6474]">-</span>;
+                if (history.length === 0) return <span className="text-xs text-[#5B6B82]">-</span>;
                 return (
-                    <ul className="space-y-0.5 text-xs text-[#5B6474]">
+                    <ul className="space-y-0.5 text-xs text-[#5B6B82]">
                         {history.map((h: any, i: number) => (
                             <li key={i}>{h.period} · {formatRupiah(Number(h.jumlah ?? 0))} <span className="font-mono text-[10px]">slip #{h.slip}</span></li>
                         ))}
@@ -568,65 +571,85 @@ export default function PayrollIndex({
             <Head title="Payroll" />
             <div className="space-y-4">
                 <PageHeader
-                    eyebrow="People & Payroll"
+                    eyebrow="SDM & Penggajian"
                     title="Payroll"
-                    description="Penggajian ABK / Awak Kapal & Karyawan Kantor - absensi, lembur, kasbon, BPJS, PPh 21, THR & bonus terintegrasi dengan SDM dan Keuangan."
+                    description="Hitung, setujui, dan bayar gaji, THR/bonus, serta kasbon pekerja. Terintegrasi dengan absensi, SDM, dan Keuangan."
                     actions={
-                        <div className="flex flex-wrap items-center gap-2">
+                        <>
                             <SecondaryButton onClick={() => setPesangonOpen(true)} icon={<Calculator size={14} />}>Kalkulator Pesangon</SecondaryButton>
                             {canManage && <SecondaryButton onClick={openSettings} icon={<Settings size={14} />}>Pengaturan</SecondaryButton>}
-                            {tab === 'Gaji' && (
-                                <>
-                                    <a href={`/payroll/export?month=${month}&jenis=rekap`}><Button icon={<Download size={14} />}>Rekap CSV</Button></a>
-                                    <a href={`/payroll/export?month=${month}&jenis=pph`}><Button icon={<Download size={14} />}>PPh 21 CSV</Button></a>
-                                    <a href={`/payroll/export?month=${month}&jenis=bpjs`}><Button icon={<Download size={14} />}>BPJS CSV</Button></a>
-                                    {canManage && (
-                                        <PrimaryButton onClick={() => generate('Gaji')} icon={<WalletCards size={15} />}>
-                                            Generate Gaji {month}
-                                        </PrimaryButton>
-                                    )}
-                                </>
+                            {tab !== 'Kasbon' && (
+                                <Dropdown
+                                    trigger={['click']}
+                                    menu={{
+                                        items: (tab === 'Gaji'
+                                            ? [
+                                                  { key: 'rekap', label: 'Rekap Gaji (CSV)' },
+                                                  { key: 'pph', label: 'PPh 21 (CSV)' },
+                                                  { key: 'bpjs', label: 'BPJS (CSV)' },
+                                              ]
+                                            : [{ key: 'thr-bonus', label: 'THR & Bonus (CSV)' }]
+                                        ).map((item) => ({ key: item.key, label: item.label })),
+                                        onClick: ({ key }) => {
+                                            window.location.href = `/payroll/export?month=${month}&jenis=${key}`;
+                                        },
+                                    }}
+                                >
+                                    <Button icon={<Download size={14} />}>
+                                        Ekspor CSV <ChevronDown size={13} className="ms-0.5" />
+                                    </Button>
+                                </Dropdown>
                             )}
-                            {tab === 'THR & Bonus' && (
-                                <>
-                                    <a href={`/payroll/export?month=${month}&jenis=thr-bonus`}><Button icon={<Download size={14} />}>Export THR/Bonus</Button></a>
-                                    {canManage && (
-                                        <PrimaryButton onClick={() => generate('THR')} icon={<HandCoins size={15} />}>
-                                            Hitung THR {month}
-                                        </PrimaryButton>
-                                    )}
-                                </>
+                            {tab === 'Gaji' && canManage && (
+                                <PrimaryButton onClick={() => generate('Gaji')} icon={<WalletCards size={15} />}>
+                                    Hitung Gaji {month}
+                                </PrimaryButton>
                             )}
-                        </div>
+                            {tab === 'THR & Bonus' && canManage && (
+                                <PrimaryButton onClick={() => generate('THR')} icon={<HandCoins size={15} />}>
+                                    Hitung THR {month}
+                                </PrimaryButton>
+                            )}
+                        </>
                     }
                 />
 
-                <div className="flex flex-wrap items-end gap-3 rounded-xl border border-[#E3E8F0] bg-white p-4">
-                    <label className="flex flex-col text-xs font-medium text-[#5B6474]">
-                        Periode
-                        <Input type="month" className="mt-1 w-44" value={month} onChange={(e) => applyMonth(e.target.value)} />
-                    </label>
-                    {periods.length > 0 && (
-                        <label className="flex flex-col text-xs font-medium text-[#5B6474]">
-                            Riwayat Periode
-                            <AntSelect
-                                className="mt-1 w-56"
-                                value={period.year_month}
-                                onChange={(v) => applyMonth(v)}
-                                options={periods.map((p) => ({ value: p.year_month, label: `${p.year_month} · ${p.entries_count} slip · ${p.status === 'posted' ? 'Posted' : 'Draft'}` }))}
-                            />
-                        </label>
-                    )}
-                    <div className="ml-auto flex items-center gap-2 text-xs text-[#5B6474]">
-                        <Badge tone={period.status === 'posted' ? 'success' : 'info'}>{period.status === 'posted' ? 'Periode Posted' : 'Periode Draft'}</Badge>
-                        {period.posted_at && <span>Diposting {formatDate(period.posted_at)}</span>}
-                        {canPay && period.status !== 'posted' && entries.length > 0 && (
-                            <Button size="small" onClick={() => router.post(`/payroll/periods/${period.id}/post`, {}, { preserveScroll: true })}>
-                                Posting Periode
-                            </Button>
+                <FilterPanel
+                    title="Periode Penggajian"
+                    hint="Pilih periode aktif atau buka riwayat periode yang pernah dihitung"
+                    actions={
+                        <>
+                            <Badge tone={period.status === 'posted' ? 'success' : 'info'}>{period.status === 'posted' ? 'Periode Diposting' : 'Periode Draf'}</Badge>
+                            {period.posted_at && <span className="hidden text-[11px] text-[#5B6B82] sm:inline">Diposting {formatDate(period.posted_at)}</span>}
+                            {canPay && period.status !== 'posted' && entries.length > 0 && (
+                                <Button size="small" onClick={() => router.post(`/payroll/periods/${period.id}/post`, {}, { preserveScroll: true })}>
+                                    Posting Periode
+                                </Button>
+                            )}
+                        </>
+                    }
+                >
+                    <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,220px)_minmax(0,340px)_minmax(0,1fr)]">
+                        <FilterField label="Periode aktif">
+                            <Input type="month" value={month} onChange={(e) => applyMonth(e.target.value)} aria-label="Periode penggajian" />
+                        </FilterField>
+                        {periods.length > 0 && (
+                            <FilterField label="Riwayat periode">
+                                <AntSelect
+                                    className="w-full"
+                                    value={period.year_month}
+                                    onChange={(v) => applyMonth(v)}
+                                    options={periods.map((p) => ({ value: p.year_month, label: `${p.year_month} · ${p.entries_count} slip · ${p.status === 'posted' ? 'Diposting' : 'Draf'}` }))}
+                                />
+                            </FilterField>
                         )}
+                        <p className="text-xs leading-relaxed text-[#5B6B82] sm:col-span-2 xl:col-span-1 xl:pb-2.5 xl:text-right">
+                            {tab === 'Kasbon'
+                                ? 'Kasbon berlaku lintas periode dan dicicil otomatis saat gaji dibayarkan.'
+                                : `Slip dan rekap di bawah mengikuti periode ${month}.`}
+                        </p>
                     </div>
-                </div>
+                </FilterPanel>
 
                 {tab !== 'Kasbon' && (
                     tab === 'Gaji' ? (
@@ -646,22 +669,20 @@ export default function PayrollIndex({
                     )
                 )}
 
-                <Card noPadding>
-                    <div className="flex flex-wrap items-center gap-2 border-b border-[#E3E8F0] px-4 py-3">
-                        {(['Gaji', 'THR & Bonus', 'Kasbon'] as const).map((t) => (
-                            <button
-                                key={t}
-                                type="button"
-                                onClick={() => { setTab(t); setStage('Semua'); setSearch(''); }}
-                                className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${tab === t ? 'bg-[#111827] text-white' : 'bg-[#F5F7FA] text-[#5B6474] hover:text-[#111827]'}`}
-                            >
-                                {t}
-                            </button>
-                        ))}
-                    </div>
+                <TabNav
+                    tabs={[
+                        { key: 'Gaji', label: 'Gaji', icon: WalletCards, count: gajiRows.length },
+                        { key: 'THR & Bonus', label: 'THR & Bonus', icon: HandCoins, count: otherRows.length },
+                        { key: 'Kasbon', label: 'Kasbon', icon: Receipt, count: activeAdvances.length },
+                    ]}
+                    active={tab}
+                    onChange={(key) => { setTab(key as typeof tab); setStage('Semua'); setSearch(''); }}
+                />
 
+                <Card noPadding>
                     {tab === 'Gaji' && (
-                        <div className="space-y-3 p-4">
+                        <div className="space-y-4 p-4 sm:p-5">
+                            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
                             <div className="flex flex-wrap items-center gap-2">
                                 {STAGES.map((s, i) => {
                                     const active = stage === s;
@@ -671,39 +692,44 @@ export default function PayrollIndex({
                                             key={s}
                                             type="button"
                                             onClick={() => setStage(active ? 'Semua' : s)}
-                                            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${active ? 'border-[#111827] bg-[#111827] text-white' : 'border-[#E3E8F0] bg-white text-[#5B6474] hover:border-[#111827]/40'}`}
+                                            aria-pressed={active}
+                                            className={`inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition-colors ${active ? 'border-primary bg-primary text-white shadow-[0_6px_14px_-8px_rgba(29,78,158,0.7)]' : 'border-[#E2E8F0] bg-white text-[#5B6B82] hover:border-primary/40 hover:text-primary'}`}
                                         >
-                                            <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${active ? 'bg-white/20' : 'bg-[#F5F7FA] text-[#111827]'}`}>{i + 1}</span>
+                                            <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${active ? 'bg-white/20 text-white' : 'bg-[#EEF4FC] text-primary'}`}>{i + 1}</span>
                                             {s}
-                                            <span className={`rounded-full px-1.5 text-[11px] ${active ? 'bg-white/20' : 'bg-[#F5F7FA]'}`}>{count}</span>
-                                            {i < STAGES.length - 1 && <ArrowRight size={11} className={active ? 'text-white/70' : 'text-[#9AA3B2]'} />}
+                                            <span className={`rounded-full px-1.5 py-0.5 text-[10.5px] leading-none ${active ? 'bg-white/20 text-white' : 'bg-[#F3F6FA] text-[#5B6B82]'}`}>{count}</span>
+                                            {i < STAGES.length - 1 && <ArrowRight size={11} className={active ? 'text-white/70' : 'text-[#B6C2D2]'} />}
                                         </button>
                                     );
                                 })}
-                                <div className="ml-auto flex flex-wrap items-center gap-2">
-                                    {canManage && (stageCounts.Draft ?? 0) > 0 && (
+                                <div className="ms-auto w-full sm:w-72">
+                                    <Input
+                                        prefix={<Search size={14} className="text-[#9AA3B2]" />}
+                                        allowClear
+                                        value={search}
+                                        onChange={(e) => setSearch(e.target.value)}
+                                        placeholder="Cari nama, kategori, atau status kerja…"
+                                        className="w-full"
+                                        aria-label="Cari slip gaji"
+                                    />
+                                </div>
+                            </div>
+                            </div>
+                            {canManage && ((stageCounts.Draft ?? 0) > 0 || (stageCounts.Dihitung ?? 0) > 0) && (
+                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                    {(stageCounts.Draft ?? 0) > 0 && (
                                         <Button size="small" onClick={() => bulkTransition('Dihitung')}>Proses Draft → Dihitung ({(stageCounts.Draft ?? 0)})</Button>
                                     )}
-                                    {canManage && (stageCounts.Dihitung ?? 0) > 0 && (
+                                    {(stageCounts.Dihitung ?? 0) > 0 && (
                                         <Button size="small" type="primary" onClick={() => bulkTransition('Disetujui')}>Dihitung → Disetujui ({(stageCounts.Dihitung ?? 0)})</Button>
                                     )}
                                 </div>
-                            </div>
-                            <div className="flex justify-end">
-                                <Input
-                                    prefix={<Search size={14} className="text-[#9AA3B2]" />}
-                                    allowClear
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    placeholder="Cari nama / kategori / status kerja..."
-                                    className="max-w-xs"
-                                />
-                            </div>
+                            )}
                             {filteredRows.length === 0 ? (
                                 <EmptyState
                                     icon={WalletCards}
                                     title={baseRows.length === 0 ? `Belum ada slip gaji ${month}` : `Tidak ada slip berstatus ${stage}`}
-                                    description={baseRows.length === 0 ? 'Klik "Generate Gaji" untuk menghitung slip seluruh pekerja aktif dari data SDM & absensi.' : 'Ubah filter status atau cari nama lain.'}
+                                    description={baseRows.length === 0 ? 'Klik "Hitung Gaji" untuk menghitung slip seluruh pekerja aktif dari data SDM & absensi.' : 'Ubah filter status atau cari nama lain.'}
                                 />
                             ) : (
                                 <div className="overflow-x-auto">
@@ -722,13 +748,21 @@ export default function PayrollIndex({
                     )}
 
                     {tab === 'THR & Bonus' && (
-                        <div className="space-y-4 p-4">
+                        <div className="space-y-4 p-4 sm:p-5">
                             {canManage && (
-                                <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-4">
-                                    <h3 className="text-sm font-semibold text-[#111827]">Catat Bonus Manual</h3>
-                                    <form key={bonusFormKey} onSubmit={submitBonus} className="mt-3 flex flex-wrap items-end gap-3">
-                                        <div className="min-w-[240px] flex-1">
-                                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Pekerja *</label>
+                                <div className="rounded-xl border border-[#D9E3EF] bg-[#F6F9FD] p-4">
+                                    <div className="flex items-start gap-3">
+                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#D9E3EF] bg-white text-primary">
+                                            <HandCoins size={15} aria-hidden="true" />
+                                        </span>
+                                        <div>
+                                            <h3 className="text-sm font-semibold text-ink">Catat Bonus Manual</h3>
+                                            <p className="mt-0.5 text-xs leading-relaxed text-[#5B6B82]">Tambahkan bonus di luar THR. THR dihitung otomatis dari masa kerja pekerja.</p>
+                                        </div>
+                                    </div>
+                                    <form key={bonusFormKey} onSubmit={submitBonus} className="mt-4 grid grid-cols-1 items-end gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,1.4fr)_auto]">
+                                        <div className="min-w-0">
+                                            <label className="mb-1.5 block text-[11.5px] font-semibold text-[#52627A]">Pekerja *</label>
                                             <AntSelect
                                                 className="w-full"
                                                 showSearch
@@ -739,20 +773,21 @@ export default function PayrollIndex({
                                                 options={personOptions}
                                             />
                                         </div>
-                                        <div className="w-44">
-                                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Nominal *</label>
+                                        <div className="min-w-0">
+                                            <label className="mb-1.5 block text-[11.5px] font-semibold text-[#52627A]">Nominal *</label>
                                             <PriceInput value={bonusForm.data.amount} onChange={(e) => bonusForm.setData('amount', e.target.value)} className="block w-full" />
                                         </div>
-                                        <div className="min-w-[180px] flex-1">
-                                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Keterangan</label>
+                                        <div className="min-w-0">
+                                            <label className="mb-1.5 block text-[11.5px] font-semibold text-[#52627A]">Keterangan</label>
                                             <Input value={bonusForm.data.note} onChange={(e) => bonusForm.setData('note', e.target.value)} placeholder="cth: Bonus kinerja" />
                                         </div>
-                                        <PrimaryButton type="submit" loading={bonusForm.processing} icon={<Plus size={14} />}>Tambah Bonus</PrimaryButton>
+                                        <PrimaryButton type="submit" loading={bonusForm.processing} icon={<Plus size={14} />} className="w-full xl:w-auto">Tambah Bonus</PrimaryButton>
                                     </form>
                                     <FormErrors errors={bonusForm.errors} />
                                 </div>
                             )}
 
+                            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
                             <div className="flex flex-wrap items-center gap-2">
                                 {STAGES.map((s, i) => {
                                     const active = stage === s;
@@ -762,33 +797,38 @@ export default function PayrollIndex({
                                             key={s}
                                             type="button"
                                             onClick={() => setStage(active ? 'Semua' : s)}
-                                            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${active ? 'border-[#111827] bg-[#111827] text-white' : 'border-[#E3E8F0] bg-white text-[#5B6474] hover:border-[#111827]/40'}`}
+                                            aria-pressed={active}
+                                            className={`inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition-colors ${active ? 'border-primary bg-primary text-white shadow-[0_6px_14px_-8px_rgba(29,78,158,0.7)]' : 'border-[#E2E8F0] bg-white text-[#5B6B82] hover:border-primary/40 hover:text-primary'}`}
                                         >
-                                            <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${active ? 'bg-white/20' : 'bg-[#F5F7FA] text-[#111827]'}`}>{i + 1}</span>
+                                            <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${active ? 'bg-white/20 text-white' : 'bg-[#EEF4FC] text-primary'}`}>{i + 1}</span>
                                             {s}
-                                            <span className={`rounded-full px-1.5 text-[11px] ${active ? 'bg-white/20' : 'bg-[#F5F7FA]'}`}>{count}</span>
+                                            <span className={`rounded-full px-1.5 py-0.5 text-[10.5px] leading-none ${active ? 'bg-white/20 text-white' : 'bg-[#F3F6FA] text-[#5B6B82]'}`}>{count}</span>
                                         </button>
                                     );
                                 })}
-                                <div className="ml-auto flex flex-wrap items-center gap-2">
-                                    {canManage && (stageCounts.Draft ?? 0) > 0 && (
+                                <div className="ms-auto w-full sm:w-72">
+                                    <Input
+                                        prefix={<Search size={14} className="text-[#9AA3B2]" />}
+                                        allowClear
+                                        value={search}
+                                        onChange={(e) => setSearch(e.target.value)}
+                                        placeholder="Cari nama atau keterangan…"
+                                        className="w-full"
+                                        aria-label="Cari THR atau bonus"
+                                    />
+                                </div>
+                            </div>
+                            </div>
+                            {canManage && ((stageCounts.Draft ?? 0) > 0 || (stageCounts.Dihitung ?? 0) > 0) && (
+                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                    {(stageCounts.Draft ?? 0) > 0 && (
                                         <Button size="small" onClick={() => bulkTransition('Dihitung')}>Proses Draft → Dihitung ({(stageCounts.Draft ?? 0)})</Button>
                                     )}
-                                    {canManage && (stageCounts.Dihitung ?? 0) > 0 && (
+                                    {(stageCounts.Dihitung ?? 0) > 0 && (
                                         <Button size="small" type="primary" onClick={() => bulkTransition('Disetujui')}>Dihitung → Disetujui ({(stageCounts.Dihitung ?? 0)})</Button>
                                     )}
                                 </div>
-                            </div>
-                            <div className="flex justify-end">
-                                <Input
-                                    prefix={<Search size={14} className="text-[#9AA3B2]" />}
-                                    allowClear
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    placeholder="Cari THR / bonus..."
-                                    className="max-w-xs"
-                                />
-                            </div>
+                            )}
                             {filteredRows.length === 0 ? (
                                 <EmptyState
                                     icon={HandCoins}
@@ -811,16 +851,23 @@ export default function PayrollIndex({
                     )}
 
                     {tab === 'Kasbon' && (
-                        <div className="space-y-4 p-4">
+                        <div className="space-y-4 p-4 sm:p-5">
                             {canManage && (
-                                <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-4">
-                                    <h3 className="text-sm font-semibold text-[#111827]">Catat Kasbon Pekerja</h3>
-                                    <p className="mt-1 text-xs text-[#5B6474]">
-                                        Kasbon akan dicicil otomatis saat slip gaji dibayarkan (FIFO, maksimal sebesar cicilan per bulan).
-                                    </p>
-                                    <form onSubmit={submitAdvance} className="mt-3 flex flex-wrap items-end gap-3">
-                                        <div className="min-w-[240px] flex-1">
-                                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Pekerja *</label>
+                                <div className="rounded-xl border border-[#D9E3EF] bg-[#F6F9FD] p-4">
+                                    <div className="flex items-start gap-3">
+                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#D9E3EF] bg-white text-primary">
+                                            <Receipt size={15} aria-hidden="true" />
+                                        </span>
+                                        <div>
+                                            <h3 className="text-sm font-semibold text-ink">Catat Kasbon Pekerja</h3>
+                                            <p className="mt-0.5 text-xs leading-relaxed text-[#5B6B82]">
+                                                Kasbon dicicil otomatis saat slip gaji dibayarkan (FIFO, maksimal sebesar cicilan per bulan).
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <form onSubmit={submitAdvance} className="mt-4 grid grid-cols-1 items-end gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1fr)_auto]">
+                                        <div className="min-w-0">
+                                            <label className="mb-1.5 block text-[11.5px] font-semibold text-[#52627A]">Pekerja *</label>
                                             <AntSelect
                                                 className="w-full"
                                                 showSearch
@@ -831,16 +878,16 @@ export default function PayrollIndex({
                                                 options={personOptions}
                                             />
                                         </div>
-                                        <div>
-                                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal *</label>
-                                            <Input type="date" value={advanceForm.data.date} onChange={(e) => advanceForm.setData('date', e.target.value)} />
+                                        <div className="min-w-0">
+                                            <label className="mb-1.5 block text-[11.5px] font-semibold text-[#52627A]">Tanggal *</label>
+                                            <Input type="date" className="w-full" value={advanceForm.data.date} onChange={(e) => advanceForm.setData('date', e.target.value)} />
                                         </div>
-                                        <div className="w-44">
-                                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jumlah *</label>
+                                        <div className="min-w-0">
+                                            <label className="mb-1.5 block text-[11.5px] font-semibold text-[#52627A]">Jumlah *</label>
                                             <PriceInput value={advanceForm.data.amount} onChange={(e) => advanceForm.setData('amount', e.target.value)} className="block w-full" />
                                         </div>
-                                        <div className="w-44">
-                                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Cicilan / Bulan *</label>
+                                        <div className="min-w-0">
+                                            <label className="mb-1.5 block text-[11.5px] font-semibold text-[#52627A]">Cicilan / Bulan *</label>
                                             <AntSelect
                                                 className="w-full"
                                                 value={advanceForm.data.installment}
@@ -852,15 +899,21 @@ export default function PayrollIndex({
                                                 ]}
                                             />
                                         </div>
-                                        <div className="min-w-[160px] flex-1">
-                                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Catatan</label>
+                                        <div className="min-w-0">
+                                            <label className="mb-1.5 block text-[11.5px] font-semibold text-[#52627A]">Catatan</label>
                                             <Input value={advanceForm.data.notes} onChange={(e) => advanceForm.setData('notes', e.target.value)} placeholder="Opsional" />
                                         </div>
-                                        <PrimaryButton type="submit" loading={advanceForm.processing} icon={<Plus size={14} />}>Catat Kasbon</PrimaryButton>
+                                        <PrimaryButton type="submit" loading={advanceForm.processing} icon={<Plus size={14} />} className="w-full xl:w-auto">Catat Kasbon</PrimaryButton>
                                     </form>
                                     <FormErrors errors={advanceForm.errors} />
                                 </div>
                             )}
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h3 className="text-sm font-semibold text-[#0F172A]">Daftar Kasbon Aktif</h3>
+                                {activeAdvances.length > 0 && (
+                                    <span className="text-xs text-[#5B6B82]">{activeAdvances.length} kasbon aktif</span>
+                                )}
+                            </div>
                             {activeAdvances.length === 0 ? (
                                 <EmptyState icon={HandCoins} title="Belum ada kasbon" description="Catat pinjaman/kasbon pekerja agar cicilannya otomatis dipotong saat pembayaran gaji." />
                             ) : (
@@ -893,28 +946,28 @@ export default function PayrollIndex({
                         <>
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Gaji Pokok *</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Gaji Pokok *</label>
                                     <PriceInput value={editForm.data.gaji_pokok} onChange={(e) => editForm.setData('gaji_pokok', e.target.value)} className="block w-full" />
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Upah Lembur *</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Upah Lembur *</label>
                                     <PriceInput value={editForm.data.overtime_pay} onChange={(e) => editForm.setData('overtime_pay', e.target.value)} className="block w-full" />
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Potongan Manual</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Potongan Manual</label>
                                     <PriceInput value={editForm.data.deductions_manual} onChange={(e) => editForm.setData('deductions_manual', e.target.value)} className="block w-full" />
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Potongan Hari Tidak Dibayar</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Potongan Hari Tidak Dibayar</label>
                                     <PriceInput value={editForm.data.unpaid_pot} onChange={(e) => editForm.setData('unpaid_pot', e.target.value)} className="block w-full" />
                                 </div>
                             </div>
-                            <div className="rounded-lg bg-[#F5F7FA] px-3 py-2 text-xs text-[#5B6474]">
-                                Hari hadir: <b className="text-[#111827]">{editEntry.hadir_days ?? 0}</b> · Lembur: <b className="text-[#111827]">{formatNumber(editEntry.overtime_hours ?? 0, 1)} jam</b> · Tipe upah: <b className="text-[#111827]">{editEntry.wage_type ?? 'Bulanan'}</b> · Kasbon dipotong saat pembayaran.
+                            <div className="rounded-lg bg-[#F3F6FA] px-3 py-2 text-xs text-[#5B6B82]">
+                                Hari hadir: <b className="text-[#0F172A]">{editEntry.hadir_days ?? 0}</b> · Lembur: <b className="text-[#0F172A]">{formatNumber(editEntry.overtime_hours ?? 0, 1)} jam</b> · Tipe upah: <b className="text-[#0F172A]">{editEntry.wage_type ?? 'Bulanan'}</b> · Kasbon dipotong saat pembayaran.
                             </div>
                             <div>
                                 <div className="mb-2 flex items-center justify-between">
-                                    <p className="text-sm font-semibold text-[#111827]">Rincian Tunjangan</p>
+                                    <p className="text-sm font-semibold text-[#0F172A]">Rincian Tunjangan</p>
                                     <Button
                                         size="small"
                                         icon={<Plus size={12} />}
@@ -953,18 +1006,18 @@ export default function PayrollIndex({
                                             />
                                         </div>
                                     ))}
-                                    {editForm.data.allowances.length === 0 && <p className="text-xs text-[#5B6474]">Belum ada tunjangan.</p>}
+                                    {editForm.data.allowances.length === 0 && <p className="text-xs text-[#5B6B82]">Belum ada tunjangan.</p>}
                                 </div>
                             </div>
                         </>
                     )}
                     {editEntry && editEntry.type === 'THR' && (
                         <>
-                            <div className="rounded-lg bg-[#F5F7FA] px-3 py-2 text-xs text-[#5B6474]">
-                                Basis: <b className="text-[#111827]">{formatRupiah(editEntry.thr_base ?? 0)}</b>/bulan · Masa kerja: <b className="text-[#111827]">{editEntry.masa_bulan ?? 0}/12 bulan</b> · Nominal THR: <b className="text-[#111827]">{formatRupiah(editEntry.total ?? 0)}</b>
+                            <div className="rounded-lg bg-[#F3F6FA] px-3 py-2 text-xs text-[#5B6B82]">
+                                Basis: <b className="text-[#0F172A]">{formatRupiah(editEntry.thr_base ?? 0)}</b>/bulan · Masa kerja: <b className="text-[#0F172A]">{editEntry.masa_bulan ?? 0}/12 bulan</b> · Nominal THR: <b className="text-[#0F172A]">{formatRupiah(editEntry.total ?? 0)}</b>
                             </div>
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Keterangan</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Keterangan</label>
                                 <Input value={editForm.data.bonus_note} onChange={(e) => editForm.setData('bonus_note', e.target.value)} />
                             </div>
                         </>
@@ -972,11 +1025,11 @@ export default function PayrollIndex({
                     {editEntry && editEntry.type === 'Bonus' && (
                         <>
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Nominal Bonus *</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Nominal Bonus *</label>
                                 <PriceInput value={editForm.data.total} onChange={(e) => editForm.setData('total', e.target.value)} className="block w-full" />
                             </div>
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Keterangan</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Keterangan</label>
                                 <Input value={editForm.data.bonus_note} onChange={(e) => editForm.setData('bonus_note', e.target.value)} />
                             </div>
                         </>
@@ -1004,7 +1057,7 @@ export default function PayrollIndex({
             >
                 {slipEntry && (
                     <div className="space-y-4 p-4 sm:p-6">
-                        <dl className="divide-y divide-[#E3E8F0] rounded-xl border border-[#E3E8F0] text-sm">
+                        <dl className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] text-sm">
                             {(slipEntry.type ?? 'Gaji') === 'Gaji' ? (
                                 <>
                                     <SlipRow label={slipEntry.wage_type === 'Harian' ? `Upah harian (${slipEntry.hadir_days ?? 0} hari)` : 'Gaji pokok'} value={formatRupiah(slipEntry.gaji_pokok ?? 0)} />
@@ -1035,10 +1088,10 @@ export default function PayrollIndex({
                         </dl>
 
                         {canManage && (
-                            <form onSubmit={submitSlipReceived} className="rounded-xl bg-[#F5F7FA] p-4">
-                                <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Tanda Terima Slip</p>
+                            <form onSubmit={submitSlipReceived} className="rounded-xl bg-[#F3F6FA] p-4">
+                                <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Tanda Terima Slip</p>
                                 <div className="mt-2 flex flex-wrap items-center gap-3">
-                                    <label className="flex items-center gap-2 text-sm text-[#111827]">
+                                    <label className="flex items-center gap-2 text-sm text-[#0F172A]">
                                         <input type="checkbox" checked={slipForm.data.received} onChange={(e) => slipForm.setData('received', e.target.checked)} />
                                         Slip sudah diterima pekerja
                                     </label>
@@ -1073,7 +1126,7 @@ export default function PayrollIndex({
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {CONFIG_FIELDS.map((f) => (
                             <div key={f.key}>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">{f.label} {f.suffix ? `(${f.suffix})` : ''}</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">{f.label} {f.suffix ? `(${f.suffix})` : ''}</label>
                                 <Input
                                     type="number"
                                     step="any"
@@ -1096,26 +1149,26 @@ export default function PayrollIndex({
                 footer={
                     <>
                         <SecondaryButton onClick={() => setPesangonOpen(false)}>Tutup</SecondaryButton>
-                        <PrimaryButton onClick={exportPesangon} icon={<Download size={14} />}>Export Hasil</PrimaryButton>
+                        <PrimaryButton onClick={exportPesangon} icon={<Download size={14} />}>Ekspor Hasil</PrimaryButton>
                     </>
                 }
             >
                 <div className="space-y-4 p-4 sm:p-6">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Masa kerja (tahun)</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Masa kerja (tahun)</label>
                             <Input type="number" min="0" step="0.5" value={pesangon.masaKerja} onChange={(e) => setPesangon({ ...pesangon, masaKerja: e.target.value })} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Upah bulanan</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Upah bulanan</label>
                             <PriceInput value={pesangon.upah} onChange={(e) => setPesangon({ ...pesangon, upah: e.target.value })} className="block w-full" />
                         </div>
                     </div>
-                    <dl className="divide-y divide-[#E3E8F0] rounded-xl bg-[#F5F7FA] px-4 text-sm">
-                        <div className="flex justify-between py-2.5"><dt className="text-[#5B6474]">Pesangon ({pesangonCalc.pesMonths}× upah, maks 9×)</dt><dd className="font-medium tabular-nums">{formatRupiah(pesangonCalc.pesangon)}</dd></div>
-                        <div className="flex justify-between py-2.5"><dt className="text-[#5B6474]">UPMK ({pesangonCalc.upmkMonths}× upah)</dt><dd className="font-medium tabular-nums">{formatRupiah(pesangonCalc.upmk)}</dd></div>
-                        <div className="flex justify-between py-2.5"><dt className="text-[#5B6474]">UPH (15% × pesangon + UPMK)</dt><dd className="font-medium tabular-nums">{formatRupiah(pesangonCalc.uph)}</dd></div>
-                        <div className="flex justify-between py-2.5"><dt className="font-semibold text-[#111827]">Total</dt><dd className="font-bold tabular-nums text-[#111827]">{formatRupiah(pesangonCalc.total)}</dd></div>
+                    <dl className="divide-y divide-[#E2E8F0] rounded-xl bg-[#F3F6FA] px-4 text-sm">
+                        <div className="flex justify-between py-2.5"><dt className="text-[#5B6B82]">Pesangon ({pesangonCalc.pesMonths}× upah, maks 9×)</dt><dd className="font-medium tabular-nums">{formatRupiah(pesangonCalc.pesangon)}</dd></div>
+                        <div className="flex justify-between py-2.5"><dt className="text-[#5B6B82]">UPMK ({pesangonCalc.upmkMonths}× upah)</dt><dd className="font-medium tabular-nums">{formatRupiah(pesangonCalc.upmk)}</dd></div>
+                        <div className="flex justify-between py-2.5"><dt className="text-[#5B6B82]">UPH (15% × pesangon + UPMK)</dt><dd className="font-medium tabular-nums">{formatRupiah(pesangonCalc.uph)}</dd></div>
+                        <div className="flex justify-between py-2.5"><dt className="font-semibold text-[#0F172A]">Total</dt><dd className="font-bold tabular-nums text-[#0F172A]">{formatRupiah(pesangonCalc.total)}</dd></div>
                     </dl>
                 </div>
             </Modal>
@@ -1141,8 +1194,8 @@ export default function PayrollIndex({
 function SlipRow({ label, value, strong = false }: { label: string; value: string | number; strong?: boolean }) {
     return (
         <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-            <dt className="text-[#5B6474]">{label}</dt>
-            <dd className={strong ? 'font-bold tabular-nums text-[#111827]' : 'font-medium tabular-nums text-[#111827]'}>{value}</dd>
+            <dt className="text-[#5B6B82]">{label}</dt>
+            <dd className={strong ? 'font-bold tabular-nums text-[#0F172A]' : 'font-medium tabular-nums text-[#0F172A]'}>{value}</dd>
         </div>
     );
 }

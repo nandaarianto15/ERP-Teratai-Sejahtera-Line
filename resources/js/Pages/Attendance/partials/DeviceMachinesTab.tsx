@@ -92,11 +92,11 @@ export default function DeviceMachinesTab({
                 const range = ranges[d.id] ?? { from: today, to: today };
 
                 return (
-                    <div key={d.id} id={`device-${d.id}`} className="space-y-4 rounded-xl border border-[#E3E8F0] p-4">
+                    <div key={d.id} id={`device-${d.id}`} className="space-y-4 rounded-xl border border-[#E2E8F0] p-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <p className="font-mono text-base font-semibold text-[#111827]">{d.device_id}</p>
+                                    <p className="font-mono text-base font-semibold text-[#0F172A]">{d.device_id}</p>
                                     <Badge tone="neutral">{d.protocol?.toUpperCase()}</Badge>
                                     {d.online ? (
                                         <Badge tone="success"><Wifi size={11} /> Online</Badge>
@@ -104,8 +104,8 @@ export default function DeviceMachinesTab({
                                         <Badge tone="neutral"><WifiOff size={11} /> Offline</Badge>
                                     )}
                                 </div>
-                                <p className="mt-1 text-xs text-[#5B6474]">{d.firmware || 'Info mesin belum diterima'} - {d.kind_label}</p>
-                                <p className="mt-0.5 text-xs text-[#5B6474]">
+                                <p className="mt-1 text-xs text-[#5B6B82]">{d.firmware || 'Info mesin belum diterima'} - {d.kind_label}</p>
+                                <p className="mt-0.5 text-xs text-[#5B6B82]">
                                     {d.last_seen ? `Terakhir menghubungi server ${d.last_seen_label}` : 'Mesin belum pernah menghubungi server.'}
                                 </p>
                             </div>
@@ -137,9 +137,9 @@ export default function DeviceMachinesTab({
                                 { label: 'Kartu', value: formatNumber(stats.idcard_count ?? 0), max: formatNumber(stats.idcard_max ?? 2000) },
                                 { label: 'Log', value: formatNumber(stats.all_log_count ?? 0), max: formatNumber(stats.total_log_max ?? 200000) },
                             ].map((s) => (
-                                <div key={s.label} className="rounded-lg border border-[#E3E8F0] bg-[#F8FAFC] px-3 py-2">
-                                    <p className="text-[11px] text-[#5B6474]">{s.label}</p>
-                                    <p className="font-mono text-base font-semibold tabular-nums text-[#111827]">{s.value}</p>
+                                <div key={s.label} className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
+                                    <p className="text-[11px] text-[#5B6B82]">{s.label}</p>
+                                    <p className="font-mono text-base font-semibold tabular-nums text-[#0F172A]">{s.value}</p>
                                     <p className="text-[10px] text-[#9AA3B2]">maks {s.max}</p>
                                 </div>
                             ))}
@@ -150,9 +150,9 @@ export default function DeviceMachinesTab({
                                 <div className="flex h-40 items-end gap-1">
                                     {hourly.map((v, i) => (
                                         <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${String(i).padStart(2, '0')}:00 - ${v} scan`}>
-                                            <span className="text-[9px] text-[#5B6474]">{v > 0 ? v : ''}</span>
-                                            <div className="w-full rounded-t bg-[#00205B]/80" style={{ height: `${Math.max(2, Math.round((v / maxHour) * 100))}%` }} />
-                                            {i % 3 === 0 && <span className="text-[9px] text-[#5B6474]">{String(i).padStart(2, '0')}</span>}
+                                            <span className="text-[9px] text-[#5B6B82]">{v > 0 ? v : ''}</span>
+                                            <div className="w-full rounded-t bg-[#0B223D]/80" style={{ height: `${Math.max(2, Math.round((v / maxHour) * 100))}%` }} />
+                                            {i % 3 === 0 && <span className="text-[9px] text-[#5B6B82]">{String(i).padStart(2, '0')}</span>}
                                         </div>
                                     ))}
                                 </div>
@@ -162,9 +162,9 @@ export default function DeviceMachinesTab({
                                 <div className="flex h-40 items-end gap-1">
                                     {daily.map((x) => (
                                         <div key={x.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${x.date} - ${x.count} scan`}>
-                                            <span className="text-[9px] text-[#5B6474]">{Number(x.count) > 0 ? x.count : ''}</span>
+                                            <span className="text-[9px] text-[#5B6B82]">{Number(x.count) > 0 ? x.count : ''}</span>
                                             <div className="w-full rounded-t bg-[#2F8F68]" style={{ height: `${Math.max(2, Math.round((Number(x.count ?? 0) / maxDay) * 100))}%` }} />
-                                            <span className="text-[9px] text-[#5B6474]">{String(x.label).slice(0, 2)}</span>
+                                            <span className="text-[9px] text-[#5B6B82]">{String(x.label).slice(0, 2)}</span>
                                         </div>
                                     ))}
                                 </div>
@@ -174,12 +174,12 @@ export default function DeviceMachinesTab({
                         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                             <Card title="Kualitas koneksi" description="Dihitung dari aktivitas mesin menghubungi server.">
                                 <dl className="grid grid-cols-2 gap-3 text-sm">
-                                    <div><dt className="text-xs text-[#5B6474]">Status</dt><dd className="font-medium text-[#111827]">{d.online ? 'Online' : 'Offline'}</dd></div>
-                                    <div><dt className="text-xs text-[#5B6474]">Terakhir terhubung</dt><dd className="font-medium text-[#111827]">{d.last_seen_label}</dd></div>
-                                    <div><dt className="text-xs text-[#5B6474]">Log 60 menit terakhir</dt><dd className="font-medium text-[#111827]">{formatNumber(d.logs_last_hour ?? 0)}</dd></div>
-                                    <div><dt className="text-xs text-[#5B6474]">Alamat IP terakhir</dt><dd className="font-mono text-xs font-medium text-[#111827]">{d.last_ip || '-'}</dd></div>
+                                    <div><dt className="text-xs text-[#5B6B82]">Status</dt><dd className="font-medium text-[#0F172A]">{d.online ? 'Online' : 'Offline'}</dd></div>
+                                    <div><dt className="text-xs text-[#5B6B82]">Terakhir terhubung</dt><dd className="font-medium text-[#0F172A]">{d.last_seen_label}</dd></div>
+                                    <div><dt className="text-xs text-[#5B6B82]">Log 60 menit terakhir</dt><dd className="font-medium text-[#0F172A]">{formatNumber(d.logs_last_hour ?? 0)}</dd></div>
+                                    <div><dt className="text-xs text-[#5B6B82]">Alamat IP terakhir</dt><dd className="font-mono text-xs font-medium text-[#0F172A]">{d.last_ip || '-'}</dd></div>
                                 </dl>
-                                <p className="mt-3 text-xs text-[#5B6474]">Status online bila mesin menghubungi server dalam 2 menit terakhir.</p>
+                                <p className="mt-3 text-xs text-[#5B6B82]">Status online bila mesin menghubungi server dalam 2 menit terakhir.</p>
                             </Card>
 
                             <Card title="Isi mesin vs kapasitas" description={`Dicek ${d.last_status_at && d.last_status_at !== '-' ? d.last_status_at : 'belum pernah'}.`}>
@@ -193,11 +193,11 @@ export default function DeviceMachinesTab({
                                         ['Log', stats.all_log_count, stats.total_log_max],
                                     ].map(([label, value, max]) => (
                                         <div key={String(label)}>
-                                            <div className="flex justify-between text-xs text-[#5B6474]">
+                                            <div className="flex justify-between text-xs text-[#5B6B82]">
                                                 <span>{label}</span><span className="font-mono tabular-nums">{formatNumber(Number(value ?? 0))} / {formatNumber(Number(max ?? 0))}</span>
                                             </div>
-                                            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#F5F7FA]">
-                                                <div className="h-full rounded-full bg-[#00205B]" style={{ width: `${Math.min(100, Math.round((Number(value ?? 0) / Math.max(1, Number(max ?? 1))) * 100))}%` }} />
+                                            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#F3F6FA]">
+                                                <div className="h-full rounded-full bg-[#0B223D]" style={{ width: `${Math.min(100, Math.round((Number(value ?? 0) / Math.max(1, Number(max ?? 1))) * 100))}%` }} />
                                             </div>
                                         </div>
                                     ))}
@@ -209,16 +209,16 @@ export default function DeviceMachinesTab({
                             <Card title="Ambil log dari memori mesin" description="Perintah dikirim ke mesin; scan yang belum sampai ke server otomatis dimasukkan ke absensi setelah mesin mengirim data.">
                                 <div className="flex flex-wrap items-end gap-2">
                                     <div>
-                                        <label className="mb-1 block text-xs text-[#5B6474]">Dari</label>
+                                        <label className="mb-1 block text-xs text-[#5B6B82]">Dari</label>
                                         <Input type="date" value={range.from} onChange={(e) => setRanges({ ...ranges, [d.id]: { ...range, from: e.target.value } })} />
                                     </div>
                                     <div>
-                                        <label className="mb-1 block text-xs text-[#5B6474]">Sampai</label>
+                                        <label className="mb-1 block text-xs text-[#5B6B82]">Sampai</label>
                                         <Input type="date" value={range.to} onChange={(e) => setRanges({ ...ranges, [d.id]: { ...range, to: e.target.value } })} />
                                     </div>
                                     <Button type="primary" disabled={!canManage} onClick={() => postAction(d, 'pull-logs', range)}>Ambil log</Button>
                                 </div>
-                                <p className="mt-2 text-xs text-[#5B6474]">Aman diulang. Hasil (berapa scan baru dimasukkan) tampil di Log Absen Mesin.</p>
+                                <p className="mt-2 text-xs text-[#5B6B82]">Aman diulang. Hasil (berapa scan baru dimasukkan) tampil di Log Absen Mesin.</p>
                             </Card>
 
                             <Card title="Pengaturan mesin" description={d.settings ? 'Dibaca dari mesin.' : 'Belum dibaca dari mesin.'}>
@@ -226,13 +226,13 @@ export default function DeviceMachinesTab({
                                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                         {Object.entries(d.settings).map(([key, value]) => (
                                             <div key={key} className="rounded-lg bg-[#F8FAFC] px-3 py-2 text-xs">
-                                                <p className="text-[#5B6474]">{SETTING_LABELS[key]?.[0] ?? key}</p>
-                                                <p className="font-mono font-semibold text-[#111827]">{String(value)}</p>
+                                                <p className="text-[#5B6B82]">{SETTING_LABELS[key]?.[0] ?? key}</p>
+                                                <p className="font-mono font-semibold text-[#0F172A]">{String(value)}</p>
                                             </div>
                                         ))}
                                     </div>
                                 ) : (
-                                    <p className="text-xs text-[#5B6474]">Pengaturan belum diterima dari mesin. Kirim data pengaturan melalui ingest atau minta mesin mengirimkannya.</p>
+                                    <p className="text-xs text-[#5B6B82]">Pengaturan belum diterima dari mesin. Kirim data pengaturan melalui ingest atau minta mesin mengirimkannya.</p>
                                 )}
                                 <div className="mt-3">
                                     <Button disabled={!canManage} onClick={() => postAction(d, 'read-settings')}>Baca pengaturan</Button>
@@ -241,20 +241,20 @@ export default function DeviceMachinesTab({
                             </Card>
                         </div>
 
-                        <div className="rounded-xl border border-[#E3E8F0]">
+                        <div className="rounded-xl border border-[#E2E8F0]">
                             <button
                                 type="button"
                                 className="flex w-full items-center justify-between px-4 py-3 text-left"
                                 onClick={() => setConsoleOpen({ ...consoleOpen, [d.id]: !consoleOpen[d.id] })}
                             >
-                                <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#111827]"><Terminal size={14} /> Konsol perintah dan riwayat</span>
-                                <span className="text-xs text-[#5B6474]">{consoleOpen[d.id] ? 'Tutup' : 'Buka'}</span>
+                                <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#0F172A]"><Terminal size={14} /> Konsol perintah dan riwayat</span>
+                                <span className="text-xs text-[#5B6B82]">{consoleOpen[d.id] ? 'Tutup' : 'Buka'}</span>
                             </button>
                             {consoleOpen[d.id] && (
-                                <div className="space-y-3 border-t border-[#E3E8F0] p-4">
+                                <div className="space-y-3 border-t border-[#E2E8F0] p-4">
                                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                         <div>
-                                            <label className="mb-1 block text-xs text-[#5B6474]">Kode perintah</label>
+                                            <label className="mb-1 block text-xs text-[#5B6B82]">Kode perintah</label>
                                             <Input
                                                 className="font-mono uppercase"
                                                 value={codes[d.id] ?? ''}
@@ -263,7 +263,7 @@ export default function DeviceMachinesTab({
                                             />
                                         </div>
                                         <div className="sm:col-span-2">
-                                            <label className="mb-1 block text-xs text-[#5B6474]">Parameter (JSON, opsional)</label>
+                                            <label className="mb-1 block text-xs text-[#5B6B82]">Parameter (JSON, opsional)</label>
                                             <Input
                                                 className="font-mono"
                                                 value={params[d.id] ?? ''}
@@ -286,9 +286,9 @@ export default function DeviceMachinesTab({
                                         Antrekan
                                     </Button>
                                     <div>
-                                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Riwayat perintah</p>
+                                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Riwayat perintah</p>
                                         {(d.commands ?? []).length === 0 ? (
-                                            <p className="text-xs text-[#5B6474]">Belum ada perintah.</p>
+                                            <p className="text-xs text-[#5B6B82]">Belum ada perintah.</p>
                                         ) : (
                                             <div className="overflow-x-auto">
                                                 <Table
@@ -297,10 +297,10 @@ export default function DeviceMachinesTab({
                                                     size="small"
                                                     pagination={false}
                                                     columns={[
-                                                        { title: 'Kode', dataIndex: 'code', key: 'code', render: (v: string) => <span className="font-mono text-xs text-[#111827]">{v}</span> },
+                                                        { title: 'Kode', dataIndex: 'code', key: 'code', render: (v: string) => <span className="font-mono text-xs text-[#0F172A]">{v}</span> },
                                                         { title: 'Status', dataIndex: 'status', key: 'status', render: (v: string) => <Badge tone={COMMAND_STATUS_TONE[v] ?? 'neutral'}>{COMMAND_STATUS_LABEL[v] ?? v}</Badge> },
-                                                        { title: 'Waktu', dataIndex: 'created_at', key: 'created_at', render: (v: string) => <span className="text-xs text-[#5B6474]">{v}</span> },
-                                                        { title: 'Parameter', key: 'params', render: (_: any, r: Row) => <span className="font-mono text-[11px] text-[#5B6474]">{r.params ? JSON.stringify(r.params) : '-'}</span> },
+                                                        { title: 'Waktu', dataIndex: 'created_at', key: 'created_at', render: (v: string) => <span className="text-xs text-[#5B6B82]">{v}</span> },
+                                                        { title: 'Parameter', key: 'params', render: (_: any, r: Row) => <span className="font-mono text-[11px] text-[#5B6B82]">{r.params ? JSON.stringify(r.params) : '-'}</span> },
                                                     ]}
                                                 />
                                             </div>

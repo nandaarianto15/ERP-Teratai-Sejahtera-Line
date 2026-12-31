@@ -1,6 +1,7 @@
 import Badge, { type BadgeTone } from '@/Components/ui/Badge';
 import Card from '@/Components/ui/Card';
 import ConfirmModal from '@/Components/ui/ConfirmModal';
+import FilterPanel, { FilterActionLabel, FilterField } from '@/Components/ui/FilterPanel';
 import FormErrors from '@/Components/FormErrors';
 import Modal from '@/Components/Modal';
 import PageHeader from '@/Components/ui/PageHeader';
@@ -21,6 +22,7 @@ import {
     Info,
     Pencil,
     Plus,
+    Search,
     Trash2,
 } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
@@ -338,7 +340,7 @@ export default function BbmIndex({
                     {canManage ? (
                         <form onSubmit={submitBbmTx} className="space-y-4">
                             <FormErrors errors={bbmTxForm.errors} />
-                            <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F5F7FA] p-1">
+                            <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F3F6FA] p-1">
                                 {[
                                     { key: 'sale' as const, label: 'Jual BBM', icon: ArrowUpFromLine },
                                     { key: 'purchase' as const, label: 'Beli / Terima', icon: ArrowDownToLine },
@@ -350,7 +352,7 @@ export default function BbmIndex({
                                             key={opt.key}
                                             type="button"
                                             onClick={() => switchBbmType(opt.key)}
-                                            className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${active ? 'bg-white text-[#111827] shadow-sm ring-1 ring-[#E3E8F0]' : 'text-[#5B6474] hover:text-[#111827]'}`}
+                                            className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${active ? 'bg-white text-[#0F172A] shadow-sm ring-1 ring-[#E2E8F0]' : 'text-[#5B6B82] hover:text-[#0F172A]'}`}
                                         >
                                             <Icon size={14} /> {opt.label}
                                         </button>
@@ -358,7 +360,7 @@ export default function BbmIndex({
                                 })}
                             </div>
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Produk BBM *</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Produk BBM *</label>
                                 <AntSelect
                                     className="w-full"
                                     status={bbmTxForm.errors.bbm_product_id ? 'error' : undefined}
@@ -373,37 +375,37 @@ export default function BbmIndex({
                                         }))}
                                 />
                                 {bbmTxForm.errors.bbm_product_id && (
-                                    <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{bbmTxForm.errors.bbm_product_id}</p>
+                                    <p className="mt-1 text-xs font-medium text-[#C0262D]">{bbmTxForm.errors.bbm_product_id}</p>
                                 )}
                             </div>
 
                             {selectedProduct ? (
-                                <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                                <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
                                     <div className="min-w-0">
-                                        <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5B6474]">Stok Tersedia</p>
+                                        <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5B6B82]">Stok Tersedia</p>
                                         <p
                                             className={`mt-0.5 truncate text-sm font-semibold tabular-nums ${
-                                                availableStock <= Number(selectedProduct.min_stock) ? 'text-[#B45309]' : 'text-[#111827]'
+                                                availableStock <= Number(selectedProduct.min_stock) ? 'text-[#B45309]' : 'text-[#0F172A]'
                                             }`}
                                         >
                                             {formatQty(availableStock)} L
                                         </p>
                                     </div>
                                     <div className="min-w-0">
-                                        <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5B6474]">Harga Jual</p>
-                                        <p className="mt-0.5 truncate font-mono text-sm font-semibold tabular-nums text-[#111827]">
+                                        <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5B6B82]">Harga Jual</p>
+                                        <p className="mt-0.5 truncate font-mono text-sm font-semibold tabular-nums text-[#0F172A]">
                                             {formatRupiah(selectedProduct.price_per_liter)}
                                         </p>
                                     </div>
                                     <div className="min-w-0">
-                                        <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5B6474]">Harga Beli</p>
-                                        <p className="mt-0.5 truncate font-mono text-sm font-semibold tabular-nums text-[#111827]">
+                                        <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5B6B82]">Harga Beli</p>
+                                        <p className="mt-0.5 truncate font-mono text-sm font-semibold tabular-nums text-[#0F172A]">
                                             {formatRupiah(selectedProduct.cost_per_liter)}
                                         </p>
                                     </div>
                                 </div>
                             ) : (
-                                <div className="flex items-start gap-2 rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] p-3 text-xs text-[#5B6474]">
+                                <div className="flex items-start gap-2 rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs text-[#5B6B82]">
                                     <Info size={14} className="mt-0.5 shrink-0" />
                                     Pilih produk terlebih dahulu untuk melihat stok tersedia dan batas volume.
                                 </div>
@@ -411,11 +413,11 @@ export default function BbmIndex({
 
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal *</label>
                                     <Input type="date" value={bbmTxForm.data.date} onChange={(e) => bbmTxForm.setData('date', e.target.value)} />
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Pembayaran</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Pembayaran</label>
                                     <AntSelect
                                         className="w-full"
                                         value={bbmTxForm.data.payment_method}
@@ -431,7 +433,7 @@ export default function BbmIndex({
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div>
                                     <div className="mb-1 flex items-center justify-between gap-2">
-                                        <label className="block text-xs font-medium text-[#5B6474]">Volume (Liter) *</label>
+                                        <label className="block text-xs font-medium text-[#5B6B82]">Volume (Liter) *</label>
                                         {bbmType === 'sale' && selectedProduct && availableStock > 0 && (
                                             <button
                                                 type="button"
@@ -439,7 +441,7 @@ export default function BbmIndex({
                                                     bbmTxForm.setData('qty_liters', String(availableStock));
                                                     bbmTxForm.clearErrors('qty_liters');
                                                 }}
-                                                className="text-[11px] font-semibold text-[#BA0C2F] hover:underline"
+                                                className="text-[11px] font-semibold text-[#1D4E9E] hover:underline"
                                             >
                                                 Isi maks. stok
                                             </button>
@@ -458,31 +460,31 @@ export default function BbmIndex({
                                         }}
                                     />
                                     {quantityError ? (
-                                        <p className="mt-1 flex items-start gap-1 text-xs font-medium text-[#BA0C2F]">
+                                        <p className="mt-1 flex items-start gap-1 text-xs font-medium text-[#1D4E9E]">
                                             <AlertTriangle size={12} className="mt-0.5 shrink-0" />
                                             {quantityError}
                                         </p>
                                     ) : bbmType === 'sale' && selectedProduct ? (
-                                        <p className="mt-1 text-[11px] text-[#5B6474]">
+                                        <p className="mt-1 text-[11px] text-[#5B6B82]">
                                             Maksimal penjualan: {formatQty(availableStock)} L (sesuai stok produk).
                                         </p>
                                     ) : null}
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Harga / Liter *</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Harga / Liter *</label>
                                     <PriceInput
                                         value={bbmTxForm.data.price_per_liter}
                                         onChange={(e) => bbmTxForm.setData('price_per_liter', e.target.value)}
                                         className="block w-full"
                                     />
                                     {bbmTxForm.errors.price_per_liter && (
-                                        <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{bbmTxForm.errors.price_per_liter}</p>
+                                        <p className="mt-1 text-xs font-medium text-[#C0262D]">{bbmTxForm.errors.price_per_liter}</p>
                                     )}
                                 </div>
                             </div>
 
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">
                                     {bbmType === 'sale' ? 'Pembeli' : 'Supplier'}
                                 </label>
                                 <Input
@@ -492,16 +494,16 @@ export default function BbmIndex({
                                 />
                             </div>
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Catatan</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Catatan</label>
                                 <Input
                                     value={bbmTxForm.data.notes}
                                     onChange={(e) => bbmTxForm.setData('notes', e.target.value)}
                                     placeholder="Opsional"
                                 />
                             </div>
-                            <div className="flex items-center justify-between rounded-xl bg-[#F5F7FA] px-3 py-2.5">
-                                <span className="text-xs font-medium text-[#5B6474]">Total transaksi</span>
-                                <span className="font-mono text-lg font-semibold tabular-nums text-[#111827]">{formatRupiah(bbmTotal)}</span>
+                            <div className="flex items-center justify-between rounded-xl bg-[#F3F6FA] px-3 py-2.5">
+                                <span className="text-xs font-medium text-[#5B6B82]">Total transaksi</span>
+                                <span className="font-mono text-lg font-semibold tabular-nums text-[#0F172A]">{formatRupiah(bbmTotal)}</span>
                             </div>
                             <PrimaryButton
                                 type="submit"
@@ -514,7 +516,7 @@ export default function BbmIndex({
                             </PrimaryButton>
                         </form>
                     ) : (
-                        <p className="text-sm text-[#5B6474]">Anda hanya dapat melihat laporan BBM.</p>
+                        <p className="text-sm text-[#5B6B82]">Anda hanya dapat melihat laporan BBM.</p>
                     )}
                 </Card>
 
@@ -531,7 +533,7 @@ export default function BbmIndex({
                     }
                 >
                     {bbm.products.length === 0 ? (
-                        <p className="text-sm text-[#5B6474]">Belum ada produk BBM. Tambahkan produk terlebih dahulu.</p>
+                        <p className="text-sm text-[#5B6B82]">Belum ada produk BBM. Tambahkan produk terlebih dahulu.</p>
                     ) : (
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             {bbm.products.map((p) => {
@@ -553,20 +555,20 @@ export default function BbmIndex({
                                         }}
                                         className={`rounded-xl border p-3.5 transition-all ${
                                             selected
-                                                ? 'border-[#BA0C2F] bg-[#FBEAEE]/40 shadow-sm ring-1 ring-[#BA0C2F]/20'
+                                                ? 'border-[#1D4E9E] bg-[#EEF4FC]/40 shadow-sm ring-1 ring-[#1D4E9E]/20'
                                                 : low
                                                   ? 'border-[#B45309]/40 bg-[#FEF7EC]'
-                                                  : 'border-[#E3E8F0] bg-white'
-                                        } ${canManage && p.is_active ? 'cursor-pointer hover:border-[#BA0C2F]/50 hover:shadow-sm' : ''}`}
+                                                  : 'border-[#E2E8F0] bg-white'
+                                        } ${canManage && p.is_active ? 'cursor-pointer hover:border-[#1D4E9E]/50 hover:shadow-sm' : ''}`}
                                     >
                                         <div className="flex items-start justify-between gap-2">
                                             <div className="min-w-0">
                                                 <div className="flex flex-wrap items-center gap-1.5">
-                                                    <p className="truncate text-sm font-semibold text-[#111827]">{p.name}</p>
+                                                    <p className="truncate text-sm font-semibold text-[#0F172A]">{p.name}</p>
                                                     {selected && <Badge tone="primary">Dipilih di POS</Badge>}
                                                     {!p.is_active && <Badge tone="neutral">Nonaktif</Badge>}
                                                 </div>
-                                                <p className="mt-0.5 font-mono text-[11px] text-[#5B6474]">
+                                                <p className="mt-0.5 font-mono text-[11px] text-[#5B6B82]">
                                                     {p.code} · {p.unit}
                                                 </p>
                                             </div>
@@ -583,27 +585,27 @@ export default function BbmIndex({
                                         </div>
                                         <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                                             <div>
-                                                <p className="text-[#5B6474]">Harga jual</p>
-                                                <p className="font-mono font-semibold tabular-nums text-[#111827]">
+                                                <p className="text-[#5B6B82]">Harga jual</p>
+                                                <p className="font-mono font-semibold tabular-nums text-[#0F172A]">
                                                     {formatRupiah(p.price_per_liter)}/L
                                                 </p>
                                             </div>
                                             <div>
-                                                <p className="text-[#5B6474]">Harga beli</p>
-                                                <p className="font-mono font-semibold tabular-nums text-[#111827]">
+                                                <p className="text-[#5B6B82]">Harga beli</p>
+                                                <p className="font-mono font-semibold tabular-nums text-[#0F172A]">
                                                     {formatRupiah(p.cost_per_liter)}/L
                                                 </p>
                                             </div>
                                         </div>
-                                        <div className="mt-3 flex items-end justify-between border-t border-[#E3E8F0] pt-3">
+                                        <div className="mt-3 flex items-end justify-between border-t border-[#E2E8F0] pt-3">
                                             <div>
-                                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Stok</p>
+                                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">Stok</p>
                                                 <p
-                                                    className={`font-mono text-lg font-semibold tabular-nums ${low ? 'text-[#B45309]' : 'text-[#111827]'}`}
+                                                    className={`font-mono text-lg font-semibold tabular-nums ${low ? 'text-[#B45309]' : 'text-[#0F172A]'}`}
                                                 >
                                                     {formatQty(p.stock_liters)} L
                                                 </p>
-                                                <p className="text-[10.5px] text-[#5B6474]">Min. {formatQty(p.min_stock)} L</p>
+                                                <p className="text-[10.5px] text-[#5B6B82]">Min. {formatQty(p.min_stock)} L</p>
                                             </div>
                                             {low && <Badge tone="warning">Stok Menipis</Badge>}
                                         </div>
@@ -615,62 +617,64 @@ export default function BbmIndex({
                 </Card>
             </div>
 
-            <Card
-                title="Riwayat & Laporan Transaksi BBM"
-                description="Filter transaksi penjualan/pembelian untuk laporan; ekspor CSV mengikuti filter aktif."
+                        <FilterPanel
                 className="mt-5"
+                title="Filter Transaksi BBM"
+                hint="Saring riwayat penjualan/pembelian; ekspor CSV mengikuti filter aktif"
+                activeCount={[bbmFilter.from, bbmFilter.to, bbmFilter.period, bbmFilter.type, bbmFilter.product_id].filter(Boolean).length}
+                onReset={() => {
+                    setBbmFilter({ from: '', to: '', period: '', type: '', product_id: '' });
+                    router.get('/bbm', {}, { preserveState: true, preserveScroll: true });
+                }}
                 actions={
                     <a href={`/bbm/export${bbmQueryString ? `?${bbmQueryString}` : ''}`}>
-                        <Button size="small" icon={<Download size={13} />}>
-                            Export CSV
-                        </Button>
+                        <Button size="small" icon={<Download size={13} />}>Ekspor CSV</Button>
                     </a>
                 }
             >
-                <div className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
-                    <div>
-                        <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Periode Cepat</label>
-                        <div className="flex flex-wrap gap-1.5">
-                            {[
+                <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,auto)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_auto]">
+                    <FilterField label="Periode cepat">
+                        <div className="flex h-10 flex-wrap items-center gap-1.5">
+                            {([
                                 { key: 'hari_ini' as const, label: 'Hari Ini' },
                                 { key: 'sebulan' as const, label: 'Sebulan' },
                                 { key: 'setahun' as const, label: 'Setahun' },
-                            ].map((option) => (
-                                <Button
+                            ]).map((option) => (
+                                <button
                                     key={option.key}
-                                    size="small"
-                                    type={bbmFilter.period === option.key ? 'primary' : 'default'}
+                                    type="button"
                                     onClick={() => applyBbmPeriod(option.key)}
+                                    aria-pressed={bbmFilter.period === option.key}
+                                    className={`inline-flex h-9 items-center rounded-lg border px-3 text-xs font-semibold transition-colors ${
+                                        bbmFilter.period === option.key
+                                            ? 'border-primary bg-primary text-white'
+                                            : 'border-[#E2E8F0] bg-white text-[#5B6B82] hover:border-primary/40 hover:text-primary'
+                                    }`}
                                 >
                                     {option.label}
-                                </Button>
+                                </button>
                             ))}
                         </div>
-                    </div>
-                    <div>
-                        <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Dari Tanggal</label>
+                    </FilterField>
+                    <FilterField label="Dari tanggal">
                         <Input
                             type="date"
+                            className="w-full"
                             value={bbmFilter.from}
-                            onChange={(e) =>
-                                setBbmFilter({ ...bbmFilter, from: e.target.value, period: '' })
-                            }
+                            onChange={(e) => setBbmFilter({ ...bbmFilter, from: e.target.value, period: '' })}
                         />
-                    </div>
-                    <div>
-                        <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Sampai Tanggal</label>
+                    </FilterField>
+                    <FilterField label="Sampai tanggal">
                         <Input
                             type="date"
+                            className="w-full"
                             value={bbmFilter.to}
-                            onChange={(e) =>
-                                setBbmFilter({ ...bbmFilter, to: e.target.value, period: '' })
-                            }
+                            onChange={(e) => setBbmFilter({ ...bbmFilter, to: e.target.value, period: '' })}
                         />
-                    </div>
-                    <div>
-                        <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Jenis</label>
+                    </FilterField>
+                    <FilterField label="Jenis transaksi">
                         <AntSelect
-                            className="w-36"
+                            className="w-full"
                             value={bbmFilter.type || 'all'}
                             onChange={(v) => setBbmFilter({ ...bbmFilter, type: v === 'all' ? '' : v })}
                             options={[
@@ -679,11 +683,10 @@ export default function BbmIndex({
                                 { value: 'purchase', label: 'Pembelian' },
                             ]}
                         />
-                    </div>
-                    <div>
-                        <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Produk</label>
+                    </FilterField>
+                    <FilterField label="Produk">
                         <AntSelect
-                            className="w-44"
+                            className="w-full"
                             value={bbmFilter.product_id || 'all'}
                             onChange={(v) => setBbmFilter({ ...bbmFilter, product_id: v === 'all' ? '' : v })}
                             options={[
@@ -691,42 +694,39 @@ export default function BbmIndex({
                                 ...bbm.products.map((p) => ({ value: String(p.id), label: p.name })),
                             ]}
                         />
-                    </div>
-                    <Button type="primary" onClick={applyBbmFilter}>
-                        Terapkan
-                    </Button>
-                    <Button
-                        onClick={() => {
-                            setBbmFilter({ from: '', to: '', period: '', type: '', product_id: '' });
-                            router.get('/bbm', {}, { preserveState: true, preserveScroll: true });
-                        }}
-                    >
-                        Reset
-                    </Button>
+                    </FilterField>
+                    <FilterField label={<FilterActionLabel />} className="xl:w-auto">
+                        <Button type="primary" icon={<Search size={15} />} onClick={applyBbmFilter} className="h-10 w-full px-6 xl:w-auto">
+                            Terapkan
+                        </Button>
+                    </FilterField>
                 </div>
+            </FilterPanel>
+
+            <Card title="Riwayat & Laporan Transaksi BBM" description="Daftar transaksi penjualan dan pembelian sesuai filter aktif.">
                 <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    <div className="rounded-lg border border-[#E3E8F0] px-3 py-2">
-                        <p className="text-[11px] text-[#5B6474]">Total Penjualan</p>
+                    <div className="rounded-lg border border-[#E2E8F0] px-3 py-2">
+                        <p className="text-[11px] text-[#5B6B82]">Total Penjualan</p>
                         <p className="font-mono text-sm font-semibold tabular-nums text-[#15803D]">
                             {formatRupiah(bbm.summary.filter_sales_total ?? 0)}
                         </p>
-                        <p className="text-[11px] text-[#5B6474]">{formatQty(bbm.summary.filter_sales_liters ?? 0)} liter</p>
+                        <p className="text-[11px] text-[#5B6B82]">{formatQty(bbm.summary.filter_sales_liters ?? 0)} liter</p>
                     </div>
-                    <div className="rounded-lg border border-[#E3E8F0] px-3 py-2">
-                        <p className="text-[11px] text-[#5B6474]">Total Pembelian</p>
-                        <p className="font-mono text-sm font-semibold tabular-nums text-[#00205B]">
+                    <div className="rounded-lg border border-[#E2E8F0] px-3 py-2">
+                        <p className="text-[11px] text-[#5B6B82]">Total Pembelian</p>
+                        <p className="font-mono text-sm font-semibold tabular-nums text-[#0B223D]">
                             {formatRupiah(bbm.summary.filter_purchase_total ?? 0)}
                         </p>
-                        <p className="text-[11px] text-[#5B6474]">{formatQty(bbm.summary.filter_purchase_liters ?? 0)} liter</p>
+                        <p className="text-[11px] text-[#5B6B82]">{formatQty(bbm.summary.filter_purchase_liters ?? 0)} liter</p>
                     </div>
-                    <div className="rounded-lg border border-[#E3E8F0] px-3 py-2">
-                        <p className="text-[11px] text-[#5B6474]">Margin Kotor</p>
-                        <p className="font-mono text-sm font-semibold tabular-nums text-[#111827]">
+                    <div className="rounded-lg border border-[#E2E8F0] px-3 py-2">
+                        <p className="text-[11px] text-[#5B6B82]">Margin Kotor</p>
+                        <p className="font-mono text-sm font-semibold tabular-nums text-[#0F172A]">
                             {formatRupiah(
                                 Number(bbm.summary.filter_sales_total ?? 0) - Number(bbm.summary.filter_purchase_total ?? 0),
                             )}
                         </p>
-                        <p className="text-[11px] text-[#5B6474]">Penjualan − pembelian</p>
+                        <p className="text-[11px] text-[#5B6B82]">Penjualan − pembelian</p>
                     </div>
                 </div>
                 <div className="overflow-x-auto">
@@ -750,7 +750,7 @@ export default function BbmIndex({
                                 title: 'Produk',
                                 dataIndex: 'product_name',
                                 key: 'product_name',
-                                render: (v: string) => <span className="font-medium text-[#111827]">{v}</span>,
+                                render: (v: string) => <span className="font-medium text-[#0F172A]">{v}</span>,
                             },
                             {
                                 title: 'Volume',
@@ -777,13 +777,13 @@ export default function BbmIndex({
                                 title: 'Pihak',
                                 dataIndex: 'party_name',
                                 key: 'party_name',
-                                render: (v: string) => <span className="text-[#5B6474]">{v || '-'}</span>,
+                                render: (v: string) => <span className="text-[#5B6B82]">{v || '-'}</span>,
                             },
                             {
                                 title: 'Bayar',
                                 dataIndex: 'payment_method',
                                 key: 'payment_method',
-                                render: (v: string) => <span className="text-xs capitalize text-[#5B6474]">{v || '-'}</span>,
+                                render: (v: string) => <span className="text-xs capitalize text-[#5B6B82]">{v || '-'}</span>,
                             },
                             {
                                 title: 'Status Pembayaran',
@@ -794,14 +794,14 @@ export default function BbmIndex({
                                             {r.payment_status_label ?? r.payment_status ?? '-'}
                                         </Badge>
                                         {r.invoice_number && (
-                                            <p className="text-[10.5px] leading-snug text-[#5B6474]">
-                                                Invoice: <span className="font-mono font-semibold text-[#111827]">{r.invoice_number}</span>
+                                            <p className="text-[10.5px] leading-snug text-[#5B6B82]">
+                                                Invoice: <span className="font-mono font-semibold text-[#0F172A]">{r.invoice_number}</span>
                                                 {r.invoice_due_date ? ` · jatuh tempo ${formatDate(r.invoice_due_date)}` : ''}
                                             </p>
                                         )}
                                         {r.invoice_remaining != null && r.payment_status !== 'lunas' && (
-                                            <p className="text-[10.5px] text-[#5B6474]">
-                                                Sisa: <span className="font-mono font-semibold text-[#111827]">{formatRupiah(r.invoice_remaining)}</span>
+                                            <p className="text-[10.5px] text-[#5B6B82]">
+                                                Sisa: <span className="font-mono font-semibold text-[#0F172A]">{formatRupiah(r.invoice_remaining)}</span>
                                             </p>
                                         )}
                                         {r.payment_status === 'lunas' && r.paid_at && (
@@ -879,7 +879,7 @@ export default function BbmIndex({
                     <FormErrors errors={bbmProductForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Kode *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kode *</label>
                             <Input
                                 value={bbmProductForm.data.code}
                                 onChange={(e) => bbmProductForm.setData('code', e.target.value)}
@@ -887,7 +887,7 @@ export default function BbmIndex({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Nama Produk *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Nama Produk *</label>
                             <Input
                                 value={bbmProductForm.data.name}
                                 onChange={(e) => bbmProductForm.setData('name', e.target.value)}
@@ -895,7 +895,7 @@ export default function BbmIndex({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Harga Jual / Liter *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Harga Jual / Liter *</label>
                             <PriceInput
                                 value={bbmProductForm.data.price_per_liter}
                                 onChange={(e) => bbmProductForm.setData('price_per_liter', e.target.value)}
@@ -903,7 +903,7 @@ export default function BbmIndex({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Harga Beli / Liter</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Harga Beli / Liter</label>
                             <PriceInput
                                 value={bbmProductForm.data.cost_per_liter}
                                 onChange={(e) => bbmProductForm.setData('cost_per_liter', e.target.value)}
@@ -912,7 +912,7 @@ export default function BbmIndex({
                         </div>
                         {!editProduct && (
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Stok Awal (Liter)</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Stok Awal (Liter)</label>
                                 <Input
                                     type="number"
                                     min="0"
@@ -923,7 +923,7 @@ export default function BbmIndex({
                             </div>
                         )}
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Stok Minimum (Liter)</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Stok Minimum (Liter)</label>
                             <Input
                                 type="number"
                                 min="0"
@@ -940,7 +940,7 @@ export default function BbmIndex({
                 show={Boolean(statusTarget)}
                 onClose={() => setStatusTarget(null)}
                 maxWidth="lg"
-                title="Update Status Pembayaran BBM"
+                title="Perbarui Status Pembayaran BBM"
                 description="Status terhubung dengan invoice yang diterbitkan. Pelunasan/pembayaran sebagian otomatis dicatat ke invoice & jurnal."
                 footer={
                     <>
@@ -954,20 +954,20 @@ export default function BbmIndex({
                 {statusTarget && (
                     <form id="bbm-status-form" onSubmit={submitStatus} className="space-y-4 p-4 sm:p-6">
                         <FormErrors errors={statusForm.errors} />
-                        <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3 text-xs">
+                        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-semibold text-[#111827]">
+                                <span className="font-semibold text-[#0F172A]">
                                     {statusTarget.product_name} · {formatQty(statusTarget.qty_liters)} L
                                 </span>
-                                <span className="font-mono font-semibold text-[#111827]">{formatRupiah(statusTarget.total)}</span>
+                                <span className="font-mono font-semibold text-[#0F172A]">{formatRupiah(statusTarget.total)}</span>
                             </div>
-                            <p className="mt-1 text-[#5B6474]">
+                            <p className="mt-1 text-[#5B6B82]">
                                 {formatDate(statusTarget.date)} · {statusTarget.party_name || 'Tanpa nama pembeli'}
                             </p>
                             {statusTarget.invoice_id && (
-                                <div className="mt-2 border-t border-[#E3E8F0] pt-2 text-[11px] text-[#5B6474]">
-                                    Invoice <span className="font-mono font-semibold text-[#111827]">{statusTarget.invoice_number}</span>
-                                    {' · '}status invoice: <span className="font-semibold capitalize text-[#111827]">{statusTarget.invoice_status}</span>
+                                <div className="mt-2 border-t border-[#E2E8F0] pt-2 text-[11px] text-[#5B6B82]">
+                                    Invoice <span className="font-mono font-semibold text-[#0F172A]">{statusTarget.invoice_number}</span>
+                                    {' · '}status invoice: <span className="font-semibold capitalize text-[#0F172A]">{statusTarget.invoice_status}</span>
                                     {statusTarget.invoice_due_date ? ` · jatuh tempo ${formatDate(statusTarget.invoice_due_date)}` : ''}
                                     {statusTarget.invoice_remaining != null && ` · sisa ${formatRupiah(statusTarget.invoice_remaining)}`}
                                 </div>
@@ -975,7 +975,7 @@ export default function BbmIndex({
                         </div>
 
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Status Pembayaran *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Status Pembayaran *</label>
                             <AntSelect
                                 className="w-full"
                                 value={statusForm.data.payment_status}
@@ -1005,7 +1005,7 @@ export default function BbmIndex({
                                 }
                             />
                             {!statusTarget.invoice_id && statusForm.data.payment_status === 'menunggu_pembayaran' && (
-                                <p className="mt-1.5 text-[11px] text-[#5B6474]">
+                                <p className="mt-1.5 text-[11px] text-[#5B6B82]">
                                     Invoice akan dibuat otomatis untuk pembeli ini dan ditautkan ke transaksi BBM.
                                 </p>
                             )}
@@ -1015,7 +1015,7 @@ export default function BbmIndex({
                             <>
                                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     <div>
-                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">
                                             {statusForm.data.payment_status === 'lunas' ? 'Nominal Pelunasan *' : 'Nominal Pembayaran *'}
                                         </label>
                                         <Input
@@ -1027,11 +1027,11 @@ export default function BbmIndex({
                                             onChange={(e) => statusForm.setData('amount', e.target.value)}
                                         />
                                         {statusForm.data.payment_status === 'sebagian_dibayar' && (
-                                            <p className="mt-1 text-[11px] text-[#5B6474]">Harus lebih kecil dari sisa tagihan.</p>
+                                            <p className="mt-1 text-[11px] text-[#5B6B82]">Harus lebih kecil dari sisa tagihan.</p>
                                         )}
                                     </div>
                                     <div>
-                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal Bayar *</label>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal Bayar *</label>
                                         <Input
                                             type="date"
                                             value={statusForm.data.date}
@@ -1039,7 +1039,7 @@ export default function BbmIndex({
                                         />
                                     </div>
                                     <div>
-                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Metode Pembayaran</label>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Metode Pembayaran</label>
                                         <AntSelect
                                             className="w-full"
                                             value={statusForm.data.method}
@@ -1052,7 +1052,7 @@ export default function BbmIndex({
                                         />
                                     </div>
                                     <div>
-                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Rekening Kas / Bank *</label>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Rekening Kas / Bank *</label>
                                         <AntSelect
                                             className="w-full"
                                             value={statusForm.data.cash_account_id || undefined}
@@ -1066,7 +1066,7 @@ export default function BbmIndex({
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Catatan Pembayaran</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Catatan Pembayaran</label>
                                     <Input
                                         value={statusForm.data.notes}
                                         onChange={(e) => statusForm.setData('notes', e.target.value)}
@@ -1077,7 +1077,7 @@ export default function BbmIndex({
                         )}
 
                         {statusForm.data.payment_status === 'jatuh_tempo' && (
-                            <p className="rounded-lg border border-[#BA0C2F]/20 bg-[#BA0C2F]/5 p-3 text-xs text-[#BA0C2F]">
+                            <p className="rounded-lg border border-[#1D4E9E]/20 bg-[#1D4E9E]/5 p-3 text-xs text-[#1D4E9E]">
                                 Status akan ditandai Jatuh Tempo. Invoice tetap belum lunas sampai pembayaran dicatat.
                             </p>
                         )}

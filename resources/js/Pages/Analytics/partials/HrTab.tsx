@@ -49,7 +49,7 @@ export default function HrTab({ data }: { data: Record<string, any> }) {
                 <ChartBox height={310} empty={isEmptySeries(payrollMonthly, ['gross', 'net', 'pph21'])}>
                     <ResponsiveContainer width="100%" height="100%">
                         <ComposedChart data={payrollMonthly} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                            <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                             <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                             <YAxis tick={AXIS_TICK} tickFormatter={compactRp} width={72} />
                             <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [rp(value), String(name)]} />
@@ -123,7 +123,7 @@ export default function HrTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={280} empty={isEmptySeries(payrollByCategory, ['gross', 'net'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={payrollByCategory} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis dataKey="category" tick={AXIS_TICK} />
                                 <YAxis tick={AXIS_TICK} tickFormatter={compactRp} width={72} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [rp(value), String(name)]} />
@@ -160,7 +160,7 @@ export default function HrTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={310} empty={isEmptySeries(attendanceMonthly, ['total'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <ComposedChart data={attendanceMonthly} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                                 <YAxis yAxisId="left" tick={AXIS_TICK} allowDecimals={false} />
                                 <YAxis yAxisId="right" orientation="right" domain={[0, 100]} tick={AXIS_TICK} unit="%" width={46} />
@@ -204,7 +204,7 @@ export default function HrTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={260} empty={isEmptySeries(leaveByType, ['count'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={leaveByType} layout="vertical" margin={{ top: 5, right: 20, left: 8, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis type="number" tick={AXIS_TICK} allowDecimals={false} />
                                 <YAxis type="category" dataKey="type" tick={AXIS_TICK} width={92} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => (String(name) === 'Hari' ? [`${num(value)} hari`, String(name)] : [`${num(value)} pengajuan`, String(name)])} />
@@ -223,7 +223,7 @@ export default function HrTab({ data }: { data: Record<string, any> }) {
                         <ChartBox height={260}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={contractData} margin={{ top: 5, right: 12, left: -16, bottom: 0 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                     <XAxis dataKey="label" tick={AXIS_TICK} interval={0} />
                                     <YAxis tick={AXIS_TICK} allowDecimals={false} />
                                     <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any) => [`${num(value)} orang`, 'Jumlah']} />
@@ -238,17 +238,17 @@ export default function HrTab({ data }: { data: Record<string, any> }) {
 
                 <ChartCard title="Kasbon & Sertifikasi" hint="Posisi kasbon serta masa berlaku sertifikat awak">
                     <div className="space-y-3">
-                        <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
                             <div className="flex items-center justify-between text-xs">
-                                <span className="font-medium text-[#111827]">Kasbon dibayar</span>
-                                <span className="font-semibold tabular-nums text-[#00205B]">{pct(kasbonPct)}</span>
+                                <span className="font-medium text-[#0F172A]">Kasbon dibayar</span>
+                                <span className="font-semibold tabular-nums text-[#0B223D]">{pct(kasbonPct)}</span>
                             </div>
-                            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E3E8F0]">
+                            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E2E8F0]">
                                 <div className="h-full rounded-full bg-[#0F766E]" style={{ width: `${Math.min(100, Math.max(0, kasbonPct))}%` }} />
                             </div>
-                            <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-[#5B6474]">
-                                <span>Terbayar: <strong className="text-[#111827]">{rp(kasbon.paid)}</strong></span>
-                                <span className="text-right">Sisa: <strong className="text-[#BA0C2F]">{rp(kasbon.remaining)}</strong></span>
+                            <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-[#5B6B82]">
+                                <span>Terbayar: <strong className="text-[#0F172A]">{rp(kasbon.paid)}</strong></span>
+                                <span className="text-right">Sisa: <strong className="text-[#1D4E9E]">{rp(kasbon.remaining)}</strong></span>
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
@@ -261,7 +261,7 @@ export default function HrTab({ data }: { data: Record<string, any> }) {
                             <MiniStat label="Kontrak Sudah Berakhir" value={num(summary.contract_expired)} tone={Number(summary.contract_expired ?? 0) > 0 ? 'danger' : undefined} />
                             <MiniStat label="Kontrak <= 90 Hari" value={num(summary.contract_expiring_90)} tone={Number(summary.contract_expiring_90 ?? 0) > 0 ? 'warning' : undefined} />
                         </div>
-                        <div className="text-[11px] text-[#5B6474]">
+                        <div className="text-[11px] text-[#5B6B82]">
                             Tipe upah: {wageTypes.length > 0 ? wageTypes.map((w) => `${w.name ?? '-'} ${num(w.value)}`).join(' · ') : '-'}
                         </div>
                     </div>
@@ -273,7 +273,7 @@ export default function HrTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={300} empty={isEmptySeries(rankDist, ['value'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={rankDist} layout="vertical" margin={{ top: 5, right: 20, left: 12, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis type="number" tick={AXIS_TICK} allowDecimals={false} />
                                 <YAxis type="category" dataKey="name" tick={AXIS_TICK} width={112} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any) => [`${num(value)} orang`, 'Jumlah']} />
@@ -287,7 +287,7 @@ export default function HrTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={300} empty={isEmptySeries(deptDist, ['value'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={deptDist} layout="vertical" margin={{ top: 5, right: 20, left: 12, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis type="number" tick={AXIS_TICK} allowDecimals={false} />
                                 <YAxis type="category" dataKey="name" tick={AXIS_TICK} width={120} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any) => [`${num(value)} orang`, 'Jumlah']} />
@@ -309,14 +309,14 @@ export default function HrTab({ data }: { data: Record<string, any> }) {
                         dataSource={contractsUpcoming}
                         scroll={{ x: 640 }}
                         columns={[
-                            { title: 'Nama', dataIndex: 'name', key: 'name', render: (v: string) => <span className="font-medium text-[#111827]">{v}</span> },
+                            { title: 'Nama', dataIndex: 'name', key: 'name', render: (v: string) => <span className="font-medium text-[#0F172A]">{v}</span> },
                             { title: 'Kategori', dataIndex: 'category', key: 'category' },
                             { title: 'Hubungan Kerja', dataIndex: 'employment_type', key: 'employment_type' },
                             { title: 'Tanggal Berakhir', dataIndex: 'contract_end', key: 'contract_end' },
                             {
                                 title: 'Sisa Hari', dataIndex: 'days_left', key: 'days_left', align: 'right' as const,
                                 render: (v: number) => (
-                                    <span className={Number(v) < 0 ? 'font-semibold text-[#BA0C2F]' : Number(v) <= 30 ? 'font-semibold text-[#B45309]' : 'text-[#5B6474]'}>
+                                    <span className={Number(v) < 0 ? 'font-semibold text-[#1D4E9E]' : Number(v) <= 30 ? 'font-semibold text-[#B45309]' : 'text-[#5B6B82]'}>
                                         {num(v)} hari
                                     </span>
                                 ),

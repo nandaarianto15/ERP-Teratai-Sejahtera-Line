@@ -375,7 +375,8 @@ class FinanceSeeder extends Seeder
             $monthly = round(((float) $asset->acquisition_cost - (float) $asset->salvage_value) / max(1, $asset->useful_life_months), 2);
 
             foreach ([3, 2, 1] as $offset) {
-                $periodDate = now()->subMonths($offset);
+                // Awal bulan dulu agar subMonths tidak meluap (mis. 31 Des - 3 bulan -> 1 Okt).
+                $periodDate = now()->startOfMonth()->subMonths($offset);
                 $period = $periodDate->format('Y-m');
                 $entry = $journal->post(
                     [

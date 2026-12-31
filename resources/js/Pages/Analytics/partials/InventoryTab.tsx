@@ -53,7 +53,7 @@ export default function InventoryTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={280} empty={isEmptySeries(locationChart, ['Nilai'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={locationChart} layout="vertical" margin={{ top: 5, right: 20, left: 10, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis type="number" tick={AXIS_TICK} tickFormatter={compactRp} />
                                 <YAxis type="category" dataKey="name" tick={AXIS_TICK} width={122} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any) => [rp(value), 'Nilai Stok']} />
@@ -87,7 +87,7 @@ export default function InventoryTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={290} empty={isEmptySeries(movementMonthly, ['total'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={movementMonthly} margin={{ top: 8, right: 12, left: -14, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                                 <YAxis tick={AXIS_TICK} allowDecimals={false} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} />
@@ -105,7 +105,7 @@ export default function InventoryTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={290} empty={isEmptySeries(bbmMonthly, ['sales_liters', 'purchase_liters'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={bbmMonthly} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                                 <YAxis tick={AXIS_TICK} tickFormatter={compactNum} width={62} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [`${num(value, 2)} L`, String(name)]} />
@@ -122,7 +122,7 @@ export default function InventoryTab({ data }: { data: Record<string, any> }) {
                 <ChartBox height={300} empty={isEmptySeries(bbmMonthly, ['sales_amount', 'purchase_amount', 'margin'])}>
                     <ResponsiveContainer width="100%" height="100%">
                         <ComposedChart data={bbmMonthly} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                            <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                             <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                             <YAxis tick={AXIS_TICK} tickFormatter={compactRp} width={72} />
                             <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [rp(value), String(name)]} />
@@ -149,7 +149,7 @@ export default function InventoryTab({ data }: { data: Record<string, any> }) {
                                 scroll={{ x: 1080 }}
                                 columns={[
                                     { title: 'Kode', dataIndex: 'code', key: 'code', width: 90 },
-                                    { title: 'Produk', dataIndex: 'name', key: 'name', render: (v: string) => <span className="font-medium text-[#111827]">{v}</span> },
+                                    { title: 'Produk', dataIndex: 'name', key: 'name', render: (v: string) => <span className="font-medium text-[#0F172A]">{v}</span> },
                                     { title: 'Stok (L)', dataIndex: 'stock_liters', key: 'stock_liters', align: 'right' as const, render: (v: number) => num(v, 2) },
                                     { title: 'Min (L)', dataIndex: 'min_stock', key: 'min_stock', align: 'right' as const, render: (v: number) => num(v, 2) },
                                     { title: 'Harga Jual', dataIndex: 'price_per_liter', key: 'price_per_liter', align: 'right' as const, render: (v: number) => rp(v) },
@@ -161,7 +161,7 @@ export default function InventoryTab({ data }: { data: Record<string, any> }) {
                                     {
                                         title: 'Status', dataIndex: 'low', key: 'low',
                                         render: (low: boolean) => (
-                                            <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${low ? 'bg-[#FDF2F4] text-[#BA0C2F]' : 'bg-[#F0FDF4] text-[#15803D]'}`}>
+                                            <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${low ? 'bg-[#FDF2F4] text-[#1D4E9E]' : 'bg-[#F0FDF4] text-[#15803D]'}`}>
                                                 {low ? 'Menipis' : 'Aman'}
                                             </span>
                                         ),
@@ -185,7 +185,7 @@ export default function InventoryTab({ data }: { data: Record<string, any> }) {
                                 scroll={{ x: 860 }}
                                 columns={[
                                     { title: 'SKU', dataIndex: 'sku', key: 'sku', width: 110 },
-                                    { title: 'Nama Item', dataIndex: 'name', key: 'name', render: (v: string) => <span className="font-medium text-[#111827]">{v}</span> },
+                                    { title: 'Nama Item', dataIndex: 'name', key: 'name', render: (v: string) => <span className="font-medium text-[#0F172A]">{v}</span> },
                                     { title: 'Kategori', dataIndex: 'category', key: 'category' },
                                     { title: 'Stok', dataIndex: 'qty', key: 'qty', align: 'right' as const, render: (v: number, r: Row) => `${num(v, 2)} ${r.unit ?? ''}` },
                                     { title: 'Minimum', dataIndex: 'min_stock', key: 'min_stock', align: 'right' as const, render: (v: number) => num(v, 2) },
@@ -194,7 +194,7 @@ export default function InventoryTab({ data }: { data: Record<string, any> }) {
                                     {
                                         title: 'Status', key: 'status',
                                         render: (_: any, r: Row) => (
-                                            <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${r.out ? 'bg-[#FDF2F4] text-[#BA0C2F]' : 'bg-[#FFFBEB] text-[#B45309]'}`}>
+                                            <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${r.out ? 'bg-[#FDF2F4] text-[#1D4E9E]' : 'bg-[#FFFBEB] text-[#B45309]'}`}>
                                                 {r.out ? 'Habis' : 'Menipis'}
                                             </span>
                                         ),

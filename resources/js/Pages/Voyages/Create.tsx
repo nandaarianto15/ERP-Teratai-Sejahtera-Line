@@ -31,7 +31,7 @@ export default function Create({
             `}</style>
 
             <section
-                className="bt-anim relative mb-6 overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white shadow-[0_1px_3px_rgba(17,24,39,0.04),0_8px_24px_-8px_rgba(17,24,39,0.06)]"
+                className="bt-anim relative mb-6 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04),0_8px_24px_-8px_rgba(15,23,42,0.06)]"
                 style={{ animation: `bt-rise 0.55s ${EASE} both` }}
             >
                 <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -41,33 +41,33 @@ export default function Create({
                     <div className="max-w-2xl">
                         <Link
                             href="/perjalanan"
-                            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#5B6474] transition-colors hover:text-[#BA0C2F]"
+                            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#5B6B82] transition-colors hover:text-[#1D4E9E]"
                         >
                             <ArrowLeft size={13} aria-hidden="true" />
                             Register Perjalanan
                         </Link>
-                        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl">
+                        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-[#0F172A] sm:text-3xl">
                             Buat Perjalanan.
                         </h1>
-                        <p className="mt-2 text-sm leading-relaxed text-[#5B6474]">
+                        <p className="mt-2 text-sm leading-relaxed text-[#5B6B82]">
                             Daftarkan rencana perjalanan baru. Checklist dokumen dibuat otomatis sesuai jenis kapal,
                             tipe navigasi, rute, dan muatan.
                         </p>
                         <div className="mt-4 flex flex-wrap gap-2">
-                            <Tag className="inline-flex items-center gap-1.5 rounded-full border border-[#E3E8F0] bg-[#F5F7FA] px-3 py-1 text-[11px] font-medium text-[#5B6474]">
-                                <Ship size={12} aria-hidden="true" style={{ color: '#00205B' }} />
+                            <Tag className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F3F6FA] px-3 py-1 text-[11px] font-medium text-[#5B6B82]">
+                                <Ship size={12} aria-hidden="true" style={{ color: '#0B223D' }} />
                                 Kapal & Kegiatan
                             </Tag>
-                            <Tag className="inline-flex items-center gap-1.5 rounded-full border border-[#E3E8F0] bg-[#F5F7FA] px-3 py-1 text-[11px] font-medium text-[#5B6474]">
-                                <Anchor size={12} aria-hidden="true" style={{ color: '#00205B' }} />
+                            <Tag className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F3F6FA] px-3 py-1 text-[11px] font-medium text-[#5B6B82]">
+                                <Anchor size={12} aria-hidden="true" style={{ color: '#0B223D' }} />
                                 Rute & Jadwal
                             </Tag>
-                            <Tag className="inline-flex items-center gap-1.5 rounded-full border border-[#E3E8F0] bg-[#F5F7FA] px-3 py-1 text-[11px] font-medium text-[#5B6474]">
-                                <ClipboardCheck size={12} aria-hidden="true" style={{ color: '#00205B' }} />
+                            <Tag className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F3F6FA] px-3 py-1 text-[11px] font-medium text-[#5B6B82]">
+                                <ClipboardCheck size={12} aria-hidden="true" style={{ color: '#0B223D' }} />
                                 Kontrak SPAL (Charter)
                             </Tag>
-                            <Tag className="inline-flex items-center gap-1.5 rounded-full border border-[#E3E8F0] bg-[#F5F7FA] px-3 py-1 text-[11px] font-medium text-[#5B6474]">
-                                <ListChecks size={12} aria-hidden="true" style={{ color: '#00205B' }} />
+                            <Tag className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F3F6FA] px-3 py-1 text-[11px] font-medium text-[#5B6B82]">
+                                <ListChecks size={12} aria-hidden="true" style={{ color: '#0B223D' }} />
                                 Checklist otomatis
                             </Tag>
                         </div>

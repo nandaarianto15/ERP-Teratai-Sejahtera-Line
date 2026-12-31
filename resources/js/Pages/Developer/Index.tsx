@@ -199,11 +199,11 @@ const TAB_LABELS: Record<string, string> = {
 };
 
 const BTN =
-    'inline-flex items-center justify-center gap-2 rounded-lg border border-transparent bg-[#BA0C2F] px-3.5 py-2 text-[12px] font-semibold text-white transition hover:bg-[#8E0924] disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex items-center justify-center gap-2 rounded-lg border border-transparent bg-[#1D4E9E] px-3.5 py-2 text-[12px] font-semibold text-white transition hover:bg-[#173F82] disabled:cursor-not-allowed disabled:opacity-50';
 const BTN_GHOST =
-    'inline-flex items-center justify-center gap-2 rounded-lg border border-[#E3E8F0] bg-white px-3.5 py-2 text-[12px] font-semibold text-[#111827] transition hover:border-[#BA0C2F]/40 hover:text-[#BA0C2F] disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex items-center justify-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-[12px] font-semibold text-[#0F172A] transition hover:border-[#1D4E9E]/40 hover:text-[#1D4E9E] disabled:cursor-not-allowed disabled:opacity-50';
 const INPUT =
-    'w-full rounded-lg border border-[#E3E8F0] bg-white px-3 py-2 text-[12.5px] text-[#111827] outline-none transition focus:border-[#BA0C2F]/60 focus:ring-2 focus:ring-[#BA0C2F]/15';
+    'w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-[12.5px] text-[#0F172A] outline-none transition focus:border-[#1D4E9E]/60 focus:ring-2 focus:ring-[#1D4E9E]/15';
 
 function Card({
     title,
@@ -220,16 +220,16 @@ function Card({
 }) {
     return (
         <section
-            className={`rounded-2xl border bg-white p-5 shadow-[0_1px_2px_rgba(17,24,39,0.04)] ${
-                tone === 'danger' ? 'border-[#F3D2D9]' : 'border-[#E3E8F0]'
+            className={`rounded-2xl border bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
+                tone === 'danger' ? 'border-[#C3D7F2]' : 'border-[#E2E8F0]'
             }`}
         >
             <header className="mb-4 flex items-start gap-2.5">
-                {icon && <span className="mt-0.5 text-[#BA0C2F]">{icon}</span>}
+                {icon && <span className="mt-0.5 text-[#1D4E9E]">{icon}</span>}
                 <div>
-                    <h2 className="text-[13px] font-semibold tracking-tight text-[#111827]">{title}</h2>
+                    <h2 className="text-[13px] font-semibold tracking-tight text-[#0F172A]">{title}</h2>
                     {description && (
-                        <p className="mt-1 text-[12px] leading-relaxed text-[#5B6474]">{description}</p>
+                        <p className="mt-1 text-[12px] leading-relaxed text-[#5B6B82]">{description}</p>
                     )}
                 </div>
             </header>
@@ -240,9 +240,9 @@ function Card({
 
 function KeyValue({ label, value }: { label: string; value: ReactNode }) {
     return (
-        <div className="flex items-start justify-between gap-4 border-b border-dashed border-[#E3E8F0] py-2 last:border-0">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5B6474]">{label}</span>
-            <span className="text-right font-mono text-[11.5px] font-medium text-[#111827]">{value}</span>
+        <div className="flex items-start justify-between gap-4 border-b border-dashed border-[#E2E8F0] py-2 last:border-0">
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5B6B82]">{label}</span>
+            <span className="text-right font-mono text-[11.5px] font-medium text-[#0F172A]">{value}</span>
         </div>
     );
 }
@@ -270,23 +270,23 @@ export default function DeveloperIndex({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <div className="flex items-center gap-2">
-                            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#111827] text-white">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F172A] text-white">
                                 <Terminal size={16} />
                             </span>
-                            <h1 className="text-lg font-semibold tracking-tight text-[#111827]">
+                            <h1 className="text-lg font-semibold tracking-tight text-[#0F172A]">
                                 Developer Console
                             </h1>
-                            <span className="rounded-full bg-[#BA0C2F]/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#BA0C2F]">
+                            <span className="rounded-full bg-[#1D4E9E]/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#1D4E9E]">
                                 Alenkosa
                             </span>
                         </div>
-                        <p className="mt-1 text-[12px] text-[#5B6474]">
+                        <p className="mt-1 text-[12px] text-[#5B6B82]">
                             Akses penuh. Aktivitas di sini masuk ke <code>dev_activity_logs</code>, bukan
                             Jejak Audit klien.
                         </p>
                     </div>
-                    <div className="rounded-lg border border-[#E3E8F0] bg-[#F5F7FA] px-3 py-2 text-right">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                    <div className="rounded-lg border border-[#E2E8F0] bg-[#F3F6FA] px-3 py-2 text-right">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">
                             DEV_MODE
                         </p>
                         <p
@@ -311,14 +311,14 @@ export default function DeveloperIndex({
                             preserveScroll
                             className={`rounded-lg px-3 py-2 text-[12px] font-medium transition ${
                                 tab === key
-                                    ? 'bg-[#BA0C2F] text-white shadow-[0_6px_16px_-10px_rgba(186,12,47,0.9)]'
-                                    : 'border border-transparent text-[#111827]/75 hover:border-[#E3E8F0] hover:bg-white'
+                                    ? 'bg-[#1D4E9E] text-white shadow-[0_6px_16px_-10px_rgba(29,78,158,0.9)]'
+                                    : 'border border-transparent text-[#0F172A]/75 hover:border-[#E2E8F0] hover:bg-white'
                             }`}
                         >
                             {TAB_LABELS[key] ?? key}
                             {key === 'persetujuan' && pendingCounts.accounts + pendingCounts.roles > 0 && (
                                 <span className={`ml-2 inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                                    tab === key ? 'bg-white/20 text-white' : 'bg-[#BA0C2F] text-white'
+                                    tab === key ? 'bg-white/20 text-white' : 'bg-[#1D4E9E] text-white'
                                 }`}>
                                     {pendingCounts.accounts + pendingCounts.roles}
                                 </span>
@@ -379,12 +379,12 @@ function OverviewTab({ system, devLogs }: { system: SystemInfo; devLogs: DevLog[
                         {system.tables.map((table) => (
                             <div
                                 key={table.name}
-                                className="flex items-center justify-between gap-2 border-b border-dashed border-[#E3E8F0] py-1.5"
+                                className="flex items-center justify-between gap-2 border-b border-dashed border-[#E2E8F0] py-1.5"
                             >
-                                <span className="truncate font-mono text-[11px] text-[#5B6474]">
+                                <span className="truncate font-mono text-[11px] text-[#5B6B82]">
                                     {table.name}
                                 </span>
-                                <span className="font-mono text-[11px] font-semibold tabular-nums text-[#111827]">
+                                <span className="font-mono text-[11px] font-semibold tabular-nums text-[#0F172A]">
                                     {table.count.toLocaleString('id-ID')}
                                 </span>
                             </div>
@@ -408,14 +408,14 @@ function OverviewTab({ system, devLogs }: { system: SystemInfo; devLogs: DevLog[
 
 function DevLogTable({ rows }: { rows: DevLog[] }) {
     if (rows.length === 0) {
-        return <p className="text-[12px] text-[#5B6474]">Belum ada aktivitas developer.</p>;
+        return <p className="text-[12px] text-[#5B6B82]">Belum ada aktivitas developer.</p>;
     }
 
     return (
         <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left">
                 <thead>
-                    <tr className="border-b border-[#E3E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                    <tr className="border-b border-[#E2E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">
                         <th className="py-1.5 pr-3">Waktu</th>
                         <th className="py-1.5 pr-3">Aktor</th>
                         <th className="py-1.5 pr-3">Aksi</th>
@@ -425,19 +425,19 @@ function DevLogTable({ rows }: { rows: DevLog[] }) {
                 </thead>
                 <tbody>
                     {rows.map((row) => (
-                        <tr key={row.id} className="border-b border-[#F1F4F8] text-[11.5px] text-[#111827]">
-                            <td className="py-2 pr-3 font-mono text-[10.5px] text-[#5B6474]">
+                        <tr key={row.id} className="border-b border-[#EEF2F7] text-[11.5px] text-[#0F172A]">
+                            <td className="py-2 pr-3 font-mono text-[10.5px] text-[#5B6B82]">
                                 {row.timestamp ? new Date(row.timestamp).toLocaleString('id-ID') : '-'}
                             </td>
                             <td className="py-2 pr-3 whitespace-nowrap">
                                 {row.actor}
                                 {row.impersonated && (
-                                    <span className="ml-1 text-[#BA0C2F]">→ {row.impersonated}</span>
+                                    <span className="ml-1 text-[#1D4E9E]">→ {row.impersonated}</span>
                                 )}
                             </td>
                             <td className="py-2 pr-3 font-mono text-[10.5px]">{row.action}</td>
                             <td className="py-2 pr-3">{row.summary ?? '-'}</td>
-                            <td className="py-2 font-mono text-[10.5px] text-[#5B6474]">{row.ip_address ?? '-'}</td>
+                            <td className="py-2 font-mono text-[10.5px] text-[#5B6B82]">{row.ip_address ?? '-'}</td>
                         </tr>
                     ))}
                 </tbody>
@@ -453,7 +453,7 @@ function DevLogTable({ rows }: { rows: DevLog[] }) {
 const REQUEST_TONES: Record<string, string> = {
     pending: 'bg-[#B45309]/10 text-[#B45309]',
     approved: 'bg-[#15803D]/10 text-[#15803D]',
-    rejected: 'bg-[#BA0C2F]/10 text-[#BA0C2F]',
+    rejected: 'bg-[#C0262D]/10 text-[#C0262D]',
 };
 
 const REQUEST_LABELS: Record<string, string> = {
@@ -504,7 +504,7 @@ function ApprovalTab({
 
     return (
         <div className="space-y-4">
-            <div className="rounded-2xl border border-[#F3D2D9] bg-[#FDF1F3] px-4 py-3 text-[12px] leading-relaxed text-[#8E0924]">
+            <div className="rounded-2xl border border-[#C3D7F2] bg-[#EEF4FC] px-4 py-3 text-[12px] leading-relaxed text-[#173F82]">
                 Perubahan akun dan hak akses role hanya berlaku setelah disetujui Developer. Akun baru dibuat dengan kata sandi awal default (di-hash) dan wajib diganti saat login pertama.
             </div>
 
@@ -514,12 +514,12 @@ function ApprovalTab({
                 icon={<UserCog size={15} />}
             >
                 {accountRequests.length === 0 ? (
-                    <p className="text-[12px] text-[#5B6474]">Belum ada pengajuan perubahan akun.</p>
+                    <p className="text-[12px] text-[#5B6B82]">Belum ada pengajuan perubahan akun.</p>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[820px] text-left">
                             <thead>
-                                <tr className="border-b border-[#E3E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                                <tr className="border-b border-[#E2E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">
                                     <th className="py-2 pr-3">Akun / Jenis</th>
                                     <th className="py-2 pr-3">Detail Perubahan</th>
                                     <th className="py-2 pr-3">Alasan</th>
@@ -530,15 +530,15 @@ function ApprovalTab({
                             </thead>
                             <tbody>
                                 {accountRequests.map((r) => (
-                                    <tr key={r.id} className="border-b border-[#F1F4F8] align-top">
+                                    <tr key={r.id} className="border-b border-[#EEF2F7] align-top">
                                         <td className="py-2.5 pr-3">
-                                            <p className="text-[12.5px] font-medium text-[#111827]">{r.user_name ?? '-'}</p>
-                                            <p className="font-mono text-[10.5px] text-[#5B6474]">{r.user_email ?? '-'}</p>
-                                            <span className="mt-1 inline-block rounded-md bg-[#F5F7FA] px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wide text-[#5B6474]">{r.type_label}</span>
+                                            <p className="text-[12.5px] font-medium text-[#0F172A]">{r.user_name ?? '-'}</p>
+                                            <p className="font-mono text-[10.5px] text-[#5B6B82]">{r.user_email ?? '-'}</p>
+                                            <span className="mt-1 inline-block rounded-md bg-[#F3F6FA] px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wide text-[#5B6B82]">{r.type_label}</span>
                                         </td>
-                                        <td className="max-w-[15rem] break-words py-2.5 pr-3 text-[11.5px] text-[#111827]">{accountDetail(r)}</td>
-                                        <td className="max-w-[13rem] py-2.5 pr-3 text-[11.5px] text-[#5B6474]">{r.reason}</td>
-                                        <td className="py-2.5 pr-3 text-[11px] text-[#5B6474]">
+                                        <td className="max-w-[15rem] break-words py-2.5 pr-3 text-[11.5px] text-[#0F172A]">{accountDetail(r)}</td>
+                                        <td className="max-w-[13rem] py-2.5 pr-3 text-[11.5px] text-[#5B6B82]">{r.reason}</td>
+                                        <td className="py-2.5 pr-3 text-[11px] text-[#5B6B82]">
                                             {r.requested_by ?? '-'}
                                             <br />{r.created_at ? new Date(r.created_at.replace(' ', 'T')).toLocaleString('id-ID') : '-'}
                                         </td>
@@ -547,7 +547,7 @@ function ApprovalTab({
                                                 {REQUEST_LABELS[r.status] ?? r.status}
                                             </span>
                                             {r.reviewed_by && (
-                                                <p className="mt-1 text-[10px] text-[#5B6474]">{r.reviewed_by}</p>
+                                                <p className="mt-1 text-[10px] text-[#5B6B82]">{r.reviewed_by}</p>
                                             )}
                                         </td>
                                         <td className="py-2.5 text-right">
@@ -561,7 +561,7 @@ function ApprovalTab({
                                                     </button>
                                                 </div>
                                             ) : (
-                                                <span className="text-[11px] text-[#5B6474]">{r.review_notes || '-'}</span>
+                                                <span className="text-[11px] text-[#5B6B82]">{r.review_notes || '-'}</span>
                                             )}
                                         </td>
                                     </tr>
@@ -578,12 +578,12 @@ function ApprovalTab({
                 icon={<ShieldCheck size={15} />}
             >
                 {roleRequests.length === 0 ? (
-                    <p className="text-[12px] text-[#5B6474]">Belum ada pengajuan perubahan role.</p>
+                    <p className="text-[12px] text-[#5B6B82]">Belum ada pengajuan perubahan role.</p>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[760px] text-left">
                             <thead>
-                                <tr className="border-b border-[#E3E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                                <tr className="border-b border-[#E2E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">
                                     <th className="py-2 pr-3">Role</th>
                                     <th className="py-2 pr-3">Izin Diusulkan</th>
                                     <th className="py-2 pr-3">Alasan</th>
@@ -594,16 +594,16 @@ function ApprovalTab({
                             </thead>
                             <tbody>
                                 {roleRequests.map((r) => (
-                                    <tr key={r.id} className="border-b border-[#F1F4F8] align-top">
-                                        <td className="py-2.5 pr-3 text-[12.5px] font-semibold text-[#111827]">{r.role_name ?? '-'}</td>
+                                    <tr key={r.id} className="border-b border-[#EEF2F7] align-top">
+                                        <td className="py-2.5 pr-3 text-[12.5px] font-semibold text-[#0F172A]">{r.role_name ?? '-'}</td>
                                         <td className="max-w-[18rem] py-2.5 pr-3">
-                                            <p className="text-[11px] text-[#5B6474]">{r.permission_labels.length} izin</p>
-                                            <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-[#111827]" title={r.permission_labels.join(', ')}>
+                                            <p className="text-[11px] text-[#5B6B82]">{r.permission_labels.length} izin</p>
+                                            <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-[#0F172A]" title={r.permission_labels.join(', ')}>
                                                 {r.permission_labels.slice(0, 6).join(', ')}{r.permission_labels.length > 6 ? `, +${r.permission_labels.length - 6} lainnya` : ''}
                                             </p>
                                         </td>
-                                        <td className="max-w-[13rem] py-2.5 pr-3 text-[11.5px] text-[#5B6474]">{r.reason}</td>
-                                        <td className="py-2.5 pr-3 text-[11px] text-[#5B6474]">
+                                        <td className="max-w-[13rem] py-2.5 pr-3 text-[11.5px] text-[#5B6B82]">{r.reason}</td>
+                                        <td className="py-2.5 pr-3 text-[11px] text-[#5B6B82]">
                                             {r.requested_by ?? '-'}
                                             <br />{r.created_at ? new Date(r.created_at.replace(' ', 'T')).toLocaleString('id-ID') : '-'}
                                         </td>
@@ -611,7 +611,7 @@ function ApprovalTab({
                                             <span className={`inline-flex rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${REQUEST_TONES[r.status] ?? ''}`}>
                                                 {REQUEST_LABELS[r.status] ?? r.status}
                                             </span>
-                                            {r.reviewed_by && <p className="mt-1 text-[10px] text-[#5B6474]">{r.reviewed_by}</p>}
+                                            {r.reviewed_by && <p className="mt-1 text-[10px] text-[#5B6B82]">{r.reviewed_by}</p>}
                                         </td>
                                         <td className="py-2.5 text-right">
                                             {r.status === 'pending' ? (
@@ -624,7 +624,7 @@ function ApprovalTab({
                                                     </button>
                                                 </div>
                                             ) : (
-                                                <span className="text-[11px] text-[#5B6474]">{r.review_notes || '-'}</span>
+                                                <span className="text-[11px] text-[#5B6B82]">{r.review_notes || '-'}</span>
                                             )}
                                         </td>
                                     </tr>
@@ -636,13 +636,13 @@ function ApprovalTab({
             </Card>
 
             {review && (
-                <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#111827]/55 p-4 backdrop-blur-[1px]" onClick={() => !busy && setReview(null)}>
-                    <div className="w-full max-w-md rounded-2xl border border-[#E3E8F0] bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-                        <h3 className="text-base font-semibold text-[#111827]">
+                <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#0F172A]/55 p-4 backdrop-blur-[1px]" onClick={() => !busy && setReview(null)}>
+                    <div className="w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                        <h3 className="text-base font-semibold text-[#0F172A]">
                             {review.decision === 'approve' ? 'Konfirmasi Persetujuan' : 'Konfirmasi Penolakan'}
                         </h3>
-                        <p className="mt-1 text-sm text-[#5B6474]">{review.label}</p>
-                        <label className="mt-4 block text-xs font-medium text-[#111827]">Catatan review (opsional)</label>
+                        <p className="mt-1 text-sm text-[#5B6B82]">{review.label}</p>
+                        <label className="mt-4 block text-xs font-medium text-[#0F172A]">Catatan review (opsional)</label>
                         <textarea
                             rows={3}
                             value={notes}
@@ -682,7 +682,7 @@ function AccessTab({ users }: { users: DevUser[] }) {
             <div className="overflow-x-auto">
                 <table className="w-full min-w-[600px] text-left">
                     <thead>
-                        <tr className="border-b border-[#E3E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                        <tr className="border-b border-[#E2E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">
                             <th className="py-2 pr-3">Pengguna</th>
                             <th className="py-2 pr-3">Role</th>
                             <th className="py-2 pr-3">Terakhir aktif</th>
@@ -691,15 +691,15 @@ function AccessTab({ users }: { users: DevUser[] }) {
                     </thead>
                     <tbody>
                         {users.map((user) => (
-                            <tr key={user.id} className="border-b border-[#F1F4F8]">
+                            <tr key={user.id} className="border-b border-[#EEF2F7]">
                                 <td className="py-2.5 pr-3">
-                                    <p className="text-[12.5px] font-medium text-[#111827]">{user.name}</p>
-                                    <p className="font-mono text-[10.5px] text-[#5B6474]">{user.email}</p>
+                                    <p className="text-[12.5px] font-medium text-[#0F172A]">{user.name}</p>
+                                    <p className="font-mono text-[10.5px] text-[#5B6B82]">{user.email}</p>
                                 </td>
-                                <td className="py-2.5 pr-3 font-mono text-[10.5px] uppercase tracking-wider text-[#5B6474]">
+                                <td className="py-2.5 pr-3 font-mono text-[10.5px] uppercase tracking-wider text-[#5B6B82]">
                                     {user.roles.join(', ') || '-'}
                                 </td>
-                                <td className="py-2.5 pr-3 text-[11px] text-[#5B6474]">
+                                <td className="py-2.5 pr-3 text-[11px] text-[#5B6B82]">
                                     {user.last_activity ?? '-'}
                                 </td>
                                 <td className="py-2.5 text-right">
@@ -753,9 +753,9 @@ function MaintenanceTab() {
         >
             <div className="grid gap-2 sm:grid-cols-2">
                 {MAINTENANCE_ACTIONS.map((item) => (
-                    <div key={item.action} className="rounded-xl border border-[#E3E8F0] p-3">
-                        <p className="text-[12.5px] font-semibold text-[#111827]">{item.label}</p>
-                        <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#5B6474]">{item.detail}</p>
+                    <div key={item.action} className="rounded-xl border border-[#E2E8F0] p-3">
+                        <p className="text-[12.5px] font-semibold text-[#0F172A]">{item.label}</p>
+                        <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#5B6B82]">{item.detail}</p>
                         <button
                             type="button"
                             onClick={() => run(item.action)}
@@ -821,12 +821,12 @@ function SyncTab({ devices, conflicts }: { devices: DevDevice[]; conflicts: DevC
                 icon={<Wifi size={15} />}
             >
                 {devices.length === 0 ? (
-                    <p className="text-[12px] text-[#5B6474]">Belum ada perangkat terdaftar.</p>
+                    <p className="text-[12px] text-[#5B6B82]">Belum ada perangkat terdaftar.</p>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[620px] text-left">
                             <thead>
-                                <tr className="border-b border-[#E3E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                                <tr className="border-b border-[#E2E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">
                                     <th className="py-2 pr-3">Perangkat</th>
                                     <th className="py-2 pr-3">Platform</th>
                                     <th className="py-2 pr-3">Pengguna</th>
@@ -837,14 +837,14 @@ function SyncTab({ devices, conflicts }: { devices: DevDevice[]; conflicts: DevC
                             </thead>
                             <tbody>
                                 {devices.map((device) => (
-                                    <tr key={device.id} className="border-b border-[#F1F4F8] text-[11.5px]">
-                                        <td className="py-2 pr-3 font-medium text-[#111827]">{device.name}</td>
-                                        <td className="py-2 pr-3 font-mono text-[10.5px] text-[#5B6474]">
+                                    <tr key={device.id} className="border-b border-[#EEF2F7] text-[11.5px]">
+                                        <td className="py-2 pr-3 font-medium text-[#0F172A]">{device.name}</td>
+                                        <td className="py-2 pr-3 font-mono text-[10.5px] text-[#5B6B82]">
                                             {device.platform ?? '-'}
                                         </td>
                                         <td className="py-2 pr-3">{device.user ?? '-'}</td>
                                         <td className="py-2 pr-3">{device.vessel ?? '-'}</td>
-                                        <td className="py-2 pr-3 font-mono text-[10.5px] text-[#5B6474]">
+                                        <td className="py-2 pr-3 font-mono text-[10.5px] text-[#5B6B82]">
                                             {device.last_seen_at
                                                 ? new Date(device.last_seen_at).toLocaleString('id-ID')
                                                 : '-'}
@@ -874,7 +874,7 @@ function SyncTab({ devices, conflicts }: { devices: DevDevice[]; conflicts: DevC
                 icon={<ArrowRightLeft size={15} />}
             >
                 {conflicts.length === 0 ? (
-                    <p className="text-[12px] text-[#5B6474]">Tidak ada konflik.</p>
+                    <p className="text-[12px] text-[#5B6B82]">Tidak ada konflik.</p>
                 ) : (
                     <div className="space-y-2">
                         {conflicts.map((conflict) => (
@@ -899,22 +899,22 @@ function ConflictRow({ conflict }: { conflict: DevConflict }) {
     };
 
     return (
-        <form onSubmit={submit} className="rounded-xl border border-[#E3E8F0] p-3">
+        <form onSubmit={submit} className="rounded-xl border border-[#E2E8F0] p-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                    <p className="font-mono text-[10.5px] uppercase tracking-wider text-[#5B6474]">
+                    <p className="font-mono text-[10.5px] uppercase tracking-wider text-[#5B6B82]">
                         #{conflict.id} · {conflict.entity_type}#{conflict.entity_id} · {conflict.field}
                     </p>
-                    <p className="mt-1 text-[11.5px] text-[#111827]">
+                    <p className="mt-1 text-[11.5px] text-[#0F172A]">
                         <span className="font-semibold">Kapal:</span> {conflict.ship_value ?? '-'}
-                        <span className="mx-2 text-[#5B6474]">|</span>
+                        <span className="mx-2 text-[#5B6B82]">|</span>
                         <span className="font-semibold">Kantor:</span> {conflict.shore_value ?? '-'}
                     </p>
                 </div>
                 <span
                     className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
                         conflict.status === 'open'
-                            ? 'bg-[#FDF1F3] text-[#BA0C2F]'
+                            ? 'bg-[#EEF4FC] text-[#1D4E9E]'
                             : 'bg-[#E9F5EF] text-[#2F8F68]'
                     }`}
                 >
@@ -961,7 +961,7 @@ function LogTab({ logTail, devLogs }: { logTail: LogTail | null; devLogs: DevLog
             >
                 <form method="get" action="/developer" className="mb-3 flex flex-wrap items-end gap-2">
                     <input type="hidden" name="tab" value="log" />
-                    <label className="text-[11px] font-medium text-[#5B6474]">
+                    <label className="text-[11px] font-medium text-[#5B6B82]">
                         Baris
                         <input
                             type="number"
@@ -972,7 +972,7 @@ function LogTab({ logTail, devLogs }: { logTail: LogTail | null; devLogs: DevLog
                             className={`${INPUT} mt-1 w-[110px] font-mono`}
                         />
                     </label>
-                    <label className="text-[11px] font-medium text-[#5B6474]">
+                    <label className="text-[11px] font-medium text-[#5B6B82]">
                         Level
                         <input
                             name="level"
@@ -984,12 +984,12 @@ function LogTab({ logTail, devLogs }: { logTail: LogTail | null; devLogs: DevLog
                     <button type="submit" className={BTN_GHOST}>
                         <RefreshCw size={13} /> Muat
                     </button>
-                    <span className="ml-auto font-mono text-[10.5px] text-[#5B6474]">
+                    <span className="ml-auto font-mono text-[10.5px] text-[#5B6B82]">
                         {(logTail?.size ?? 0).toLocaleString('id-ID')} byte
                     </span>
                 </form>
 
-                <pre className="max-h-[420px] overflow-auto rounded-xl bg-[#111827] p-3 font-mono text-[10.5px] leading-relaxed text-[#E5E7EB]">
+                <pre className="max-h-[420px] overflow-auto rounded-xl bg-[#0F172A] p-3 font-mono text-[10.5px] leading-relaxed text-[#E5E7EB]">
 {logTail && logTail.lines.length > 0
     ? logTail.lines.join('\n')
     : 'Tidak ada baris log.'}
@@ -1031,7 +1031,7 @@ function FeatureTab({ flags }: { flags: FlagRow[] }) {
                 {flags.map((flag) => (
                     <label
                         key={flag.key}
-                        className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#E3E8F0] p-3"
+                        className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#E2E8F0] p-3"
                     >
                         <input
                             type="checkbox"
@@ -1039,16 +1039,16 @@ function FeatureTab({ flags }: { flags: FlagRow[] }) {
                             onChange={(event) =>
                                 setData('flags', { ...data.flags, [flag.key]: event.target.checked })
                             }
-                            className="mt-0.5 h-4 w-4 accent-[#BA0C2F]"
+                            className="mt-0.5 h-4 w-4 accent-[#1D4E9E]"
                         />
                         <span>
-                            <span className="block text-[12.5px] font-semibold text-[#111827]">
+                            <span className="block text-[12.5px] font-semibold text-[#0F172A]">
                                 {flag.label}
-                                <code className="ml-2 font-mono text-[10px] font-normal text-[#5B6474]">
+                                <code className="ml-2 font-mono text-[10px] font-normal text-[#5B6B82]">
                                     {flag.key}
                                 </code>
                             </span>
-                            <span className="mt-0.5 block text-[11.5px] leading-relaxed text-[#5B6474]">
+                            <span className="mt-0.5 block text-[11.5px] leading-relaxed text-[#5B6B82]">
                                 {flag.description}
                             </span>
                         </span>
@@ -1096,7 +1096,7 @@ function SqlTab({ result }: { result: SqlResult | null }) {
                         <button type="submit" disabled={processing} className={BTN}>
                             <Terminal size={13} /> Jalankan
                         </button>
-                        <span className="font-mono text-[10.5px] text-[#5B6474]">
+                        <span className="font-mono text-[10.5px] text-[#5B6B82]">
                             {processing ? 'Menjalankan...' : 'Hasil maksimal 200 baris'}
                         </span>
                     </div>
@@ -1110,7 +1110,7 @@ function SqlTab({ result }: { result: SqlResult | null }) {
                     icon={<Database size={15} />}
                     tone={result.error ? 'danger' : 'default'}
                 >
-                    <pre className="mb-2 overflow-x-auto rounded-lg bg-[#F5F7FA] p-2 font-mono text-[10.5px] text-[#5B6474]">
+                    <pre className="mb-2 overflow-x-auto rounded-lg bg-[#F3F6FA] p-2 font-mono text-[10.5px] text-[#5B6B82]">
                         {result.sql}
                     </pre>
 
@@ -1122,7 +1122,7 @@ function SqlTab({ result }: { result: SqlResult | null }) {
                         <div className="max-h-[360px] overflow-auto">
                             <table className="w-full min-w-[520px] text-left">
                                 <thead className="sticky top-0 bg-white">
-                                    <tr className="border-b border-[#E3E8F0] font-mono text-[10px] uppercase tracking-[0.1em] text-[#5B6474]">
+                                    <tr className="border-b border-[#E2E8F0] font-mono text-[10px] uppercase tracking-[0.1em] text-[#5B6B82]">
                                         {result.columns.map((column) => (
                                             <th key={column} className="py-2 pr-3">
                                                 {column}
@@ -1132,14 +1132,14 @@ function SqlTab({ result }: { result: SqlResult | null }) {
                                 </thead>
                                 <tbody>
                                     {result.rows.map((row, index) => (
-                                        <tr key={index} className="border-b border-[#F1F4F8]">
+                                        <tr key={index} className="border-b border-[#EEF2F7]">
                                             {result.columns.map((column) => (
                                                 <td
                                                     key={column}
-                                                    className="max-w-[280px] truncate py-1.5 pr-3 font-mono text-[10.5px] text-[#111827]"
+                                                    className="max-w-[280px] truncate py-1.5 pr-3 font-mono text-[10.5px] text-[#0F172A]"
                                                 >
                                                     {row[column] === null ? (
-                                                        <span className="text-[#5B6474]">NULL</span>
+                                                        <span className="text-[#5B6B82]">NULL</span>
                                                     ) : (
                                                         String(row[column])
                                                     )}
@@ -1191,17 +1191,17 @@ function CounterRow({ template }: { template: TemplateRow }) {
     return (
         <form
             onSubmit={submit}
-            className="flex flex-wrap items-end gap-3 rounded-xl border border-[#E3E8F0] p-3"
+            className="flex flex-wrap items-end gap-3 rounded-xl border border-[#E2E8F0] p-3"
         >
             <div className="min-w-[180px] flex-1">
-                <p className="font-mono text-[11.5px] font-semibold text-[#111827]">{template.code}</p>
-                <p className="text-[11px] text-[#5B6474]">{template.name}</p>
-                <p className="mt-0.5 truncate font-mono text-[10px] text-[#5B6474]">
+                <p className="font-mono text-[11.5px] font-semibold text-[#0F172A]">{template.code}</p>
+                <p className="text-[11px] text-[#5B6B82]">{template.name}</p>
+                <p className="mt-0.5 truncate font-mono text-[10px] text-[#5B6B82]">
                     {template.pattern ?? '-'}
                 </p>
             </div>
 
-            <label className="text-[10.5px] font-medium text-[#5B6474]">
+            <label className="text-[10.5px] font-medium text-[#5B6B82]">
                 Terbit
                 <input
                     type="number"
@@ -1212,7 +1212,7 @@ function CounterRow({ template }: { template: TemplateRow }) {
                 />
             </label>
 
-            <label className="text-[10.5px] font-medium text-[#5B6474]">
+            <label className="text-[10.5px] font-medium text-[#5B6B82]">
                 Arsip
                 <input
                     type="number"
@@ -1254,7 +1254,7 @@ function RangeField({
     return (
         <div>
             <div className="mb-1 flex items-center justify-between gap-2">
-                <span className="text-[10.5px] font-medium text-[#5B6474]">{label}</span>
+                <span className="text-[10.5px] font-medium text-[#5B6B82]">{label}</span>
                 <span className="flex items-center gap-1">
                     <input
                         type="number"
@@ -1268,10 +1268,10 @@ function RangeField({
                                 onChange(Math.max(min, Math.min(max, next)));
                             }
                         }}
-                        className="w-[76px] rounded-md border border-[#E3E8F0] bg-white px-2 py-1 text-right font-mono text-[11.5px] tabular-nums text-[#111827] outline-none focus:border-[#BA0C2F]/60"
+                        className="w-[76px] rounded-md border border-[#E2E8F0] bg-white px-2 py-1 text-right font-mono text-[11.5px] tabular-nums text-[#0F172A] outline-none focus:border-[#1D4E9E]/60"
                     />
                     {suffix && (
-                        <span className="font-mono text-[10.5px] text-[#5B6474]">{suffix}</span>
+                        <span className="font-mono text-[10.5px] text-[#5B6B82]">{suffix}</span>
                     )}
                 </span>
             </div>
@@ -1282,7 +1282,7 @@ function RangeField({
                 step={step}
                 value={value}
                 onChange={(event) => onChange(Number(event.target.value))}
-                className="w-full accent-[#BA0C2F]"
+                className="w-full accent-[#1D4E9E]"
             />
         </div>
     );
@@ -1314,33 +1314,33 @@ function WatermarkTab({ config }: { config: WatermarkConfig }) {
             >
                 <form onSubmit={save} className="space-y-4">
                     <div className="grid gap-3 sm:grid-cols-2">
-                        <label className="flex items-center gap-2 rounded-xl border border-[#E3E8F0] p-3">
+                        <label className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] p-3">
                             <input
                                 type="checkbox"
                                 checked={data.enabled}
                                 onChange={(event) => setData('enabled', event.target.checked)}
-                                className="h-4 w-4 accent-[#BA0C2F]"
+                                className="h-4 w-4 accent-[#1D4E9E]"
                             />
-                            <span className="text-[12.5px] font-semibold text-[#111827]">
+                            <span className="text-[12.5px] font-semibold text-[#0F172A]">
                                 Aktifkan watermark
                             </span>
                         </label>
 
-                        <label className="flex items-center gap-2 rounded-xl border border-[#E3E8F0] p-3">
+                        <label className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] p-3">
                             <input
                                 type="checkbox"
                                 checked={data.show_login}
                                 onChange={(event) => setData('show_login', event.target.checked)}
-                                className="h-4 w-4 accent-[#BA0C2F]"
+                                className="h-4 w-4 accent-[#1D4E9E]"
                             />
-                            <span className="text-[12.5px] font-semibold text-[#111827]">
+                            <span className="text-[12.5px] font-semibold text-[#0F172A]">
                                 Tampil di halaman login
                             </span>
                         </label>
                     </div>
 
                     <label className="block">
-                        <span className="mb-1 block font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5B6474]">
+                        <span className="mb-1 block font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5B6B82]">
                             Baris 1
                         </span>
                         <input
@@ -1352,7 +1352,7 @@ function WatermarkTab({ config }: { config: WatermarkConfig }) {
                     </label>
 
                     <label className="block">
-                        <span className="mb-1 block font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5B6474]">
+                        <span className="mb-1 block font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5B6B82]">
                             Baris 2
                         </span>
                         <input
@@ -1361,14 +1361,14 @@ function WatermarkTab({ config }: { config: WatermarkConfig }) {
                             maxLength={140}
                             className={`${INPUT} font-mono`}
                         />
-                        <span className="mt-1 block text-[11px] text-[#5B6474]">
+                        <span className="mt-1 block text-[11px] text-[#5B6B82]">
                             Token: {'{ip}'} {'{device}'} {'{timestamp}'} {'{user}'} {'{company}'} {'{doc_no}'}
                         </span>
                     </label>
 
-                    <div className="rounded-xl border border-[#E3E8F0] bg-[#F9FAFC] p-3">
+                    <div className="rounded-xl border border-[#E2E8F0] bg-[#F9FAFC] p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5B6474]">
+                            <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5B6B82]">
                                 Preset tampilan
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -1388,14 +1388,14 @@ function WatermarkTab({ config }: { config: WatermarkConfig }) {
                                                 font_size: preset.font_size,
                                             })
                                         }
-                                        className="rounded-lg border border-[#E3E8F0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#111827] transition hover:border-[#BA0C2F]/50 hover:text-[#BA0C2F]"
+                                        className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] transition hover:border-[#1D4E9E]/50 hover:text-[#1D4E9E]"
                                     >
                                         {preset.label}
                                     </button>
                                 ))}
                             </div>
                         </div>
-                        <p className="mt-1 text-[11px] text-[#5B6474]">
+                        <p className="mt-1 text-[11px] text-[#5B6B82]">
                             Preset mengubah opacity, kecepatan, dan ukuran font sekaligus.
                         </p>
                     </div>
@@ -1450,7 +1450,7 @@ function WatermarkTab({ config }: { config: WatermarkConfig }) {
 
                     <div className="flex flex-wrap items-end gap-3">
                         <div>
-                            <span className="mb-1 block text-[10.5px] font-medium text-[#5B6474]">
+                            <span className="mb-1 block text-[10.5px] font-medium text-[#5B6B82]">
                                 Warna watermark
                             </span>
                             <div className="flex items-center gap-2">
@@ -1458,33 +1458,33 @@ function WatermarkTab({ config }: { config: WatermarkConfig }) {
                                     type="color"
                                     value={data.color}
                                     onChange={(event) => setData('color', event.target.value.toUpperCase())}
-                                    className="h-9 w-12 cursor-pointer rounded-lg border border-[#E3E8F0] bg-white p-1"
+                                    className="h-9 w-12 cursor-pointer rounded-lg border border-[#E2E8F0] bg-white p-1"
                                     aria-label="Pilih warna watermark"
                                 />
                                 <input
                                     value={data.color}
                                     maxLength={7}
                                     onChange={(event) => setData('color', event.target.value)}
-                                    className="w-[100px] rounded-lg border border-[#E3E8F0] bg-white px-2 py-2 font-mono text-[11.5px] uppercase text-[#111827] outline-none focus:border-[#BA0C2F]/60"
+                                    className="w-[100px] rounded-lg border border-[#E2E8F0] bg-white px-2 py-2 font-mono text-[11.5px] uppercase text-[#0F172A] outline-none focus:border-[#1D4E9E]/60"
                                     aria-label="Kode warna hex"
                                 />
                             </div>
                         </div>
 
-                        <label className="flex items-center gap-2 rounded-xl border border-[#E3E8F0] px-3 py-2">
+                        <label className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] px-3 py-2">
                             <input
                                 type="checkbox"
                                 checked={data.pdf_enabled}
                                 onChange={(event) => setData('pdf_enabled', event.target.checked)}
-                                className="h-4 w-4 accent-[#BA0C2F]"
+                                className="h-4 w-4 accent-[#1D4E9E]"
                             />
-                            <span className="text-[12px] font-medium text-[#111827]">
+                            <span className="text-[12px] font-medium text-[#0F172A]">
                                 Watermark di PDF
                             </span>
                         </label>
                     </div>
 
-                    <div className="relative overflow-hidden rounded-xl border border-[#E3E8F0] bg-[#F5F7FA]">
+                    <div className="relative overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F3F6FA]">
                         <style>{`
                             @keyframes bt-wm-preview-slide {
                                 from { transform: translateX(0); }
@@ -1541,7 +1541,7 @@ function WatermarkTab({ config }: { config: WatermarkConfig }) {
                             </div>
                         </div>
 
-                        <span className="absolute left-3 top-3 rounded bg-white/85 px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-[#5B6474]">
+                        <span className="absolute left-3 top-3 rounded bg-white/85 px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-[#5B6B82]">
                             Pratinjau · {data.rows} baris · opacity {Math.round(data.opacity * 100)}% · {data.speed}s
                         </span>
                     </div>

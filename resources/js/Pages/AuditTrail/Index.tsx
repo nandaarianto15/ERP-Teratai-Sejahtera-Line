@@ -1,4 +1,5 @@
 import Badge from '@/Components/ui/Badge';
+import FilterPanel, { FilterActionLabel, FilterField } from '@/Components/ui/FilterPanel';
 import PageHeader from '@/Components/ui/PageHeader';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatDateTime } from '@/lib/format';
@@ -46,12 +47,57 @@ const ACTION_TONES: Record<string, 'success' | 'info' | 'warning' | 'danger' | '
     role_change_requested: 'info',
 };
 
+const ACTION_LABELS: Record<string, string> = {
+    created: 'Dibuat',
+    updated: 'Diperbarui',
+    deleted: 'Dihapus',
+    voided: 'Dibatalkan',
+    verified: 'Diverifikasi',
+    approved: 'Disetujui',
+    rejected: 'Ditolak',
+    batch_export: 'Ekspor Batch',
+    account_change_approved: 'Perubahan Akun Disetujui',
+    account_change_rejected: 'Perubahan Akun Ditolak',
+    account_change_requested: 'Pengajuan Perubahan Akun',
+    role_change_approved: 'Perubahan Role Disetujui',
+    role_change_rejected: 'Perubahan Role Ditolak',
+    role_change_requested: 'Pengajuan Perubahan Role',
+    password_changed: 'Kata Sandi Diubah',
+    external_approved: 'Persetujuan Eksternal Dicatat',
+};
+
+const ENTITY_LABELS: Record<string, string> = {
+    user: 'Pengguna',
+    role: 'Role',
+    voyage: 'Perjalanan',
+    document: 'Dokumen',
+    invoice: 'Invoice',
+    bill: 'Tagihan',
+    payment: 'Pembayaran',
+    crew: 'Awak Kapal',
+    vessel: 'Kapal',
+    inventory: 'Inventory',
+    bbm: 'BBM',
+    journal: 'Jurnal',
+    account_change_request: 'Pengajuan Akun',
+    role_change_request: 'Pengajuan Role',
+};
+
+function actionLabel(action: string): string {
+    return ACTION_LABELS[action] ?? action;
+}
+
+function entityLabel(entityType: string, entityId?: string | number | null): string {
+    const label = ENTITY_LABELS[entityType] ?? entityType;
+    return entityId !== undefined && entityId !== null && entityId !== '' ? `${label} #${entityId}` : label;
+}
+
 const TABS: Array<{ key: string; label: string }> = [
     { key: 'trail', label: 'Jejak Audit' },
     { key: 'login', label: 'Riwayat Login' },
     { key: 'accounts', label: 'Perubahan Akun' },
     { key: 'approvals', label: 'Riwayat Persetujuan' },
-    { key: 'batch', label: 'Riwayat Batch Export' },
+    { key: 'batch', label: 'Riwayat Ekspor Batch' },
 ];
 
 const STATUS_TONES: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
@@ -80,7 +126,7 @@ type Paged = {
 function Pager({ page, baseUrl }: { page: Paged | null; baseUrl: string }) {
     if (!page || page.last_page <= 1) return null;
     return (
-        <div className="mt-4 flex items-center justify-between text-sm text-[#5B6474]">
+        <div className="mt-4 flex items-center justify-between text-sm text-[#5B6B82]">
             <span>{page.from}–{page.to} dari {page.total} data</span>
             <div className="flex gap-2">
                 <Button
@@ -165,31 +211,31 @@ export default function AuditTrailIndex({
     const columns = [
         {
             title: 'Waktu', dataIndex: 'timestamp', key: 'timestamp',
-            render: (v: string) => <span className="whitespace-nowrap text-xs text-[#5B6474]">{formatDateTime(v)}</span>,
+            render: (v: string) => <span className="whitespace-nowrap text-xs text-[#5B6B82]">{formatDateTime(v)}</span>,
         },
         {
             title: 'Pengguna', dataIndex: 'user_name', key: 'user_name',
-            render: (v: string) => <span className="font-medium text-[#111827]">{v}</span>,
+            render: (v: string) => <span className="font-medium text-[#0F172A]">{v}</span>,
         },
         {
             title: 'Aksi', dataIndex: 'action', key: 'action',
-            render: (v: string) => <Badge tone={ACTION_TONES[v] ?? 'info'}>{v}</Badge>,
+            render: (v: string) => <Badge tone={ACTION_TONES[v] ?? 'info'}>{actionLabel(v)}</Badge>,
         },
         {
-            title: 'Entity', key: 'entity',
-            render: (_: any, r: any) => <span className="text-[#5B6474]">{r.entity_type}#{r.entity_id}</span>,
+            title: 'Entitas', key: 'entity',
+            render: (_: any, r: any) => <span className="whitespace-nowrap text-[#5B6B82]">{entityLabel(r.entity_type, r.entity_id)}</span>,
         },
         {
             title: 'Ringkasan', dataIndex: 'change_summary', key: 'change_summary',
-            render: (v: string) => <span className="max-w-72 text-[#111827]">{v ?? '-'}</span>,
+            render: (v: string) => <span className="max-w-72 text-[#0F172A]">{v ?? '-'}</span>,
         },
         {
             title: 'Alasan', dataIndex: 'reason', key: 'reason',
-            render: (v: string) => <span className="max-w-48 text-xs italic text-[#5B6474]">{v ?? '-'}</span>,
+            render: (v: string) => <span className="max-w-48 text-xs italic text-[#5B6B82]">{v ?? '-'}</span>,
         },
         {
             title: 'IP', dataIndex: 'ip_address', key: 'ip_address',
-            render: (v: string) => <span className="text-xs text-[#5B6474]">{v}</span>,
+            render: (v: string) => <span className="text-xs text-[#5B6B82]">{v}</span>,
         },
         {
             title: '', key: 'detail', align: 'right' as const,
@@ -197,7 +243,7 @@ export default function AuditTrailIndex({
                 <button
                     type="button"
                     onClick={(event) => { event.stopPropagation(); setDetail(r); }}
-                    className="whitespace-nowrap inline-flex items-center rounded-md border border-[#E3E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/50 hover:bg-[#FBEAEE] hover:text-[#BA0C2F]"
+                    className="whitespace-nowrap inline-flex items-center rounded-md border border-[#E2E8F0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#1D4E9E]/50 hover:bg-[#EEF4FC] hover:text-[#1D4E9E]"
                 >
                     Detail →
                 </button>
@@ -212,12 +258,12 @@ export default function AuditTrailIndex({
             <PageHeader
                 eyebrow="Jejak Audit, Keamanan & Kepatuhan"
                 title="Audit & Akun"
-                description="Riwayat perubahan data penting, login, persetujuan, batch export Developer, dan pengajuan perubahan akun."
+                description="Riwayat perubahan data penting, login, persetujuan, ekspor batch Developer, dan pengajuan perubahan akun."
                 metrics={[
                     { label: 'Jejak Audit', value: counts?.trail ?? 0, tone: 'primary', sub: 'perubahan data' },
                     { label: 'Riwayat Login', value: counts?.login ?? 0, sub: 'masuk/keluar' },
                     { label: 'Persetujuan', value: counts?.approvals ?? 0, sub: 'keputusan' },
-                    { label: 'Batch Export', value: counts?.batch ?? 0, sub: 'khusus Developer' },
+                    { label: 'Ekspor Batch', value: counts?.batch ?? 0, sub: 'khusus Developer' },
                 ]}
             />
 
@@ -228,8 +274,8 @@ export default function AuditTrailIndex({
                         href={`/audit?tab=${t.key}`}
                         className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                             tab === t.key
-                                ? 'border-[#BA0C2F] bg-[#FBEAEE] text-[#BA0C2F]'
-                                : 'border-[#E3E8F0] bg-white text-[#5B6474] hover:border-[#111827]/20'
+                                ? 'border-[#1D4E9E] bg-[#EEF4FC] text-[#1D4E9E]'
+                                : 'border-[#E2E8F0] bg-white text-[#5B6B82] hover:border-[#0F172A]/20'
                         }`}
                     >
                         {t.label}
@@ -239,62 +285,88 @@ export default function AuditTrailIndex({
 
             {tab === 'trail' && logs && (
                 <>
-                    <div className="rounded-2xl border border-[#E3E8F0] bg-white shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
-                        <div className="border-b border-[#E3E8F0] p-4">
-                            <Row gutter={[16, 12]} align="bottom">
-                                <Col flex="auto" style={{ minWidth: 200 }}>
-                                    <label className="text-xs font-medium text-[#5B6474]">Cari ringkasan</label>
-                                    <div className="relative mt-1">
-                                        <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#5B6474]" />
-                                        <Input
-                                            value={search}
-                                            onChange={(e) => setSearch(e.target.value)}
-                                            onPressEnter={apply}
-                                            placeholder="mis. Kapal, Invoice…"
-                                        />
-                                    </div>
-                                </Col>
-                                <Col>
-                                    <label className="text-xs font-medium text-[#5B6474]">Pengguna</label>
+                                            <FilterPanel
+                            title="Filter Jejak Audit"
+                            hint="Cari ringkasan perubahan atau saring pengguna, aksi, entitas, dan tanggal"
+                            activeCount={[search, userId, action, entity, from, to].filter(Boolean).length}
+                            onReset={() => {
+                                setSearch('');
+                                setUserId('');
+                                setAction('');
+                                setEntity('');
+                                setFrom('');
+                                setTo('');
+                                router.get('/audit', { tab: 'trail' }, { preserveState: true, preserveScroll: true, replace: true });
+                            }}
+                        >
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    apply();
+                                }}
+                                className="grid grid-cols-1 items-end gap-3 md:grid-cols-2 xl:grid-cols-12"
+                            >
+                                <FilterField label="Cari ringkasan" className="xl:col-span-4">
+                                    <Input
+                                        value={search}
+                                        onChange={(e) => setSearch(e.target.value)}
+                                        onPressEnter={apply}
+                                        placeholder="mis. Kapal, Invoice…"
+                                        prefix={<Search size={15} className="text-[#8796AA]" />}
+                                        allowClear
+                                        aria-label="Cari ringkasan audit"
+                                    />
+                                </FilterField>
+                                <FilterField label="Pengguna" className="xl:col-span-2">
                                     <Select
                                         value={userId}
                                         onChange={setUserId}
-                                        style={{ width: 150 }}
+                                        className="w-full"
                                         options={[{ value: '', label: 'Semua' }, ...users.map((u) => ({ value: u.id, label: u.name }))]}
                                     />
-                                </Col>
-                                <Col>
-                                    <label className="text-xs font-medium text-[#5B6474]">Aksi</label>
+                                </FilterField>
+                                <FilterField label="Aksi" className="xl:col-span-3">
                                     <Select
                                         value={action}
                                         onChange={setAction}
-                                        style={{ width: 170 }}
-                                        options={[{ value: '', label: 'Semua' }, ...actions.map((a) => ({ value: a, label: a }))]}
+                                        className="w-full"
+                                        options={[{ value: '', label: 'Semua' }, ...actions.map((a) => ({ value: a, label: actionLabel(a) }))]}
                                     />
-                                </Col>
-                                <Col>
-                                    <label className="text-xs font-medium text-[#5B6474]">Entity</label>
+                                </FilterField>
+                                <FilterField label="Entitas" className="xl:col-span-3">
                                     <Select
                                         value={entity}
                                         onChange={setEntity}
-                                        style={{ width: 150 }}
-                                        options={[{ value: '', label: 'Semua' }, ...entities.map((e) => ({ value: e, label: e }))]}
+                                        className="w-full"
+                                        options={[{ value: '', label: 'Semua' }, ...entities.map((e) => ({ value: e, label: entityLabel(e) }))]}
                                     />
-                                </Col>
-                                <Col>
-                                    <label className="text-xs font-medium text-[#5B6474]">Dari</label>
-                                    <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="mt-1 block rounded-md border-[#E3E8F0] text-sm shadow-sm focus:border-[#BA0C2F] focus:ring-[#BA0C2F]" />
-                                </Col>
-                                <Col>
-                                    <label className="text-xs font-medium text-[#5B6474]">Sampai</label>
-                                    <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="mt-1 block rounded-md border-[#E3E8F0] text-sm shadow-sm focus:border-[#BA0C2F] focus:ring-[#BA0C2F]" />
-                                </Col>
-                                <Col>
-                                    <Button type="primary" onClick={apply}>Terapkan</Button>
-                                </Col>
-                            </Row>
-                        </div>
-                        <div className="overflow-x-auto">
+                                </FilterField>
+                                <FilterField label="Dari tanggal" className="xl:col-span-5">
+                                    <input
+                                        type="date"
+                                        value={from}
+                                        onChange={(e) => setFrom(e.target.value)}
+                                        className="h-10 w-full rounded-[10px] border border-hairline bg-white px-3 text-[13.5px] text-ink transition focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary/10"
+                                    />
+                                </FilterField>
+                                <FilterField label="Sampai tanggal" className="xl:col-span-5">
+                                    <input
+                                        type="date"
+                                        value={to}
+                                        onChange={(e) => setTo(e.target.value)}
+                                        className="h-10 w-full rounded-[10px] border border-hairline bg-white px-3 text-[13.5px] text-ink transition focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary/10"
+                                    />
+                                </FilterField>
+                                <FilterField label={<FilterActionLabel />} className="xl:col-span-2 xl:w-auto">
+                                    <Button type="primary" htmlType="submit" icon={<Search size={15} />} className="h-10 w-full">
+                                        Terapkan
+                                    </Button>
+                                </FilterField>
+                            </form>
+                        </FilterPanel>
+
+                        <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                            <div className="overflow-x-auto">
                             <Table
                                 columns={columns}
                                 dataSource={logs.data}
@@ -313,7 +385,7 @@ export default function AuditTrailIndex({
 
             {tab === 'login' && loginHistories && (
                 <>
-                    <div className="overflow-x-auto rounded-2xl border border-[#E3E8F0] bg-white">
+                    <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white">
                         <Table
                             rowKey="id"
                             size="small"
@@ -321,12 +393,12 @@ export default function AuditTrailIndex({
                             dataSource={loginHistories.data}
                             locale={{ emptyText: 'Belum ada riwayat login.' }}
                             columns={[
-                                { title: 'Waktu', dataIndex: 'created_at', key: 'created_at', render: (v: string) => <span className="whitespace-nowrap text-xs text-[#5B6474]">{formatDateTime(v)}</span> },
-                                { title: 'Pengguna', dataIndex: 'user_name', key: 'user_name', render: (v: string) => <span className="font-medium text-[#111827]">{v}</span> },
-                                { title: 'Email', dataIndex: 'email', key: 'email', render: (v: string) => <span className="text-[#5B6474]">{v ?? '-'}</span> },
+                                { title: 'Waktu', dataIndex: 'created_at', key: 'created_at', render: (v: string) => <span className="whitespace-nowrap text-xs text-[#5B6B82]">{formatDateTime(v)}</span> },
+                                { title: 'Pengguna', dataIndex: 'user_name', key: 'user_name', render: (v: string) => <span className="font-medium text-[#0F172A]">{v}</span> },
+                                { title: 'Email', dataIndex: 'email', key: 'email', render: (v: string) => <span className="text-[#5B6B82]">{v ?? '-'}</span> },
                                 { title: 'Peristiwa', dataIndex: 'event', key: 'event', render: (v: string) => <Badge tone={STATUS_TONES[v] ?? 'info'}>{v}</Badge> },
-                                { title: 'IP', dataIndex: 'ip_address', key: 'ip_address', render: (v: string) => <span className="font-mono text-xs text-[#5B6474]">{v ?? '-'}</span> },
-                                { title: 'Perangkat', dataIndex: 'user_agent', key: 'user_agent', render: (v: string) => <span className="block max-w-72 truncate text-xs text-[#5B6474]" title={v ?? ''}>{v ?? '-'}</span> },
+                                { title: 'IP', dataIndex: 'ip_address', key: 'ip_address', render: (v: string) => <span className="font-mono text-xs text-[#5B6B82]">{v ?? '-'}</span> },
+                                { title: 'Perangkat', dataIndex: 'user_agent', key: 'user_agent', render: (v: string) => <span className="block max-w-72 truncate text-xs text-[#5B6B82]" title={v ?? ''}>{v ?? '-'}</span> },
                             ]}
                         />
                     </div>
@@ -336,7 +408,7 @@ export default function AuditTrailIndex({
 
             {tab === 'approvals' && approvalHistories && (
                 <>
-                    <div className="overflow-x-auto rounded-2xl border border-[#E3E8F0] bg-white">
+                    <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white">
                         <Table
                             rowKey="id"
                             size="small"
@@ -344,13 +416,13 @@ export default function AuditTrailIndex({
                             dataSource={approvalHistories.data}
                             locale={{ emptyText: 'Belum ada riwayat persetujuan.' }}
                             columns={[
-                                { title: 'Waktu', dataIndex: 'decision_timestamp', key: 'decision_timestamp', render: (v: string) => <span className="whitespace-nowrap text-xs text-[#5B6474]">{v ? formatDateTime(v) : '-'}</span> },
+                                { title: 'Waktu', dataIndex: 'decision_timestamp', key: 'decision_timestamp', render: (v: string) => <span className="whitespace-nowrap text-xs text-[#5B6B82]">{v ? formatDateTime(v) : '-'}</span> },
                                 { title: 'Tipe', dataIndex: 'type', key: 'type', render: (v: string) => <Badge tone="info">{v}</Badge> },
-                                { title: 'Data Terkait', dataIndex: 'reference', key: 'reference', render: (v: string, r: any) => <Link href={r.link ?? '#'} className="font-medium text-[#111827] hover:text-[#BA0C2F]">{v}</Link> },
-                                { title: 'Lingkup', dataIndex: 'scope', key: 'scope', render: (v: string) => <span className="text-xs text-[#5B6474]">{v}</span> },
+                                { title: 'Data Terkait', dataIndex: 'reference', key: 'reference', render: (v: string, r: any) => <Link href={r.link ?? '#'} className="font-medium text-[#0F172A] hover:text-[#1D4E9E]">{v}</Link> },
+                                { title: 'Lingkup', dataIndex: 'scope', key: 'scope', render: (v: string) => <span className="text-xs text-[#5B6B82]">{v}</span> },
                                 { title: 'Keputusan', dataIndex: 'status', key: 'status', render: (v: string) => <Badge tone={STATUS_TONES[v] ?? 'neutral'}>{v}</Badge> },
-                                { title: 'Pemberi Keputusan', dataIndex: 'approver', key: 'approver', render: (v: string) => <span className="font-medium text-[#111827]">{v ?? '-'}</span> },
-                                { title: 'Catatan', dataIndex: 'comments', key: 'comments', render: (v: string) => <span className="block max-w-72 text-xs text-[#5B6474]">{v ?? '-'}</span> },
+                                { title: 'Pemberi Keputusan', dataIndex: 'approver', key: 'approver', render: (v: string) => <span className="font-medium text-[#0F172A]">{v ?? '-'}</span> },
+                                { title: 'Catatan', dataIndex: 'comments', key: 'comments', render: (v: string) => <span className="block max-w-72 text-xs text-[#5B6B82]">{v ?? '-'}</span> },
                             ]}
                         />
                     </div>
@@ -360,24 +432,24 @@ export default function AuditTrailIndex({
 
             {tab === 'batch' && batchExports && (
                 <>
-                    <div className="mb-3 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] px-4 py-3 text-xs text-[#5B6474]">
-                        Batch export/download hanya dapat dilakukan oleh akun Developer. Setiap aktivitas tercatat di sini dan pada jejak audit Developer.
+                    <div className="mb-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs text-[#5B6B82]">
+                        Ekspor/unduh batch hanya dapat dilakukan oleh akun Developer. Setiap aktivitas tercatat di sini dan pada jejak audit Developer.
                     </div>
-                    <div className="overflow-x-auto rounded-2xl border border-[#E3E8F0] bg-white">
+                    <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white">
                         <Table
                             rowKey="id"
                             size="small"
                             pagination={false}
                             dataSource={batchExports.data}
-                            locale={{ emptyText: 'Belum ada aktivitas batch export.' }}
+                            locale={{ emptyText: 'Belum ada aktivitas ekspor batch.' }}
                             columns={[
-                                { title: 'Waktu', dataIndex: 'created_at', key: 'created_at', render: (v: string) => <span className="whitespace-nowrap text-xs text-[#5B6474]">{formatDateTime(v)}</span> },
-                                { title: 'Developer', dataIndex: 'user_name', key: 'user_name', render: (v: string) => <span className="font-medium text-[#111827]">{v}</span> },
+                                { title: 'Waktu', dataIndex: 'created_at', key: 'created_at', render: (v: string) => <span className="whitespace-nowrap text-xs text-[#5B6B82]">{formatDateTime(v)}</span> },
+                                { title: 'Developer', dataIndex: 'user_name', key: 'user_name', render: (v: string) => <span className="font-medium text-[#0F172A]">{v}</span> },
                                 { title: 'Jenis', dataIndex: 'type', key: 'type', render: (v: string) => <Badge tone="warning">{v}</Badge> },
                                 { title: 'Format', dataIndex: 'format', key: 'format', render: (v: string) => <span className="font-mono text-xs uppercase">{v}</span> },
                                 { title: 'Jumlah Item', dataIndex: 'item_count', key: 'item_count', render: (v: number) => <span className="tabular-nums">{v}</span> },
-                                { title: 'Nama Berkas', dataIndex: 'file_name', key: 'file_name', render: (v: string) => <span className="font-mono text-xs text-[#5B6474]">{v ?? '-'}</span> },
-                                { title: 'Parameter', dataIndex: 'params', key: 'params', render: (v: any) => <span className="block max-w-72 truncate font-mono text-[11px] text-[#5B6474]" title={JSON.stringify(v)}>{JSON.stringify(v)}</span> },
+                                { title: 'Nama Berkas', dataIndex: 'file_name', key: 'file_name', render: (v: string) => <span className="font-mono text-xs text-[#5B6B82]">{v ?? '-'}</span> },
+                                { title: 'Parameter', dataIndex: 'params', key: 'params', render: (v: any) => <span className="block max-w-72 truncate font-mono text-[11px] text-[#5B6B82]" title={JSON.stringify(v)}>{JSON.stringify(v)}</span> },
                             ]}
                         />
                     </div>
@@ -387,7 +459,7 @@ export default function AuditTrailIndex({
 
             {tab === 'accounts' && accountChanges && (
                 <>
-                    <div className="overflow-x-auto rounded-2xl border border-[#E3E8F0] bg-white">
+                    <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white">
                         <Table
                             rowKey="id"
                             size="small"
@@ -395,10 +467,10 @@ export default function AuditTrailIndex({
                             dataSource={accountChanges.data}
                             locale={{ emptyText: 'Belum ada pengajuan perubahan akun.' }}
                             columns={[
-                                { title: 'Diajukan', dataIndex: 'created_at', key: 'created_at', render: (v: string) => <span className="whitespace-nowrap text-xs text-[#5B6474]">{formatDateTime(v)}</span> },
-                                { title: 'Akun', key: 'user', render: (_: any, r: any) => <div><p className="font-medium text-[#111827]">{r.user_name}</p><p className="text-xs text-[#5B6474]">{r.user_email}</p></div> },
-                                { title: 'Perubahan', key: 'change', render: (_: any, r: any) => <span className="text-sm text-[#111827]"><Badge tone="info">{r.type_label}</Badge> {r.old_value ?? '-'} → {r.new_value ?? '-'}</span> },
-                                { title: 'Alasan', dataIndex: 'reason', key: 'reason', render: (v: string) => <span className="block max-w-64 text-xs text-[#5B6474]">{v}</span> },
+                                { title: 'Diajukan', dataIndex: 'created_at', key: 'created_at', render: (v: string) => <span className="whitespace-nowrap text-xs text-[#5B6B82]">{formatDateTime(v)}</span> },
+                                { title: 'Akun', key: 'user', render: (_: any, r: any) => <div><p className="font-medium text-[#0F172A]">{r.user_name}</p><p className="text-xs text-[#5B6B82]">{r.user_email}</p></div> },
+                                { title: 'Perubahan', key: 'change', render: (_: any, r: any) => <span className="text-sm text-[#0F172A]"><Badge tone="info">{r.type_label}</Badge> {r.old_value ?? '-'} → {r.new_value ?? '-'}</span> },
+                                { title: 'Alasan', dataIndex: 'reason', key: 'reason', render: (v: string) => <span className="block max-w-64 text-xs text-[#5B6B82]">{v}</span> },
                                 { title: 'Status', dataIndex: 'status', key: 'status', render: (v: string) => <Badge tone={STATUS_TONES[v] ?? 'neutral'}>{v}</Badge> },
                                 { title: 'Diajukan Oleh', dataIndex: 'requested_by', key: 'requested_by', render: (v: string) => <span className="text-xs">{v ?? '-'}</span> },
                                 { title: 'Ditinjau Oleh', dataIndex: 'reviewed_by', key: 'reviewed_by', render: (v: string, r: any) => <span className="text-xs">{v ?? '-'}{r.reviewed_at ? ` · ${formatDateTime(r.reviewed_at)}` : ''}</span> },
@@ -412,53 +484,53 @@ export default function AuditTrailIndex({
             <Drawer
                 open={detail !== null}
                 onClose={() => setDetail(null)}
-                width="min(720px, 100vw)"
+                size="min(720px, 100vw)"
                 title={
                     <div className="flex items-center gap-2">
-                        <History size={16} className="text-[#BA0C2F]" />
-                        <span className="text-[15px] font-semibold text-[#111827]">Detail Perubahan</span>
+                        <History size={16} className="text-[#1D4E9E]" />
+                        <span className="text-[15px] font-semibold text-[#0F172A]">Detail Perubahan</span>
                     </div>
                 }
             >
                 {detail && (
                     <div className="space-y-5">
-                        <div className="rounded-xl border border-[#E3E8F0] bg-[#F5F7FA] p-4">
+                        <div className="rounded-xl border border-[#E2E8F0] bg-[#F3F6FA] p-4">
                             <div className="flex flex-wrap items-center gap-2">
-                                <Badge tone={ACTION_TONES[detail.action] ?? 'info'}>{detail.action}</Badge>
-                                <span className="font-mono text-xs text-[#5B6474]">{detail.entity_type}#{detail.entity_id}</span>
-                                <span className="ms-auto font-mono text-xs text-[#5B6474]">{formatDateTime(detail.timestamp)}</span>
+                                <Badge tone={ACTION_TONES[detail.action] ?? 'info'}>{actionLabel(detail.action)}</Badge>
+                                <span className="font-mono text-xs text-[#5B6B82]">{entityLabel(detail.entity_type, detail.entity_id)}</span>
+                                <span className="ms-auto font-mono text-xs text-[#5B6B82]">{formatDateTime(detail.timestamp)}</span>
                             </div>
-                            <p className="mt-2 text-sm font-medium text-[#111827]">{detail.change_summary ?? '-'}</p>
-                            <div className="mt-2 grid grid-cols-1 gap-1.5 text-xs text-[#5B6474] sm:grid-cols-2">
-                                <span>Pengguna: <span className="font-medium text-[#111827]">{detail.user_name}</span></span>
-                                <span>IP: <span className="font-mono text-[#111827]">{detail.ip_address ?? '-'}</span></span>
+                            <p className="mt-2 text-sm font-medium text-[#0F172A]">{detail.change_summary ?? '-'}</p>
+                            <div className="mt-2 grid grid-cols-1 gap-1.5 text-xs text-[#5B6B82] sm:grid-cols-2">
+                                <span>Pengguna: <span className="font-medium text-[#0F172A]">{detail.user_name}</span></span>
+                                <span>IP: <span className="font-mono text-[#0F172A]">{detail.ip_address ?? '-'}</span></span>
                                 <span className="sm:col-span-2">Alasan: <span className="italic">{detail.reason ?? '-'}</span></span>
                             </div>
                         </div>
 
                         {changes.length === 0 ? (
-                            <div className="rounded-xl border border-dashed border-[#E3E8F0] bg-white p-6 text-center text-sm text-[#5B6474]">
-                                Log ini tidak menyimpan rincian kolom sebelum–sesudah.
+                            <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-white p-6 text-center text-sm text-[#5B6B82]">
+                                Log ini tidak menyimpan rincian kolom sebelum dan sesudah.
                             </div>
                         ) : (
-                            <div className="overflow-hidden rounded-xl border border-[#E3E8F0]">
+                            <div className="overflow-hidden rounded-xl border border-[#E2E8F0]">
                                 <table className="w-full text-left text-sm">
                                     <thead>
-                                        <tr className="border-b border-[#E3E8F0] bg-[#F5F7FA] text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                                        <tr className="border-b border-[#E2E8F0] bg-[#F3F6FA] text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">
                                             <th className="px-3 py-2 font-medium">Kolom</th>
                                             <th className="px-3 py-2 font-medium">Sebelum</th>
                                             <th className="w-6 px-1 py-2" />
                                             <th className="px-3 py-2 font-medium">Sesudah</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-[#E3E8F0]">
+                                    <tbody className="divide-y divide-[#E2E8F0]">
                                         {changes.map((row) => (
                                             <tr key={row.key} className="align-top">
-                                                <td className="px-3 py-2 font-mono text-[11px] text-[#111827]">{row.key}</td>
+                                                <td className="px-3 py-2 font-mono text-[11px] text-[#0F172A]">{row.key}</td>
                                                 <td className="px-3 py-2">
-                                                    <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[#BA0C2F]">{display(row.before)}</pre>
+                                                    <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[#1D4E9E]">{display(row.before)}</pre>
                                                 </td>
-                                                <td className="px-1 py-2 text-[#5B6474]"><ArrowRight size={12} /></td>
+                                                <td className="px-1 py-2 text-[#5B6B82]"><ArrowRight size={12} /></td>
                                                 <td className="px-3 py-2">
                                                     <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[#15803D]">{display(row.after)}</pre>
                                                 </td>

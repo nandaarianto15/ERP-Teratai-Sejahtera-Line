@@ -2,6 +2,7 @@ import Badge, { type BadgeTone } from '@/Components/ui/Badge';
 import Card from '@/Components/ui/Card';
 import ConfirmModal from '@/Components/ui/ConfirmModal';
 import EmptyState from '@/Components/ui/EmptyState';
+import FilterPanel, { FilterField } from '@/Components/ui/FilterPanel';
 import Modal from '@/Components/Modal';
 import FormErrors from '@/Components/FormErrors';
 import PriceInput from '@/Components/PriceInput';
@@ -14,7 +15,7 @@ import { classNames, formatDate, formatRupiah } from '@/lib/format';
 import { type PageProps } from '@/types';
 import { useSync } from '@/lib/sync/SyncProvider';
 import { Head, router, useForm } from '@inertiajs/react';
-import { AlertTriangle, Briefcase, CalendarDays, CheckCircle2, Clock, FileText, GraduationCap, Pencil, Plus, Printer, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, Briefcase, CalendarDays, CheckCircle2, ChevronDown, Clock, FileText, GraduationCap, Pencil, Plus, Printer, Search, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { Button, Checkbox, Col, Divider, Form, Input, InputNumber, Row, Select as AntSelect, Table, Tag } from 'antd';
 import { FormEvent, useState } from 'react';
 
@@ -115,6 +116,8 @@ export default function HrIndex({
     const [confirmDel, setConfirmDel] = useState<{ url: string; label: string } | null>(null);
     const [busy, setBusy] = useState(false);
     const [printVessel, setPrintVessel] = useState('');
+    const [search, setSearch] = useState('');
+    const [expandedCrew, setExpandedCrew] = useState<number | null>(null);
 
     const crewForm = useForm({
         name: '', kode_nik: '', nik: '', birth_place: '', birth_date: '', gender: 'L', phone: '', npwp: '',
@@ -430,14 +433,14 @@ export default function HrIndex({
             title: 'Nama', dataIndex: 'name', key: 'name',
             render: (v: string, r: any) => (
                 <div>
-                    <span className="font-medium text-[#111827]">{v}</span>
+                    <span className="font-medium text-[#0F172A]">{v}</span>
                     <div className="mt-1"><Badge tone={r.employment_type === 'PKWTT' ? 'success' : 'info'}>{r.employment_type ?? 'PKWTT'}</Badge></div>
                 </div>
             ),
         },
-        { title: 'Jabatan', dataIndex: 'position', key: 'position', render: (v: string) => <span className="text-[#5B6474]">{v}</span> },
-        { title: 'Departemen', dataIndex: 'department', key: 'department', render: (v: string) => <span className="text-[#5B6474]">{v}</span> },
-        { title: 'Masuk', dataIndex: 'join_date', key: 'join_date', render: (v: string) => <span className="text-[#5B6474]">{formatDate(v)}</span> },
+        { title: 'Jabatan', dataIndex: 'position', key: 'position', render: (v: string) => <span className="text-[#5B6B82]">{v}</span> },
+        { title: 'Departemen', dataIndex: 'department', key: 'department', render: (v: string) => <span className="text-[#5B6B82]">{v}</span> },
+        { title: 'Masuk', dataIndex: 'join_date', key: 'join_date', render: (v: string) => <span className="text-[#5B6B82]">{formatDate(v)}</span> },
         { title: 'Pokok', dataIndex: 'base_salary', key: 'base_salary', render: (v: any) => <span className="tabular-nums">{formatRupiah(v)}</span> },
         { title: 'Tunjangan', dataIndex: 'allowances', key: 'allowances', render: (v: any) => <span className="tabular-nums">{formatRupiah(v)}</span> },
         {
@@ -527,12 +530,33 @@ export default function HrIndex({
         }] : []),
     ];
 
+    // ===== Pencarian lintas tab SDM (ABK, karyawan, cuti, training, surat) =====
+    const searchTerm = search.trim().toLowerCase();
+    const hit = (...parts: unknown[]) => parts.some((p) => String(p ?? '').toLowerCase().includes(searchTerm));
+    const filteredCrews = (crews ?? []).filter((c: any) => !searchTerm || hit(
+        c.name, c.nik, c.kode_nik, c.rank, c.rank_label, c.status, c.employment_type,
+        ...(c.assignments ?? []).map((a: any) => `${a.vessel_name} ${a.role}`),
+        ...(c.certificates ?? []).map((ct: any) => `${ct.cert_type} ${ct.number}`),
+    ));
+    const filteredEmployees = (employees ?? []).filter((e: any) => !searchTerm || hit(e.name, e.nik, e.position, e.department, e.status, e.employment_type, e.phone, e.email));
+    const filteredLeaves = leaveRequests.filter((l: any) => !searchTerm || hit(l.employee_name, l.type, l.status, l.note));
+    const filteredTrainings = trainings.filter((t: any) => !searchTerm || hit(t.title, t.provider, t.status, ...(t.participant_names ?? [])));
+    const filteredLetters = letters.filter((l: any) => !searchTerm || hit(l.employee_name, l.jenis, l.doc_no, l.contract_no));
+    const tabSearchMeta: Record<string, { placeholder: string; shown: number; total: number; unit: string }> = {
+        abk: { placeholder: 'Cari nama, jabatan, kapal, atau sertifikat…', shown: filteredCrews.length, total: (crews ?? []).length, unit: 'awak' },
+        karyawan: { placeholder: 'Cari nama, jabatan, atau departemen…', shown: filteredEmployees.length, total: (employees ?? []).length, unit: 'karyawan' },
+        cuti: { placeholder: 'Cari nama pekerja, tipe cuti, atau status…', shown: filteredLeaves.length, total: leaveRequests.length, unit: 'pengajuan' },
+        training: { placeholder: 'Cari judul atau penyelenggara training…', shown: filteredTrainings.length, total: trainings.length, unit: 'training' },
+        letters: { placeholder: 'Cari nama pekerja, jenis, atau nomor surat…', shown: filteredLetters.length, total: letters.length, unit: 'surat' },
+    };
+    const searchMeta = tabSearchMeta[tab];
+
     return (
         <AuthenticatedLayout>
             <Head title="SDM & Karyawan" />
 
             <PageHeader
-                eyebrow="People & Crewing"
+                eyebrow="SDM & Kru Kapal"
                 title="SDM & Karyawan"
                 description="Roster ABK (penempatan per kapal + sertifikat ber-masa berlaku → ikut Reminder) dan karyawan kantor. Payroll di menu Keuangan."
                 metrics={[
@@ -608,8 +632,37 @@ export default function HrIndex({
             <TabNav
                 tabs={tabs}
                 active={tab}
-                onChange={(key) => router.get('/sdm', { tab: key }, { preserveState: true })}
+                onChange={(key) => { setSearch(''); router.get('/sdm', { tab: key }, { preserveState: true }); }}
             />
+
+            {searchMeta && (
+                <FilterPanel
+                    className="-mt-2"
+                    title="Cari Data SDM"
+                    hint="Pencarian berlaku pada tab yang sedang dibuka"
+                    activeCount={searchTerm ? 1 : 0}
+                    onReset={() => setSearch('')}
+                >
+                    <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                        <FilterField label="Kata kunci">
+                            <Input
+                                allowClear
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                prefix={<Search size={15} className="text-[#8796AA]" />}
+                                placeholder={searchMeta.placeholder}
+                                className="w-full"
+                                aria-label="Cari data SDM"
+                            />
+                        </FilterField>
+                        <p className="text-xs text-[#5B6B82] sm:pb-2.5 sm:text-right">
+                            {searchTerm
+                                ? `${searchMeta.shown} dari ${searchMeta.total} ${searchMeta.unit} cocok`
+                                : `${searchMeta.total} ${searchMeta.unit}`}
+                        </p>
+                    </div>
+                </FilterPanel>
+            )}
 
             {tab === 'hor' && horAccess && (
                 <div className="space-y-4">
@@ -619,7 +672,7 @@ export default function HrIndex({
                     >
                         <div className="flex flex-wrap items-end gap-3">
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Awak</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Awak</label>
                                 <AntSelect
                                     value={horFilter.crew_id || undefined}
                                     onChange={(v) => setHorFilter((f) => ({ ...f, crew_id: v ?? '' }))}
@@ -630,7 +683,7 @@ export default function HrIndex({
                                 />
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-[#5B6474]">Bulan</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Bulan</label>
                                 <Input
                                     type="month"
                                     value={horFilter.month}
@@ -651,14 +704,14 @@ export default function HrIndex({
 
                         <Row gutter={12} className="mt-4">
                             {[
-                                { label: 'Hari tercatat', value: String(horStats.recorded), color: '#111827' },
+                                { label: 'Hari tercatat', value: String(horStats.recorded), color: '#0F172A' },
                                 { label: 'Patuh WLR', value: String(horStats.compliant), color: '#15803D' },
-                                { label: 'Langgar', value: String(horStats.violations), color: horStats.violations > 0 ? '#BA0C2F' : '#5B6474' },
-                                { label: 'Rata² istirahat', value: `${horStats.avgRest} jam`, color: '#111827' },
+                                { label: 'Langgar', value: String(horStats.violations), color: horStats.violations > 0 ? '#1D4E9E' : '#5B6B82' },
+                                { label: 'Rata² istirahat', value: `${horStats.avgRest} jam`, color: '#0F172A' },
                             ].map((s) => (
                                 <Col key={s.label} xs={12} lg={6}>
-                                    <div className="rounded-lg px-3 py-2" style={{ background: '#F5F7FA' }}>
-                                        <div className="text-xs text-[#5B6474]">{s.label}</div>
+                                    <div className="rounded-lg px-3 py-2" style={{ background: '#F3F6FA' }}>
+                                        <div className="text-xs text-[#5B6B82]">{s.label}</div>
                                         <div className="text-lg font-semibold" style={{ color: s.color }}>{s.value}</div>
                                     </div>
                                 </Col>
@@ -671,16 +724,16 @@ export default function HrIndex({
                             <Row gutter={[8, 8]}>
                                 {horWeeks.map((w) => (
                                     <Col key={w.label} xs={24} sm={12} lg={6}>
-                                        <div className="rounded-lg border border-[#E3E8F0] px-3 py-2">
+                                        <div className="rounded-lg border border-[#E2E8F0] px-3 py-2">
                                             <div className="flex items-center justify-between">
-                                                <span className="text-sm font-medium text-[#111827]">{w.label}</span>
+                                                <span className="text-sm font-medium text-[#0F172A]">{w.label}</span>
                                                 {w.ok ? (
                                                     <Badge tone="success"><CheckCircle2 size={11} /> Patuh</Badge>
                                                 ) : (
                                                     <Badge tone="danger"><AlertTriangle size={11} /> {w.complete ? 'Langgar' : 'Belum lengkap'}</Badge>
                                                 )}
                                             </div>
-                                            <div className="mt-1 text-xs text-[#5B6474]">{w.range} · {w.restH} jam {w.complete ? '' : `(${w.restH}/77)`}</div>
+                                            <div className="mt-1 text-xs text-[#5B6B82]">{w.range} · {w.restH} jam {w.complete ? '' : `(${w.restH}/77)`}</div>
                                         </div>
                                     </Col>
                                 ))}
@@ -708,10 +761,10 @@ export default function HrIndex({
                                 pagination={false}
                                 size="small"
                                 scroll={{ x: 700 }}
-                                rowClassName={() => 'hover:bg-[#F5F7FA]'}
+                                rowClassName={() => 'hover:bg-[#F3F6FA]'}
                             />
                         )}
-                        <p className="mt-3 text-xs text-[#5B6474]">
+                        <p className="mt-3 text-xs text-[#5B6B82]">
                             Hari tanpa catatan berarti belum dilaporkan awak. Cetak register bulanan lewat tombol di atas untuk berkas inspeksi PSC.
                         </p>
                     </Card>
@@ -727,22 +780,24 @@ export default function HrIndex({
                     >
                         {leaveRequests.length === 0 ? (
                             <EmptyState icon={CalendarDays} title="Belum ada pengajuan cuti / izin" description="Klik Ajukan Cuti / Izin untuk mencatat cuti tahunan, sakit, izin, melahirkan, cuti besar, atau unpaid." />
+                        ) : filteredLeaves.length === 0 ? (
+                            <EmptyState icon={CalendarDays} title="Tidak ada pengajuan yang cocok" description="Ubah kata kunci pencarian atau kosongkan kolom cari." />
                         ) : (
                             <div className="overflow-x-auto">
                                 <Table
-                                    dataSource={leaveRequests}
+                                    dataSource={filteredLeaves}
                                     rowKey="id"
                                     size="small"
-                                    pagination={leaveRequests.length > 12 ? { pageSize: 12, showSizeChanger: false } : false}
+                                    pagination={filteredLeaves.length > 12 ? { pageSize: 12, showSizeChanger: false } : false}
                                     scroll={{ x: 1080 }}
                                     columns={[
-                                        { title: 'Pekerja', key: 'emp', render: (_: any, l: any) => <div><p className="font-medium text-[#111827]">{l.employee_name}</p><p className="text-xs text-[#5B6474]">{l.employee_type === 'abk' ? 'ABK / Awak Kapal' : 'Karyawan Kantor'}</p></div> },
+                                        { title: 'Pekerja', key: 'emp', render: (_: any, l: any) => <div><p className="font-medium text-[#0F172A]">{l.employee_name}</p><p className="text-xs text-[#5B6B82]">{l.employee_type === 'abk' ? 'ABK / Awak Kapal' : 'Karyawan Kantor'}</p></div> },
                                         { title: 'Tipe', dataIndex: 'type', key: 'type', render: (v: string) => <Badge tone={v === 'Tahunan' ? 'info' : v === 'Sakit' ? 'warning' : v === 'Unpaid' ? 'danger' : 'neutral'}>{v}</Badge> },
-                                        { title: 'Tanggal', key: 'range', render: (_: any, l: any) => <span className="text-xs text-[#5B6474]">{formatDate(l.from_date)} s/d {formatDate(l.to_date)}</span> },
+                                        { title: 'Tanggal', key: 'range', render: (_: any, l: any) => <span className="text-xs text-[#5B6B82]">{formatDate(l.from_date)} s/d {formatDate(l.to_date)}</span> },
                                         { title: 'Hari', dataIndex: 'days', key: 'days', align: 'center' as const, render: (v: number) => <span className="font-semibold tabular-nums">{v}</span> },
                                         { title: 'Status', dataIndex: 'status', key: 'status', render: (v: string) => <Badge tone={v === 'Disetujui' ? 'success' : v === 'Disetujui Atasan' ? 'info' : v === 'Ditolak' ? 'danger' : 'warning'}>{v}</Badge> },
-                                        { title: 'Keterangan', dataIndex: 'note', key: 'note', render: (v: string) => <span className="text-xs text-[#5B6474]">{v || '-'}</span> },
-                                        { title: 'Persetujuan', key: 'approval', render: (_: any, l: any) => <span className="text-xs text-[#5B6474]">{l.supervisor_approved_by ? `Atasan: ${l.supervisor_approved_by} (${formatDate(l.supervisor_approved_at)})` : ''}{l.approved_by ? `${l.supervisor_approved_by ? ' · ' : ''}HRD: ${l.approved_by} (${formatDate(l.approved_at)})` : ''}{!l.supervisor_approved_by && !l.approved_by ? '-' : ''}</span> },
+                                        { title: 'Keterangan', dataIndex: 'note', key: 'note', render: (v: string) => <span className="text-xs text-[#5B6B82]">{v || '-'}</span> },
+                                        { title: 'Persetujuan', key: 'approval', render: (_: any, l: any) => <span className="text-xs text-[#5B6B82]">{l.supervisor_approved_by ? `Atasan: ${l.supervisor_approved_by} (${formatDate(l.supervisor_approved_at)})` : ''}{l.approved_by ? `${l.supervisor_approved_by ? ' · ' : ''}HRD: ${l.approved_by} (${formatDate(l.approved_at)})` : ''}{!l.supervisor_approved_by && !l.approved_by ? '-' : ''}</span> },
                                         {
                                             title: 'Aksi', key: 'actions', align: 'right' as const,
                                             render: (_: any, l: any) => canManage && (
@@ -772,19 +827,21 @@ export default function HrIndex({
                     >
                         {trainings.length === 0 ? (
                             <EmptyState icon={GraduationCap} title="Belum ada training" description="Jadwalkan training untuk ABK maupun karyawan kantor." />
+                        ) : filteredTrainings.length === 0 ? (
+                            <EmptyState icon={GraduationCap} title="Tidak ada training yang cocok" description="Ubah kata kunci pencarian atau kosongkan kolom cari." />
                         ) : (
                             <div className="overflow-x-auto">
                                 <Table
-                                    dataSource={trainings}
+                                    dataSource={filteredTrainings}
                                     rowKey="id"
                                     size="small"
-                                    pagination={trainings.length > 12 ? { pageSize: 12, showSizeChanger: false } : false}
+                                    pagination={filteredTrainings.length > 12 ? { pageSize: 12, showSizeChanger: false } : false}
                                     scroll={{ x: 880 }}
                                     columns={[
-                                        { title: 'Judul', dataIndex: 'title', key: 'title', render: (v: string) => <span className="font-medium text-[#111827]">{v}</span> },
+                                        { title: 'Judul', dataIndex: 'title', key: 'title', render: (v: string) => <span className="font-medium text-[#0F172A]">{v}</span> },
                                         { title: 'Tanggal', dataIndex: 'date', key: 'date', render: (v: string) => formatDate(v) },
-                                        { title: 'Penyelenggara', dataIndex: 'provider', key: 'provider', render: (v: string) => <span className="text-[#5B6474]">{v || '-'}</span> },
-                                        { title: 'Peserta', key: 'participants', render: (_: any, t: any) => <span className="text-xs text-[#5B6474]">{(t.participant_names ?? []).join(', ') || '-'}</span> },
+                                        { title: 'Penyelenggara', dataIndex: 'provider', key: 'provider', render: (v: string) => <span className="text-[#5B6B82]">{v || '-'}</span> },
+                                        { title: 'Peserta', key: 'participants', render: (_: any, t: any) => <span className="text-xs text-[#5B6B82]">{(t.participant_names ?? []).join(', ') || '-'}</span> },
                                         { title: 'Status', dataIndex: 'status', key: 'status', render: (v: string) => <Badge tone={v === 'Selesai' ? 'success' : v === 'Dibatalkan' ? 'danger' : 'info'}>{v}</Badge> },
                                         {
                                             title: 'Aksi', key: 'actions', align: 'right' as const,
@@ -817,20 +874,22 @@ export default function HrIndex({
                     >
                         {letters.length === 0 ? (
                             <EmptyState icon={FileText} title="Belum ada surat SDM" description="Terbitkan surat kontrak atau surat ketenagakerjaan lainnya." />
+                        ) : filteredLetters.length === 0 ? (
+                            <EmptyState icon={FileText} title="Tidak ada surat yang cocok" description="Ubah kata kunci pencarian atau kosongkan kolom cari." />
                         ) : (
                             <div className="overflow-x-auto">
                                 <Table
-                                    dataSource={letters}
+                                    dataSource={filteredLetters}
                                     rowKey="id"
                                     size="small"
-                                    pagination={letters.length > 12 ? { pageSize: 12, showSizeChanger: false } : false}
+                                    pagination={filteredLetters.length > 12 ? { pageSize: 12, showSizeChanger: false } : false}
                                     scroll={{ x: 920 }}
                                     columns={[
-                                        { title: 'Pekerja', dataIndex: 'employee_name', key: 'employee', render: (v: string) => <span className="font-medium text-[#111827]">{v}</span> },
+                                        { title: 'Pekerja', dataIndex: 'employee_name', key: 'employee', render: (v: string) => <span className="font-medium text-[#0F172A]">{v}</span> },
                                         { title: 'Jenis', dataIndex: 'jenis', key: 'jenis', render: (v: string) => <Badge tone={v.includes('PHK') ? 'danger' : v.startsWith('SP') ? 'warning' : v.includes('Kontrak') ? 'info' : 'neutral'}>{v}</Badge> },
                                         { title: 'Tanggal', dataIndex: 'tanggal', key: 'tanggal', render: (v: string) => formatDate(v) },
-                                        { title: 'No. Surat / Kontrak', key: 'no', render: (_: any, l: any) => <span className="font-mono text-xs text-[#5B6474]">{[l.doc_no, l.contract_no].filter(Boolean).join(' · ') || '-'}</span> },
-                                        { title: 'Masa Kontrak', key: 'masa', render: (_: any, l: any) => l.contract_start || l.contract_end ? <span className="text-xs text-[#5B6474]">{l.contract_start ? formatDate(l.contract_start) : '-'} s/d {l.contract_end ? formatDate(l.contract_end) : '-'}</span> : '-' },
+                                        { title: 'No. Surat / Kontrak', key: 'no', render: (_: any, l: any) => <span className="font-mono text-xs text-[#5B6B82]">{[l.doc_no, l.contract_no].filter(Boolean).join(' · ') || '-'}</span> },
+                                        { title: 'Masa Kontrak', key: 'masa', render: (_: any, l: any) => l.contract_start || l.contract_end ? <span className="text-xs text-[#5B6B82]">{l.contract_start ? formatDate(l.contract_start) : '-'} s/d {l.contract_end ? formatDate(l.contract_end) : '-'}</span> : '-' },
                                         {
                                             title: 'Aksi', key: 'actions', align: 'right' as const,
                                             render: (_: any, l: any) => canManage && (
@@ -850,188 +909,298 @@ export default function HrIndex({
                 <>
                     {(crews ?? []).length === 0 ? (
                         <EmptyState icon={Users} title="Belum ada ABK" description="Daftarkan awak kapal beserta penempatan & sertifikat." />
+                    ) : filteredCrews.length === 0 ? (
+                        <EmptyState icon={Users} title="Tidak ada awak yang cocok" description="Ubah kata kunci pencarian atau kosongkan kolom cari." />
                     ) : (
-                        <div className="space-y-4">
-                            {(crews ?? []).map((c) => (
-                                <div key={c.id} id={`record-crew-${c.id}`}>
-                                <Card
-                                    title={c.name}
-                                    description={`${c.rank_label ?? RANKS.find((r) => r[0] === c.rank)?.[1] ?? c.rank} · ${c.employment_type ?? 'PKWT'} · ${c.status} · Gaji pokok ${formatRupiah(c.base_salary)}`}
-                                    actions={
-                                        <div className="flex gap-2">
-                                            <SecondaryButton
-                                                onClick={() => {
-                                                    setEditCrew(c);
-                                                    editCrewForm.setData({
-                                                        name: c.name, kode_nik: c.kode_nik ?? '', nik: c.nik ?? '', birth_place: c.birth_place ?? '',
-                                                        birth_date: c.birth_date ? String(c.birth_date).slice(0, 10) : '',
-                                                        gender: c.gender ?? 'L', phone: c.phone ?? '', npwp: c.npwp ?? '',
-                                                        seafarer_code: c.seafarer_code ?? '', sccw: c.sccw ?? '', no_pkl: c.no_pkl ?? '',
-                                                        joined_on: c.joined_on ? String(c.joined_on).slice(0, 10) : '',
-                                                        rank: c.rank, base_salary: String(c.base_salary), status: c.status,
-                                                        allowances: String(c.allowances ?? 0),
-                                                        employment_type: c.employment_type ?? 'PKWT',
-                                                        ptkp_status: c.ptkp_status ?? 'TK/0', dependents: String(c.dependents ?? 0),
-                                                        contract_end: c.contract_end ? String(c.contract_end).slice(0, 10) : '',
-                                                        wage_type: c.wage_type ?? 'Bulanan',
-                                                        marital: c.marital ?? 'TK', education: c.education ?? 'SMA/SMK',
-                                                        work_start: c.work_start ?? '', work_end: c.work_end ?? '',
-                                                    });
-                                                    setModal('editCrew');
-                                                }}
-                                            >
-                                                Edit ABK
-                                            </SecondaryButton>
-                                            <Button
-                                                danger
-                                                onClick={() => setConfirmDel({ url: `/sdm/abk/${c.id}`, label: `ABK ${c.name}` })}
-                                            >
-                                                Hapus
-                                            </Button>
-                                            <SecondaryButton
-                                                onClick={() => { setCertCrewId(c.id); setModal('cert'); }}
-                                                icon={<ShieldCheck size={13} />}
-                                            >
-                                                Tambah Sertifikat
-                                            </SecondaryButton>
-                                        </div>
-                                    }
-                                >
-                                    <Row gutter={20}>
-                                        <Col xs={24} lg={12}>
-                                            <div className="mb-1.5 flex items-center justify-between">
-                                                <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Penempatan</p>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => { setAddAssignmentCrewId(c.id); assignmentForm.setData('crew_id', String(c.id)); assignmentForm.setData('role', c.rank); setModal('addAssignment'); }}
-                                                    className="btn btn-secondary btn-sm"
-                                                >
-                                                    + Tambah
-                                                </button>
-                                            </div>
-                                            {c.assignments.length === 0 ? (
-                                                <p className="text-sm text-[#5B6474]">Belum ditempatkan.</p>
-                                            ) : (
-                                                <div className="space-y-1">
-                                                    {c.assignments.map((a: any, i: number) => (
-                                                        <div key={i} className="flex items-center justify-between rounded-lg border border-[#E3E8F0] px-3 py-1.5">
-                                                            <span className="text-[#111827]">{a.vessel_name}</span>
-                                                            <span className="text-xs text-[#5B6474]">
-                                                                {a.role} · {formatDate(a.start_date)} → {formatDate(a.end_date)}
-                                                            </span>
-                                                            <Badge tone={a.status === 'aktif' ? 'success' : 'neutral'}>{a.status}</Badge>
-                                                            <span className="flex gap-2 text-xs font-medium">
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => {
-                                                                        setEditAssignment(a);
-                                                                        editAssignmentForm.setData({
-                                                                            vessel_id: String((vessels ?? []).find((v: any) => v.vessel_name === a.vessel_name)?.id ?? ''),
-                                                                            role: a.role,
-                                                                            start_date: String(a.start_date).slice(0, 10),
-                                                                            end_date: a.end_date ? String(a.end_date).slice(0, 10) : '',
-                                                                            status: a.status,
-                                                                        });
-                                                                        setModal('editAssignment');
-                                                                    }}
-                                                                    className="btn btn-secondary btn-sm"
-                                                                >
-                                                                    Edit
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => setConfirmDel({ url: `/sdm/penempatan/${a.id}`, label: `penempatan ${a.vessel_name} - ${c.name}` })}
-                                                                    className="btn btn-secondary btn-sm"
-                                                                >
-                                                                    Lepas
-                                                                </button>
-                                                            </span>
+                        <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                            <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.9fr)_auto] items-center gap-4 border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#5B6B82] lg:grid">
+                                <span>Awak Kapal</span>
+                                <span>Penempatan Saat Ini</span>
+                                <span>Sertifikat</span>
+                                <span className="text-right">Aksi</span>
+                            </div>
+                            <div className="divide-y divide-[#EEF2F7]">
+                                {filteredCrews.map((c: any) => {
+                                    const open = expandedCrew === c.id;
+                                    const assignments = c.assignments ?? [];
+                                    const activeAssignments = assignments.filter((a: any) => a.status === 'aktif');
+                                    const shownAssignments = activeAssignments.length > 0 ? activeAssignments : assignments.slice(0, 1);
+                                    const certs = c.certificates ?? [];
+                                    const validDays = certs
+                                        .map((ct: any) => ct.days_left)
+                                        .filter((d: any) => d !== null && d !== undefined);
+                                    const soonest = validDays.length > 0 ? Math.min(...validDays) : null;
+                                    const rankLabel = c.rank_label ?? RANKS.find((r) => r[0] === c.rank)?.[1] ?? c.rank;
+                                    return (
+                                        <div key={c.id} id={`record-crew-${c.id}`}>
+                                            <div className="grid grid-cols-1 items-center gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.9fr)_auto] lg:gap-4">
+                                                <div className="flex min-w-0 items-start gap-3">
+                                                    <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#F3F6FA] text-[12px] font-bold text-[#1D4E9E]">
+                                                        {String(c.name ?? '?').split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase()}
+                                                    </span>
+                                                    <div className="min-w-0">
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <p className="truncate text-sm font-semibold text-[#0F172A]">{c.name}</p>
+                                                            <Badge tone={(c.status ?? 'aktif') === 'aktif' ? 'success' : 'neutral'}>{c.status ?? 'aktif'}</Badge>
                                                         </div>
-                                                    ))}
+                                                        <p className="mt-0.5 truncate text-xs text-[#5B6B82]">
+                                                            {rankLabel} · {c.employment_type ?? 'PKWT'} · Gaji pokok {formatRupiah(c.base_salary)}
+                                                        </p>
+                                                        <p className="mt-0.5 truncate text-[11px] text-[#8796AA]">
+                                                            NIK {c.nik || '-'} · HP {c.phone || '-'}
+                                                        </p>
+                                                    </div>
                                                 </div>
-                                            )}
-                                            <p className="mt-3 text-xs text-[#5B6474]">
-                                                NIK: {c.nik ?? '-'} · {c.birth_place ?? '-'}, {formatDate(c.birth_date)} · HP: {c.phone ?? '-'}
-                                            </p>
-                                        </Col>
-                                        <Col xs={24} lg={12}>
-                                            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Sertifikat & Kesehatan</p>
-                                            {c.certificates.length === 0 ? (
-                                                <p className="text-sm text-[#5B6474]">Belum ada sertifikat.</p>
-                                            ) : (
-                                                <div className="space-y-1.5">
-                                                    {c.certificates.map((cert: any) => {
-                                                        const tone: BadgeTone = cert.days_left === null
-                                                            ? 'neutral'
-                                                            : cert.days_left < 0
-                                                              ? 'danger'
-                                                              : cert.days_left <= 30
-                                                                ? 'warning'
-                                                                : 'success';
-                                                        return (
-                                                            <div key={cert.id} id={`record-cert-${cert.id}`} className="flex items-center justify-between rounded-lg border border-[#E3E8F0] px-3 py-1.5 text-sm">
-                                                                <span className="text-[#111827]">
-                                                                    {CERT_TYPES.find((t) => t[0] === cert.cert_type)?.[1] ?? cert.cert_type}
-                                                                    <span className="ms-1.5 text-xs text-[#5B6474]">{cert.number}</span>
-                                                                </span>
-                                                                <Badge tone={tone}>
-                                                                    {cert.days_left === null
-                                                                        ? 'Tanpa masa berlaku'
-                                                                        : cert.days_left < 0
-                                                                          ? `Kedaluwarsa ${Math.abs(cert.days_left)} hr`
-                                                                          : `${cert.days_left} hr lagi`}
-                                                                </Badge>
-                                                                <span className="flex gap-2 text-xs font-medium">
+
+                                                <div className="min-w-0">
+                                                    <p className="mb-1 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#5B6B82] lg:hidden">Penempatan</p>
+                                                    {shownAssignments.length === 0 ? (
+                                                        <span className="text-xs text-[#8796AA]">Belum ditempatkan</span>
+                                                    ) : (
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <span className="inline-flex items-center rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-xs font-medium text-[#0F172A]">
+                                                                {shownAssignments[0].vessel_name}
+                                                            </span>
+                                                            <span className="text-[11px] text-[#5B6B82]">{shownAssignments[0].role}</span>
+                                                            {activeAssignments.length > 1 && (
+                                                                <span className="text-[11px] text-[#8796AA]">+{activeAssignments.length - 1} lainnya</span>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                <div className="min-w-0">
+                                                    <p className="mb-1 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#5B6B82] lg:hidden">Sertifikat</p>
+                                                    {certs.length === 0 ? (
+                                                        <span className="text-xs text-[#8796AA]">Belum ada sertifikat</span>
+                                                    ) : (
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <span className="text-xs font-medium text-[#0F172A]">{certs.length} sertifikat</span>
+                                                            {soonest !== null && (
+                                                                soonest < 0 ? (
+                                                                    <Badge tone="danger">{Math.abs(soonest)} hr kedaluwarsa</Badge>
+                                                                ) : soonest <= 30 ? (
+                                                                    <Badge tone="warning">{soonest} hr lagi</Badge>
+                                                                ) : (
+                                                                    <Badge tone="success">Berlaku</Badge>
+                                                                )
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setExpandedCrew(open ? null : c.id)}
+                                                        aria-expanded={open}
+                                                        className="btn btn-secondary btn-sm"
+                                                    >
+                                                        {open ? 'Tutup' : 'Detail'}
+                                                        <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+                                                    </button>
+                                                    <SecondaryButton
+                                                        size="small"
+                                                        onClick={() => {
+                                                            setEditCrew(c);
+                                                            editCrewForm.setData({
+                                                                name: c.name, kode_nik: c.kode_nik ?? '', nik: c.nik ?? '', birth_place: c.birth_place ?? '',
+                                                                birth_date: c.birth_date ? String(c.birth_date).slice(0, 10) : '',
+                                                                gender: c.gender ?? 'L', phone: c.phone ?? '', npwp: c.npwp ?? '',
+                                                                seafarer_code: c.seafarer_code ?? '', sccw: c.sccw ?? '', no_pkl: c.no_pkl ?? '',
+                                                                joined_on: c.joined_on ? String(c.joined_on).slice(0, 10) : '',
+                                                                rank: c.rank, base_salary: String(c.base_salary), status: c.status,
+                                                                allowances: String(c.allowances ?? 0),
+                                                                employment_type: c.employment_type ?? 'PKWT',
+                                                                ptkp_status: c.ptkp_status ?? 'TK/0', dependents: String(c.dependents ?? 0),
+                                                                contract_end: c.contract_end ? String(c.contract_end).slice(0, 10) : '',
+                                                                wage_type: c.wage_type ?? 'Bulanan',
+                                                                marital: c.marital ?? 'TK', education: c.education ?? 'SMA/SMK',
+                                                                work_start: c.work_start ?? '', work_end: c.work_end ?? '',
+                                                            });
+                                                            setModal('editCrew');
+                                                        }}
+                                                    >
+                                                        Edit
+                                                    </SecondaryButton>
+                                                    <SecondaryButton
+                                                        size="small"
+                                                        onClick={() => { setCertCrewId(c.id); setModal('cert'); }}
+                                                        icon={<ShieldCheck size={13} />}
+                                                    >
+                                                        Sertifikat
+                                                    </SecondaryButton>
+                                                </div>
+                                            </div>
+
+                                            {open && (
+                                                <div className="border-t border-[#EEF2F7] bg-[#F8FAFC] px-4 py-4 sm:px-5">
+                                                    <Row gutter={[16, 16]}>
+                                                        <Col xs={24} lg={12}>
+                                                            <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4">
+                                                                <div className="mb-3 flex items-center justify-between gap-2">
+                                                                    <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Penempatan</p>
                                                                     <button
                                                                         type="button"
-                                                                        onClick={() => {
-                                                                            setEditCert({ crewId: c.id, cert });
-                                                                            editCertForm.setData({
-                                                                                cert_type: cert.cert_type,
-                                                                                number: cert.number ?? '',
-                                                                                issued_at: cert.issued_at ? String(cert.issued_at).slice(0, 10) : '',
-                                                                                has_expiry: Boolean(cert.has_expiry),
-                                                                                expiry_date: cert.expiry_date ? String(cert.expiry_date).slice(0, 10) : '',
-                                                                            });
-                                                                            setModal('editCert');
-                                                                        }}
+                                                                        onClick={() => { setAddAssignmentCrewId(c.id); assignmentForm.setData('crew_id', String(c.id)); assignmentForm.setData('role', c.rank); setModal('addAssignment'); }}
                                                                         className="btn btn-secondary btn-sm"
                                                                     >
-                                                                        Edit
+                                                                        + Tambah
                                                                     </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => setConfirmDel({ url: `/sdm/abk/${c.id}/sertifikat/${cert.id}`, label: `sertifikat ${cert.cert_type} milik ${c.name}` })}
-                                                                        className="btn btn-secondary btn-sm"
-                                                                    >
-                                                                        Hapus
-                                                                    </button>
-                                                                </span>
+                                                                </div>
+                                                                {assignments.length === 0 ? (
+                                                                    <p className="text-sm text-[#5B6B82]">Belum ditempatkan.</p>
+                                                                ) : (
+                                                                    <div className="space-y-2">
+                                                                        {assignments.map((a: any, i: number) => (
+                                                                            <div key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] px-3 py-2">
+                                                                                <div className="min-w-0">
+                                                                                    <p className="truncate text-sm font-medium text-[#0F172A]">{a.vessel_name}</p>
+                                                                                    <p className="text-xs text-[#5B6B82]">{a.role} · {formatDate(a.start_date)} → {formatDate(a.end_date)}</p>
+                                                                                </div>
+                                                                                <div className="flex items-center gap-1.5">
+                                                                                    <Badge tone={a.status === 'aktif' ? 'success' : 'neutral'}>{a.status}</Badge>
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() => {
+                                                                                            setEditAssignment(a);
+                                                                                            editAssignmentForm.setData({
+                                                                                                vessel_id: String((vessels ?? []).find((v: any) => v.vessel_name === a.vessel_name)?.id ?? ''),
+                                                                                                role: a.role,
+                                                                                                start_date: String(a.start_date).slice(0, 10),
+                                                                                                end_date: a.end_date ? String(a.end_date).slice(0, 10) : '',
+                                                                                                status: a.status,
+                                                                                            });
+                                                                                            setModal('editAssignment');
+                                                                                        }}
+                                                                                        className="btn btn-secondary btn-sm"
+                                                                                    >
+                                                                                        Edit
+                                                                                    </button>
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() => setConfirmDel({ url: `/sdm/penempatan/${a.id}`, label: `penempatan ${a.vessel_name} - ${c.name}` })}
+                                                                                        className="btn btn-secondary btn-sm"
+                                                                                    >
+                                                                                        Lepas
+                                                                                    </button>
+                                                                                </div>
+                                                                            </div>
+                                                                        ))}
+                                                                    </div>
+                                                                )}
                                                             </div>
-                                                        );
-                                                    })}
+                                                        </Col>
+                                                        <Col xs={24} lg={12}>
+                                                            <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4">
+                                                                <div className="mb-3 flex items-center justify-between gap-2">
+                                                                    <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Sertifikat & Kesehatan</p>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => { setCertCrewId(c.id); setModal('cert'); }}
+                                                                        className="btn btn-secondary btn-sm"
+                                                                    >
+                                                                        + Tambah
+                                                                    </button>
+                                                                </div>
+                                                                {certs.length === 0 ? (
+                                                                    <p className="text-sm text-[#5B6B82]">Belum ada sertifikat.</p>
+                                                                ) : (
+                                                                    <div className="space-y-2">
+                                                                        {certs.map((cert: any) => {
+                                                                            const tone: BadgeTone = cert.days_left === null
+                                                                                ? 'neutral'
+                                                                                : cert.days_left < 0
+                                                                                  ? 'danger'
+                                                                                  : cert.days_left <= 30
+                                                                                    ? 'warning'
+                                                                                    : 'success';
+                                                                            return (
+                                                                                <div key={cert.id} id={`record-cert-${cert.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm">
+                                                                                    <div className="min-w-0">
+                                                                                        <p className="truncate text-[#0F172A]">
+                                                                                            {CERT_TYPES.find((t) => t[0] === cert.cert_type)?.[1] ?? cert.cert_type}
+                                                                                        </p>
+                                                                                        <p className="text-[11px] text-[#5B6B82]">
+                                                                                            {cert.number || '-'} · s/d {cert.expiry_date ? formatDate(cert.expiry_date) : 'tanpa batas'}
+                                                                                        </p>
+                                                                                    </div>
+                                                                                    <div className="flex items-center gap-1.5">
+                                                                                        <Badge tone={tone}>
+                                                                                            {cert.days_left === null
+                                                                                                ? 'Tanpa masa berlaku'
+                                                                                                : cert.days_left < 0
+                                                                                                  ? `Kedaluwarsa ${Math.abs(cert.days_left)} hr`
+                                                                                                  : `${cert.days_left} hr lagi`}
+                                                                                        </Badge>
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            onClick={() => {
+                                                                                                setEditCert({ crewId: c.id, cert });
+                                                                                                editCertForm.setData({
+                                                                                                    cert_type: cert.cert_type,
+                                                                                                    number: cert.number ?? '',
+                                                                                                    issued_at: cert.issued_at ? String(cert.issued_at).slice(0, 10) : '',
+                                                                                                    has_expiry: Boolean(cert.has_expiry),
+                                                                                                    expiry_date: cert.expiry_date ? String(cert.expiry_date).slice(0, 10) : '',
+                                                                                                });
+                                                                                                setModal('editCert');
+                                                                                            }}
+                                                                                            className="btn btn-secondary btn-sm"
+                                                                                        >
+                                                                                            Edit
+                                                                                        </button>
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            onClick={() => setConfirmDel({ url: `/sdm/abk/${c.id}/sertifikat/${cert.id}`, label: `sertifikat ${cert.cert_type} milik ${c.name}` })}
+                                                                                            className="btn btn-secondary btn-sm"
+                                                                                        >
+                                                                                            Hapus
+                                                                                        </button>
+                                                                                    </div>
+                                                                                </div>
+                                                                            );
+                                                                        })}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        </Col>
+                                                    </Row>
+                                                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                                                        <p className="text-xs text-[#5B6B82]">
+                                                            NIK: {c.nik ?? '-'} · {c.birth_place ?? '-'}, {formatDate(c.birth_date)} · HP: {c.phone ?? '-'}
+                                                        </p>
+                                                        <Button danger size="small" onClick={() => setConfirmDel({ url: `/sdm/abk/${c.id}`, label: `ABK ${c.name}` })}>
+                                                            Hapus ABK
+                                                        </Button>
+                                                    </div>
                                                 </div>
                                             )}
-                                        </Col>
-                                    </Row>
-                                </Card>
-                                </div>
-                            ))}
+                                        </div>
+                                    );
+                                })}
+                            </div>
                         </div>
                     )}
                 </>
             )}
 
             {tab === 'karyawan' && (
-                <Table
-                    dataSource={employees ?? []}
-                    columns={employeeColumns}
-                    rowKey="id"
-                    pagination={false}
-                    size="small"
-                    scroll={{ x: 900 }}
-                    rowClassName={() => 'hover:bg-[#F5F7FA]'}
-                />
+                (employees ?? []).length === 0 ? (
+                    <EmptyState icon={Briefcase} title="Belum ada karyawan kantor" description="Tambahkan data karyawan kantor untuk perhitungan payroll." />
+                ) : filteredEmployees.length === 0 ? (
+                    <EmptyState icon={Briefcase} title="Tidak ada karyawan yang cocok" description="Ubah kata kunci pencarian atau kosongkan kolom cari." />
+                ) : (
+                    <Table
+                        dataSource={filteredEmployees}
+                        columns={employeeColumns}
+                        rowKey="id"
+                        pagination={filteredEmployees.length > 15 ? { pageSize: 15, showSizeChanger: false } : false}
+                        size="small"
+                        scroll={{ x: 900 }}
+                        rowClassName={() => 'hover:bg-[#F3F6FA]'}
+                    />
+                )
             )}
 
             <Modal
@@ -1051,23 +1220,23 @@ export default function HrIndex({
                     <FormErrors errors={crewForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Nama *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Nama *</label>
                             <Input value={crewForm.data.name} onChange={(e) => crewForm.setData('name', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">NIK</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">NIK</label>
                             <Input value={crewForm.data.nik} onChange={(e) => crewForm.setData('nik', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tempat Lahir</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tempat Lahir</label>
                             <Input value={crewForm.data.birth_place} onChange={(e) => crewForm.setData('birth_place', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal Lahir</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal Lahir</label>
                             <Input type="date" value={crewForm.data.birth_date} onChange={(e) => crewForm.setData('birth_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Gender</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Gender</label>
                             <AntSelect
                                 value={crewForm.data.gender}
                                 onChange={(v) => crewForm.setData('gender', v)}
@@ -1076,35 +1245,35 @@ export default function HrIndex({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">HP</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">HP</label>
                             <Input value={crewForm.data.phone} onChange={(e) => crewForm.setData('phone', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">NPWP</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">NPWP</label>
                             <Input value={crewForm.data.npwp} onChange={(e) => crewForm.setData('npwp', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Kode NIK Internal</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kode NIK Internal</label>
                             <Input value={crewForm.data.kode_nik} onChange={(e) => crewForm.setData('kode_nik', e.target.value)} placeholder="020107" />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Kode Pelaut</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kode Pelaut</label>
                             <Input value={crewForm.data.seafarer_code} onChange={(e) => crewForm.setData('seafarer_code', e.target.value)} placeholder="6201297511" />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">SCCW / Sert. Utama</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">SCCW / Sert. Utama</label>
                             <Input value={crewForm.data.sccw} onChange={(e) => crewForm.setData('sccw', e.target.value)} placeholder="ANT IV M / RATINGS" />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">No PKL</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">No PKL</label>
                             <Input value={crewForm.data.no_pkl} onChange={(e) => crewForm.setData('no_pkl', e.target.value)} placeholder="0107/BT-MI/S.ya/IV/2024" />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal Masuk</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal Masuk</label>
                             <Input type="date" value={crewForm.data.joined_on} onChange={(e) => crewForm.setData('joined_on', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jabatan Pelayaran *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jabatan Pelayaran *</label>
                             <AntSelect
                                 value={crewForm.data.rank}
                                 onChange={(v) => crewForm.setData('rank', v)}
@@ -1113,48 +1282,48 @@ export default function HrIndex({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Gaji Pokok *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Gaji Pokok *</label>
                             <PriceInput value={crewForm.data.base_salary} onChange={(e) => crewForm.setData('base_salary', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tunjangan</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tunjangan</label>
                             <PriceInput value={crewForm.data.allowances} onChange={(e) => crewForm.setData('allowances', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Status Hubungan Kerja</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Status Hubungan Kerja</label>
                             <AntSelect value={crewForm.data.employment_type} onChange={(v) => crewForm.setData('employment_type', v)} style={{ width: '100%' }} options={[{ value: 'PKWT', label: 'PKWT (Kontrak)' }, { value: 'PKWTT', label: 'PKWTT (Tetap)' }]} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Status PTKP</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Status PTKP</label>
                             <AntSelect value={crewForm.data.ptkp_status} onChange={(v) => crewForm.setData('ptkp_status', v)} style={{ width: '100%' }} options={['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'].map((s) => ({ value: s, label: s }))} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggungan</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggungan</label>
                             <Input type="number" min="0" max="10" value={crewForm.data.dependents} onChange={(e) => crewForm.setData('dependents', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tipe Upah</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tipe Upah</label>
                             <AntSelect value={crewForm.data.wage_type} onChange={(v) => crewForm.setData('wage_type', v)} style={{ width: '100%' }} options={[{ value: 'Bulanan', label: 'Bulanan' }, { value: 'Harian', label: 'Harian' }]} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Kontrak Berakhir</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kontrak Berakhir</label>
                             <Input type="date" value={crewForm.data.contract_end} onChange={(e) => crewForm.setData('contract_end', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Pendidikan</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Pendidikan</label>
                             <Input value={crewForm.data.education} onChange={(e) => crewForm.setData('education', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jam Kerja Khusus - Mulai</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jam Kerja Khusus - Mulai</label>
                             <Input type="time" value={crewForm.data.work_start} onChange={(e) => crewForm.setData('work_start', e.target.value)} />
-                            <p className="mt-1 text-[11px] text-[#5B6474]">Kosongkan untuk mengikuti jam kerja umum absensi.</p>
+                            <p className="mt-1 text-[11px] text-[#5B6B82]">Kosongkan untuk mengikuti jam kerja umum absensi.</p>
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jam Kerja Khusus - Selesai</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jam Kerja Khusus - Selesai</label>
                             <Input type="time" value={crewForm.data.work_end} onChange={(e) => crewForm.setData('work_end', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Penempatan Awal</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Penempatan Awal</label>
                             <AntSelect
                                 value={crewForm.data.vessel_id || undefined}
                                 onChange={(v) => crewForm.setData('vessel_id', v ?? '')}
@@ -1165,7 +1334,7 @@ export default function HrIndex({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Status</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Status</label>
                             <AntSelect
                                 value={crewForm.data.status}
                                 onChange={(v) => crewForm.setData('status', v)}
@@ -1198,7 +1367,7 @@ export default function HrIndex({
                     <FormErrors errors={certForm.errors} />
                     <div className="space-y-4">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jenis *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jenis *</label>
                             <AntSelect
                                 value={certForm.data.cert_type}
                                 onChange={(v) => certForm.setData('cert_type', v)}
@@ -1207,11 +1376,11 @@ export default function HrIndex({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Nomor</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Nomor</label>
                             <Input value={certForm.data.number} onChange={(e) => certForm.setData('number', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal Terbit</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal Terbit</label>
                             <Input type="date" value={certForm.data.issued_at} onChange={(e) => certForm.setData('issued_at', e.target.value)} />
                         </div>
                         <Checkbox checked={certForm.data.has_expiry} onChange={(e) => certForm.setData('has_expiry', e.target.checked)}>
@@ -1219,7 +1388,7 @@ export default function HrIndex({
                         </Checkbox>
                         {certForm.data.has_expiry && (
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Berlaku s/d *</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Berlaku s/d *</label>
                                 <Input type="date" value={certForm.data.expiry_date} onChange={(e) => certForm.setData('expiry_date', e.target.value)} />
                             </div>
                         )}
@@ -1244,64 +1413,64 @@ export default function HrIndex({
                     <FormErrors errors={employeeForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Nama *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Nama *</label>
                             <Input value={employeeForm.data.name} onChange={(e) => employeeForm.setData('name', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jabatan *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jabatan *</label>
                             <Input value={employeeForm.data.position} onChange={(e) => employeeForm.setData('position', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Departemen</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Departemen</label>
                             <Input value={employeeForm.data.department} onChange={(e) => employeeForm.setData('department', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal Masuk</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal Masuk</label>
                             <Input type="date" value={employeeForm.data.join_date} onChange={(e) => employeeForm.setData('join_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Gaji Pokok *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Gaji Pokok *</label>
                             <PriceInput value={employeeForm.data.base_salary} onChange={(e) => employeeForm.setData('base_salary', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tunjangan</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tunjangan</label>
                             <PriceInput value={employeeForm.data.allowances} onChange={(e) => employeeForm.setData('allowances', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Status Hubungan Kerja</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Status Hubungan Kerja</label>
                             <AntSelect value={employeeForm.data.employment_type} onChange={(v) => employeeForm.setData('employment_type', v)} style={{ width: '100%' }} options={[{ value: 'PKWT', label: 'PKWT (Kontrak)' }, { value: 'PKWTT', label: 'PKWTT (Tetap)' }]} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Status PTKP</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Status PTKP</label>
                             <AntSelect value={employeeForm.data.ptkp_status} onChange={(v) => employeeForm.setData('ptkp_status', v)} style={{ width: '100%' }} options={['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'].map((s) => ({ value: s, label: s }))} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggungan</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggungan</label>
                             <Input type="number" min="0" max="10" value={employeeForm.data.dependents} onChange={(e) => employeeForm.setData('dependents', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tipe Upah</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tipe Upah</label>
                             <AntSelect value={employeeForm.data.wage_type} onChange={(v) => employeeForm.setData('wage_type', v)} style={{ width: '100%' }} options={[{ value: 'Bulanan', label: 'Bulanan' }, { value: 'Harian', label: 'Harian' }]} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Kontrak Berakhir</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kontrak Berakhir</label>
                             <Input type="date" value={employeeForm.data.contract_end} onChange={(e) => employeeForm.setData('contract_end', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal Lahir</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal Lahir</label>
                             <Input type="date" value={employeeForm.data.birth_date} onChange={(e) => employeeForm.setData('birth_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">No. HP</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">No. HP</label>
                             <Input value={employeeForm.data.phone} onChange={(e) => employeeForm.setData('phone', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jam Kerja Khusus - Mulai</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jam Kerja Khusus - Mulai</label>
                             <Input type="time" value={employeeForm.data.work_start} onChange={(e) => employeeForm.setData('work_start', e.target.value)} />
-                            <p className="mt-1 text-[11px] text-[#5B6474]">Kosongkan untuk mengikuti jam kerja umum absensi.</p>
+                            <p className="mt-1 text-[11px] text-[#5B6B82]">Kosongkan untuk mengikuti jam kerja umum absensi.</p>
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jam Kerja Khusus - Selesai</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jam Kerja Khusus - Selesai</label>
                             <Input type="time" value={employeeForm.data.work_end} onChange={(e) => employeeForm.setData('work_end', e.target.value)} />
                         </div>
                     </div>
@@ -1324,23 +1493,23 @@ export default function HrIndex({
                     <FormErrors errors={editCrewForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Nama *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Nama *</label>
                             <Input value={editCrewForm.data.name} onChange={(e) => editCrewForm.setData('name', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">NIK</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">NIK</label>
                             <Input value={editCrewForm.data.nik} onChange={(e) => editCrewForm.setData('nik', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tempat Lahir</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tempat Lahir</label>
                             <Input value={editCrewForm.data.birth_place} onChange={(e) => editCrewForm.setData('birth_place', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal Lahir</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal Lahir</label>
                             <Input type="date" value={editCrewForm.data.birth_date} onChange={(e) => editCrewForm.setData('birth_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Gender</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Gender</label>
                             <AntSelect
                                 value={editCrewForm.data.gender}
                                 onChange={(v) => editCrewForm.setData('gender', v)}
@@ -1349,35 +1518,35 @@ export default function HrIndex({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">HP</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">HP</label>
                             <Input value={editCrewForm.data.phone} onChange={(e) => editCrewForm.setData('phone', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">NPWP</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">NPWP</label>
                             <Input value={editCrewForm.data.npwp} onChange={(e) => editCrewForm.setData('npwp', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Kode NIK Internal</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kode NIK Internal</label>
                             <Input value={editCrewForm.data.kode_nik} onChange={(e) => editCrewForm.setData('kode_nik', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Kode Pelaut</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kode Pelaut</label>
                             <Input value={editCrewForm.data.seafarer_code} onChange={(e) => editCrewForm.setData('seafarer_code', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">SCCW / Sert. Utama</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">SCCW / Sert. Utama</label>
                             <Input value={editCrewForm.data.sccw} onChange={(e) => editCrewForm.setData('sccw', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">No PKL</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">No PKL</label>
                             <Input value={editCrewForm.data.no_pkl} onChange={(e) => editCrewForm.setData('no_pkl', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal Masuk</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal Masuk</label>
                             <Input type="date" value={editCrewForm.data.joined_on} onChange={(e) => editCrewForm.setData('joined_on', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jabatan *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jabatan *</label>
                             <AntSelect
                                 value={editCrewForm.data.rank}
                                 onChange={(v) => editCrewForm.setData('rank', v)}
@@ -1386,48 +1555,48 @@ export default function HrIndex({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Gaji Pokok *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Gaji Pokok *</label>
                             <PriceInput value={editCrewForm.data.base_salary} onChange={(e) => editCrewForm.setData('base_salary', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tunjangan</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tunjangan</label>
                             <PriceInput value={editCrewForm.data.allowances} onChange={(e) => editCrewForm.setData('allowances', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Status Hubungan Kerja</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Status Hubungan Kerja</label>
                             <AntSelect value={editCrewForm.data.employment_type} onChange={(v) => editCrewForm.setData('employment_type', v)} style={{ width: '100%' }} options={[{ value: 'PKWT', label: 'PKWT (Kontrak)' }, { value: 'PKWTT', label: 'PKWTT (Tetap)' }]} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Status PTKP</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Status PTKP</label>
                             <AntSelect value={editCrewForm.data.ptkp_status} onChange={(v) => editCrewForm.setData('ptkp_status', v)} style={{ width: '100%' }} options={['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'].map((s) => ({ value: s, label: s }))} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggungan</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggungan</label>
                             <Input type="number" min="0" max="10" value={editCrewForm.data.dependents} onChange={(e) => editCrewForm.setData('dependents', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tipe Upah</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tipe Upah</label>
                             <AntSelect value={editCrewForm.data.wage_type} onChange={(v) => editCrewForm.setData('wage_type', v)} style={{ width: '100%' }} options={[{ value: 'Bulanan', label: 'Bulanan' }, { value: 'Harian', label: 'Harian' }]} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Kontrak Berakhir</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kontrak Berakhir</label>
                             <Input type="date" value={editCrewForm.data.contract_end} onChange={(e) => editCrewForm.setData('contract_end', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Pendidikan</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Pendidikan</label>
                             <Input value={editCrewForm.data.education} onChange={(e) => editCrewForm.setData('education', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jam Kerja Khusus - Mulai</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jam Kerja Khusus - Mulai</label>
                             <Input type="time" value={editCrewForm.data.work_start} onChange={(e) => editCrewForm.setData('work_start', e.target.value)} />
-                            <p className="mt-1 text-[11px] text-[#5B6474]">Kosongkan untuk mengikuti jam kerja umum absensi.</p>
+                            <p className="mt-1 text-[11px] text-[#5B6B82]">Kosongkan untuk mengikuti jam kerja umum absensi.</p>
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jam Kerja Khusus - Selesai</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jam Kerja Khusus - Selesai</label>
                             <Input type="time" value={editCrewForm.data.work_end} onChange={(e) => editCrewForm.setData('work_end', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Status</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Status</label>
                             <AntSelect
                                 value={editCrewForm.data.status}
                                 onChange={(v) => editCrewForm.setData('status', v)}
@@ -1459,7 +1628,7 @@ export default function HrIndex({
                     <FormErrors errors={editCertForm.errors} />
                     <div className="space-y-4">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jenis *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jenis *</label>
                             <AntSelect
                                 value={editCertForm.data.cert_type}
                                 onChange={(v) => editCertForm.setData('cert_type', v)}
@@ -1468,11 +1637,11 @@ export default function HrIndex({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Nomor</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Nomor</label>
                             <Input value={editCertForm.data.number} onChange={(e) => editCertForm.setData('number', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal Terbit</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal Terbit</label>
                             <Input type="date" value={editCertForm.data.issued_at} onChange={(e) => editCertForm.setData('issued_at', e.target.value)} />
                         </div>
                         <Checkbox checked={editCertForm.data.has_expiry} onChange={(e) => editCertForm.setData('has_expiry', e.target.checked)}>
@@ -1480,7 +1649,7 @@ export default function HrIndex({
                         </Checkbox>
                         {editCertForm.data.has_expiry && (
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Berlaku s/d *</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Berlaku s/d *</label>
                                 <Input type="date" value={editCertForm.data.expiry_date} onChange={(e) => editCertForm.setData('expiry_date', e.target.value)} />
                             </div>
                         )}
@@ -1505,7 +1674,7 @@ export default function HrIndex({
                     <FormErrors errors={assignmentForm.errors} />
                     <div className="space-y-4">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Kapal *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kapal *</label>
                             <AntSelect
                                 value={assignmentForm.data.vessel_id || undefined}
                                 onChange={(v) => assignmentForm.setData('vessel_id', v ?? '')}
@@ -1515,16 +1684,16 @@ export default function HrIndex({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jabatan di Kapal *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jabatan di Kapal *</label>
                             <Input value={assignmentForm.data.role} onChange={(e) => assignmentForm.setData('role', e.target.value)} />
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Mulai *</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Mulai *</label>
                                 <Input type="date" value={assignmentForm.data.start_date} onChange={(e) => assignmentForm.setData('start_date', e.target.value)} />
                             </div>
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Selesai</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Selesai</label>
                                 <Input type="date" value={assignmentForm.data.end_date} onChange={(e) => assignmentForm.setData('end_date', e.target.value)} />
                             </div>
                         </div>
@@ -1548,7 +1717,7 @@ export default function HrIndex({
                     <FormErrors errors={editAssignmentForm.errors} />
                     <div className="space-y-4">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Kapal *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kapal *</label>
                             <AntSelect
                                 value={editAssignmentForm.data.vessel_id || undefined}
                                 onChange={(v) => editAssignmentForm.setData('vessel_id', v ?? '')}
@@ -1557,20 +1726,20 @@ export default function HrIndex({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jabatan *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jabatan *</label>
                             <Input value={editAssignmentForm.data.role} onChange={(e) => editAssignmentForm.setData('role', e.target.value)} />
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Mulai *</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Mulai *</label>
                                 <Input type="date" value={editAssignmentForm.data.start_date} onChange={(e) => editAssignmentForm.setData('start_date', e.target.value)} />
                             </div>
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Selesai</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Selesai</label>
                                 <Input type="date" value={editAssignmentForm.data.end_date} onChange={(e) => editAssignmentForm.setData('end_date', e.target.value)} />
                             </div>
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Status</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Status</label>
                                 <AntSelect
                                     value={editAssignmentForm.data.status}
                                     onChange={(v) => editAssignmentForm.setData('status', v)}
@@ -1603,68 +1772,68 @@ export default function HrIndex({
                     <FormErrors errors={editEmployeeForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Nama *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Nama *</label>
                             <Input value={editEmployeeForm.data.name} onChange={(e) => editEmployeeForm.setData('name', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jabatan *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jabatan *</label>
                             <Input value={editEmployeeForm.data.position} onChange={(e) => editEmployeeForm.setData('position', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Departemen</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Departemen</label>
                             <Input value={editEmployeeForm.data.department} onChange={(e) => editEmployeeForm.setData('department', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Masuk</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Masuk</label>
                             <Input type="date" value={editEmployeeForm.data.join_date} onChange={(e) => editEmployeeForm.setData('join_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Gaji Pokok *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Gaji Pokok *</label>
                             <PriceInput value={editEmployeeForm.data.base_salary} onChange={(e) => editEmployeeForm.setData('base_salary', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tunjangan</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tunjangan</label>
                             <PriceInput value={editEmployeeForm.data.allowances} onChange={(e) => editEmployeeForm.setData('allowances', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Status Hubungan Kerja</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Status Hubungan Kerja</label>
                             <AntSelect value={editEmployeeForm.data.employment_type} onChange={(v) => editEmployeeForm.setData('employment_type', v)} style={{ width: '100%' }} options={[{ value: 'PKWT', label: 'PKWT (Kontrak)' }, { value: 'PKWTT', label: 'PKWTT (Tetap)' }]} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Status PTKP</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Status PTKP</label>
                             <AntSelect value={editEmployeeForm.data.ptkp_status} onChange={(v) => editEmployeeForm.setData('ptkp_status', v)} style={{ width: '100%' }} options={['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'].map((s) => ({ value: s, label: s }))} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggungan</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggungan</label>
                             <Input type="number" min="0" max="10" value={editEmployeeForm.data.dependents} onChange={(e) => editEmployeeForm.setData('dependents', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tipe Upah</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tipe Upah</label>
                             <AntSelect value={editEmployeeForm.data.wage_type} onChange={(v) => editEmployeeForm.setData('wage_type', v)} style={{ width: '100%' }} options={[{ value: 'Bulanan', label: 'Bulanan' }, { value: 'Harian', label: 'Harian' }]} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Kontrak Berakhir</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kontrak Berakhir</label>
                             <Input type="date" value={editEmployeeForm.data.contract_end} onChange={(e) => editEmployeeForm.setData('contract_end', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal Lahir</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal Lahir</label>
                             <Input type="date" value={editEmployeeForm.data.birth_date} onChange={(e) => editEmployeeForm.setData('birth_date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">No. HP</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">No. HP</label>
                             <Input value={editEmployeeForm.data.phone} onChange={(e) => editEmployeeForm.setData('phone', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jam Kerja Khusus - Mulai</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jam Kerja Khusus - Mulai</label>
                             <Input type="time" value={editEmployeeForm.data.work_start} onChange={(e) => editEmployeeForm.setData('work_start', e.target.value)} />
-                            <p className="mt-1 text-[11px] text-[#5B6474]">Kosongkan untuk mengikuti jam kerja umum absensi.</p>
+                            <p className="mt-1 text-[11px] text-[#5B6B82]">Kosongkan untuk mengikuti jam kerja umum absensi.</p>
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jam Kerja Khusus - Selesai</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jam Kerja Khusus - Selesai</label>
                             <Input type="time" value={editEmployeeForm.data.work_end} onChange={(e) => editEmployeeForm.setData('work_end', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Status</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Status</label>
                             <AntSelect
                                 value={editEmployeeForm.data.status}
                                 onChange={(v) => editEmployeeForm.setData('status', v)}
@@ -1698,7 +1867,7 @@ export default function HrIndex({
                     <FormErrors errors={horForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Awak *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Awak *</label>
                             <AntSelect
                                 value={horForm.data.crew_id || undefined}
                                 onChange={(v) => horForm.setData('crew_id', v ?? '')}
@@ -1708,14 +1877,14 @@ export default function HrIndex({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal *</label>
                             <Input type="date" value={horForm.data.log_date} onChange={(e) => horForm.setData('log_date', e.target.value)} />
                         </div>
                     </div>
 
                     <div className="mt-4">
                         <div className="flex items-center justify-between gap-2">
-                            <label className="text-xs font-medium text-[#5B6474]">Blok Istirahat (WITA) *</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Blok Istirahat (WITA) *</label>
                             <button
                                 type="button"
                                 onClick={() => horForm.setData('rest_entries', [...horForm.data.rest_entries, { start: '', end: '' }])}
@@ -1733,7 +1902,7 @@ export default function HrIndex({
                                         onChange={(e) => setHorEntry(idx, 'start', e.target.value)}
                                         className="w-full"
                                     />
-                                    <span className="text-xs text-[#5B6474]">s/d</span>
+                                    <span className="text-xs text-[#5B6B82]">s/d</span>
                                     <Input
                                         type="time"
                                         value={entry.end}
@@ -1761,7 +1930,7 @@ export default function HrIndex({
                         className="mt-4 rounded-lg px-3 py-2 text-sm"
                         style={horPreview.violations.length === 0
                             ? { background: '#15803D1A', color: '#15803D' }
-                            : { background: '#BA0C2F1A', color: '#BA0C2F' }
+                            : { background: '#1D4E9E1A', color: '#1D4E9E' }
                         }
                     >
                         {horPreview.violations.length === 0 ? (
@@ -1780,7 +1949,7 @@ export default function HrIndex({
                     </div>
 
                     <div className="mt-4">
-                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Catatan (opsional)</label>
+                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Catatan (opsional)</label>
                         <Input
                             value={horForm.data.notes}
                             onChange={(e) => horForm.setData('notes', e.target.value)}
@@ -1825,7 +1994,7 @@ export default function HrIndex({
                             <>
                                 {!editLeave && (
                                     <div>
-                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Pekerja *</label>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Pekerja *</label>
                                         <AntSelect
                                             className="w-full"
                                             showSearch
@@ -1837,32 +2006,32 @@ export default function HrIndex({
                                             options={peopleOptions}
                                         />
                                         {bal && (
-                                            <p className="mt-1 text-xs text-[#5B6474]">
-                                                Saldo cuti tahunan: <b className="text-[#111827]">{bal.sisa} hari</b> (jatah {bal.jatah}, terpakai {bal.terpakai})
+                                            <p className="mt-1 text-xs text-[#5B6B82]">
+                                                Saldo cuti tahunan: <b className="text-[#0F172A]">{bal.sisa} hari</b> (jatah {bal.jatah}, terpakai {bal.terpakai})
                                             </p>
                                         )}
                                     </div>
                                 )}
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                                     <div>
-                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tipe *</label>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tipe *</label>
                                         <AntSelect className="w-full" disabled={Boolean(finalLocked)} value={leaveForm.data.type} onChange={(v) => leaveForm.setData('type', v)} options={leaveTypes.map((t: string) => ({ value: t, label: t }))} />
                                     </div>
                                     <div>
-                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Dari Tanggal *</label>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Dari Tanggal *</label>
                                         <Input type="date" disabled={Boolean(finalLocked)} value={leaveForm.data.from_date} onChange={(e) => leaveForm.setData('from_date', e.target.value)} />
                                     </div>
                                     <div>
-                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Sampai Tanggal *</label>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Sampai Tanggal *</label>
                                         <Input type="date" disabled={Boolean(finalLocked)} value={leaveForm.data.to_date} onChange={(e) => leaveForm.setData('to_date', e.target.value)} />
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Keterangan {['Sakit', 'Unpaid'].includes(leaveForm.data.type) ? '*' : ''}</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Keterangan {['Sakit', 'Unpaid'].includes(leaveForm.data.type) ? '*' : ''}</label>
                                     <Input value={leaveForm.data.note} onChange={(e) => leaveForm.setData('note', e.target.value)} placeholder="cth: Cuti tahunan / surat dokter" />
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">URL Bukti / Lampiran (opsional)</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">URL Bukti / Lampiran (opsional)</label>
                                     <Input value={leaveForm.data.file_url} onChange={(e) => leaveForm.setData('file_url', e.target.value)} placeholder="Tautan dokumen pendukung" />
                                 </div>
                             </>
@@ -1888,19 +2057,19 @@ export default function HrIndex({
                     <FormErrors errors={trainingForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Judul Training *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Judul Training *</label>
                             <Input value={trainingForm.data.title} onChange={(e) => trainingForm.setData('title', e.target.value)} placeholder="cth: Basic Safety Training" />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal *</label>
                             <Input type="date" value={trainingForm.data.date} onChange={(e) => trainingForm.setData('date', e.target.value)} />
                         </div>
                         <div className="sm:col-span-2">
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Penyelenggara</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Penyelenggara</label>
                             <Input value={trainingForm.data.provider} onChange={(e) => trainingForm.setData('provider', e.target.value)} placeholder="Opsional" />
                         </div>
                         <div className="sm:col-span-2">
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Peserta *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Peserta *</label>
                             <AntSelect
                                 className="w-full"
                                 mode="multiple"
@@ -1913,7 +2082,7 @@ export default function HrIndex({
                             />
                         </div>
                         <div className="sm:col-span-2">
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Catatan</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Catatan</label>
                             <Input value={trainingForm.data.notes} onChange={(e) => trainingForm.setData('notes', e.target.value)} placeholder="Opsional" />
                         </div>
                     </div>
@@ -1937,7 +2106,7 @@ export default function HrIndex({
                     <FormErrors errors={letterForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Pekerja *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Pekerja *</label>
                             <AntSelect
                                 className="w-full"
                                 showSearch
@@ -1949,35 +2118,35 @@ export default function HrIndex({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jenis Surat *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jenis Surat *</label>
                             <AntSelect className="w-full" value={letterForm.data.jenis} onChange={(v) => letterForm.setData('jenis', v)} options={letterTypes.map((t: string) => ({ value: t, label: t }))} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal Surat *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal Surat *</label>
                             <Input type="date" value={letterForm.data.tanggal} onChange={(e) => letterForm.setData('tanggal', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">No. Dokumen / Surat</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">No. Dokumen / Surat</label>
                             <Input value={letterForm.data.doc_no} onChange={(e) => letterForm.setData('doc_no', e.target.value)} placeholder="Opsional" />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">No. Kontrak</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">No. Kontrak</label>
                             <Input value={letterForm.data.contract_no} onChange={(e) => letterForm.setData('contract_no', e.target.value)} placeholder="Opsional" />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Mulai Kontrak</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Mulai Kontrak</label>
                                 <Input type="date" value={letterForm.data.contract_start} onChange={(e) => letterForm.setData('contract_start', e.target.value)} />
                             </div>
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Akhir Kontrak</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Akhir Kontrak</label>
                                 <Input type="date" value={letterForm.data.contract_end} onChange={(e) => letterForm.setData('contract_end', e.target.value)} />
                             </div>
                         </div>
                         <div className="sm:col-span-2">
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Isi / Catatan</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Isi / Catatan</label>
                             <textarea
-                                className="w-full rounded-md border border-[#E3E8F0] p-2 text-sm outline-none focus:border-[#111827]"
+                                className="w-full rounded-md border border-[#E2E8F0] p-2 text-sm outline-none focus:border-[#0F172A]"
                                 rows={3}
                                 value={letterForm.data.isi}
                                 onChange={(e) => letterForm.setData('isi', e.target.value)}

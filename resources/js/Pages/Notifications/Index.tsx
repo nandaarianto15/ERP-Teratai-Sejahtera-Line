@@ -46,16 +46,16 @@ const EASE = 'cubic-bezier(0.22,1,0.36,1)';
 function GroupHeader({ label, count }: { label: string; count: number }) {
     return (
         <div className="mb-2.5 flex items-center gap-2.5">
-            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5B6474]">
+            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5B6B82]">
                 {label}
             </h2>
-            <span className="rounded-full bg-[#F5F7FA] px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-[#5B6474]">
+            <span className="rounded-full bg-[#F3F6FA] px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-[#5B6B82]">
                 {count}
             </span>
             <div
                 aria-hidden="true"
                 className="h-px min-w-[1rem] flex-1"
-                style={{ background: 'linear-gradient(to right, #E3E8F0, rgba(227,232,240,0.6), transparent)' }}
+                style={{ background: 'linear-gradient(to right, #E2E8F0, rgba(227,232,240,0.6), transparent)' }}
             />
         </div>
     );
@@ -144,20 +144,20 @@ export default function NotificationsIndex({
 
     const railTone = (tone: BadgeTone): string => {
         switch (tone) {
-            case 'danger': return '#BA0C2F';
+            case 'danger': return '#C0262D';
             case 'warning': return '#B45309';
-            case 'info': return '#00205B';
+            case 'info': return '#0B223D';
             case 'success': return '#15803D';
-            default: return '#5B6474';
+            default: return '#5B6B82';
         }
     };
     const chipStyle = (tone: BadgeTone): React.CSSProperties => {
         switch (tone) {
-            case 'danger': return { background: '#BA0C2F1A', color: '#BA0C2F', border: '1px solid #BA0C2F33' };
+            case 'danger': return { background: '#C0262D1A', color: '#C0262D', border: '1px solid #C0262D33' };
             case 'warning': return { background: '#B453091A', color: '#B45309', border: '1px solid #B4530933' };
-            case 'info': return { background: '#00205B1A', color: '#00205B', border: '1px solid #00205B33' };
+            case 'info': return { background: '#0B223D1A', color: '#0B223D', border: '1px solid #0B223D33' };
             case 'success': return { background: '#15803D1A', color: '#15803D', border: '1px solid #15803D33' };
-            default: return { background: '#F5F7FA', color: '#5B6474', border: '1px solid #E3E8F0' };
+            default: return { background: '#F3F6FA', color: '#5B6B82', border: '1px solid #E2E8F0' };
         }
     };
 
@@ -182,9 +182,9 @@ export default function NotificationsIndex({
                     0%, 100% { opacity: 0.55; }
                     50% { opacity: 1; }
                 }
-                .bt-scroll { scrollbar-width: thin; scrollbar-color: rgba(17,24,39,0.22) transparent; }
+                .bt-scroll { scrollbar-width: thin; scrollbar-color: rgba(15,23,42,0.22) transparent; }
                 .bt-scroll::-webkit-scrollbar { width: 5px; }
-                .bt-scroll::-webkit-scrollbar-thumb { background: rgba(17,24,39,0.2); border-radius: 9999px; }
+                .bt-scroll::-webkit-scrollbar-thumb { background: rgba(15,23,42,0.2); border-radius: 9999px; }
                 .bt-scroll::-webkit-scrollbar-track { background: transparent; }
                 @media (prefers-reduced-motion: reduce) {
                     .bt-anim, .bt-anim * { animation: none !important; }
@@ -221,7 +221,7 @@ export default function NotificationsIndex({
                 className="bt-anim flex flex-wrap gap-2 xl:sticky xl:top-6 xl:flex-col xl:self-start"
                 style={{ animation: `bt-rise 0.45s ${EASE} 70ms both` }}
             >
-                <p className="hidden font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#5B6474] xl:mb-1 xl:block">
+                <p className="hidden font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#5B6B82] xl:mb-1 xl:block">
                     Filter
                 </p>
                 {tabs.map((t) => {
@@ -233,8 +233,8 @@ export default function NotificationsIndex({
                             href={`/notifikasi?filter=${t.key}`}
                             className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors duration-200 xl:w-full xl:justify-between"
                             style={active
-                                ? { borderColor: '#BA0C2F', background: '#BA0C2F', color: '#FFFFFF', boxShadow: '0 10px 24px -12px rgba(186,12,47,0.55)' }
-                                : { borderColor: '#E3E8F0', background: '#FFFFFF', color: '#5B6474' }
+                                ? { borderColor: '#1D4E9E', background: '#1D4E9E', color: '#FFFFFF', boxShadow: '0 10px 24px -12px rgba(29,78,158,0.55)' }
+                                : { borderColor: '#E2E8F0', background: '#FFFFFF', color: '#5B6B82' }
                             }
                         >
                             <TabIcon size={14} />
@@ -244,7 +244,7 @@ export default function NotificationsIndex({
                                     className="rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none"
                                     style={active
                                         ? { background: 'rgba(255,255,255,0.2)', color: '#FFFFFF' }
-                                        : { background: '#F5F7FA', color: '#5B6474' }
+                                        : { background: '#F3F6FA', color: '#5B6B82' }
                                     }
                                 >
                                     {t.count}
@@ -282,9 +282,9 @@ export default function NotificationsIndex({
                                                 key={n.id}
                                                 className="relative overflow-hidden rounded-xl border bg-white p-4 transition duration-200"
                                                 style={{
-                                                    borderColor: n.read_status ? '#E3E8F0' : 'rgba(186,12,47,0.3)',
-                                                    background: n.read_status ? '#FFFFFF' : 'rgba(186,12,47,0.03)',
-                                                    boxShadow: '0 1px 2px rgba(17,24,39,0.04), 0 12px 32px -24px rgba(17,24,39,0.18)',
+                                                    borderColor: n.read_status ? '#E2E8F0' : 'rgba(29,78,158,0.3)',
+                                                    background: n.read_status ? '#FFFFFF' : 'rgba(29,78,158,0.03)',
+                                                    boxShadow: '0 1px 2px rgba(15,23,42,0.04), 0 12px 32px -24px rgba(15,23,42,0.18)',
                                                 }}
                                             >
                                                 <span
@@ -304,21 +304,21 @@ export default function NotificationsIndex({
                                                     </span>
                                                     <div className="min-w-0 flex-1">
                                                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                                            <p className="text-sm font-semibold leading-snug text-[#111827]">
+                                                            <p className="text-sm font-semibold leading-snug text-[#0F172A]">
                                                                 {n.title}
                                                             </p>
                                                             <Badge tone={meta.tone}>{meta.label}</Badge>
                                                             {!n.read_status && (
-                                                                <span className="rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-white" style={{ background: '#BA0C2F' }}>
+                                                                <span className="rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-white" style={{ background: '#1D4E9E' }}>
                                                                     Baru
                                                                 </span>
                                                             )}
                                                         </div>
-                                                        <p className="mt-1 text-sm leading-relaxed text-[#5B6474]">
+                                                        <p className="mt-1 text-sm leading-relaxed text-[#5B6B82]">
                                                             {n.message}
                                                         </p>
-                                                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t pt-2.5" style={{ borderColor: '#E3E8F0' }}>
-                                                            <p className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#5B6474]">
+                                                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t pt-2.5" style={{ borderColor: '#E2E8F0' }}>
+                                                            <p className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#5B6B82]">
                                                                 <Clock size={12} />{' '}
                                                                 {formatDateTime(n.created_at)}
                                                             </p>
@@ -328,9 +328,9 @@ export default function NotificationsIndex({
                                                                         href={n.link}
                                                                         className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors duration-150"
                                                                         style={{
-                                                                            borderColor: 'rgba(186,12,47,0.25)',
-                                                                            background: 'rgba(186,12,47,0.06)',
-                                                                            color: '#BA0C2F',
+                                                                            borderColor: 'rgba(29,78,158,0.25)',
+                                                                            background: 'rgba(29,78,158,0.06)',
+                                                                            color: '#1D4E9E',
                                                                         }}
                                                                     >
                                                                         Buka <ChevronRight size={13} />
@@ -346,7 +346,7 @@ export default function NotificationsIndex({
                                                                                 { preserveScroll: true },
                                                                             )
                                                                         }
-                                                                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-medium text-[#5B6474] transition-colors duration-150 hover:bg-[#F5F7FA] hover:text-[#111827]"
+                                                                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-medium text-[#5B6B82] transition-colors duration-150 hover:bg-[#F3F6FA] hover:text-[#0F172A]"
                                                                     >
                                                                         <CheckCheck size={13} /> Tandai dibaca
                                                                     </button>
@@ -377,9 +377,9 @@ export default function NotificationsIndex({
                                     className="rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold"
                                     style={
                                         dueFilter === 'expired'
-                                            ? { background: '#BA0C2F1A', color: '#BA0C2F', border: '1px solid #BA0C2F40' }
+                                            ? { background: '#1D4E9E1A', color: '#1D4E9E', border: '1px solid #1D4E9E40' }
                                             : dueFilter === 'safe'
-                                              ? { background: '#F5F7FA', color: '#5B6474', border: '1px solid #E3E8F0' }
+                                              ? { background: '#F3F6FA', color: '#5B6B82', border: '1px solid #E2E8F0' }
                                               : { background: '#B453091A', color: '#B45309', border: '1px solid #B4530940' }
                                     }
                                 >
@@ -388,7 +388,7 @@ export default function NotificationsIndex({
                                 <Link
                                     href="/dokumen?validity=expiring_soon"
                                     className="text-xs font-medium transition-colors duration-150 hover:underline"
-                                    style={{ color: '#BA0C2F' }}
+                                    style={{ color: '#1D4E9E' }}
                                 >
                                     Kelola →
                                 </Link>
@@ -417,14 +417,14 @@ export default function NotificationsIndex({
                                                 onClick={() => setDueFilter(t.key)}
                                                 className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors duration-200"
                                                 style={active
-                                                    ? { borderColor: '#BA0C2F', background: '#BA0C2F', color: '#FFFFFF' }
-                                                    : { borderColor: '#E3E8F0', background: '#FFFFFF', color: '#5B6474' }
+                                                    ? { borderColor: '#1D4E9E', background: '#1D4E9E', color: '#FFFFFF' }
+                                                    : { borderColor: '#E2E8F0', background: '#FFFFFF', color: '#5B6B82' }
                                                 }
                                             >
                                                 {t.label}
                                                 <span
                                                     className="font-mono text-[10px] font-semibold leading-none"
-                                                    style={{ color: active ? 'rgba(255,255,255,0.75)' : '#5B6474' }}
+                                                    style={{ color: active ? 'rgba(255,255,255,0.75)' : '#5B6B82' }}
                                                 >
                                                     {dueCounts[t.key]}
                                                 </span>
@@ -433,7 +433,7 @@ export default function NotificationsIndex({
                                     })}
                                 </div>
                                 {filteredDue.length === 0 ? (
-                                    <div className="flex min-h-[6rem] items-center justify-center rounded-xl border border-dashed px-4 py-6 text-center text-xs" style={{ borderColor: '#E3E8F0', background: 'rgba(245,247,250,0.5)', color: '#5B6474' }}>
+                                    <div className="flex min-h-[6rem] items-center justify-center rounded-xl border border-dashed px-4 py-6 text-center text-xs" style={{ borderColor: '#E2E8F0', background: 'rgba(245,247,250,0.5)', color: '#5B6B82' }}>
                                         Tidak ada reminder pada kategori ini.
                                     </div>
                                 ) : (
@@ -448,22 +448,22 @@ export default function NotificationsIndex({
                                                     key={i}
                                                     className="flex items-start gap-3 rounded-xl border p-3 transition-colors duration-200"
                                                     style={expired
-                                                        ? { borderColor: 'rgba(186,12,47,0.3)', background: 'rgba(186,12,47,0.04)' }
-                                                        : { borderColor: '#E3E8F0' }
+                                                        ? { borderColor: 'rgba(29,78,158,0.3)', background: 'rgba(29,78,158,0.04)' }
+                                                        : { borderColor: '#E2E8F0' }
                                                     }
                                                 >
                                                     {days === null ? (
-                                                        <span className="mt-0.5 flex h-11 w-14 shrink-0 items-center justify-center rounded-lg text-[#5B6474]" style={{ background: '#F5F7FA', border: '1px solid #E3E8F0' }}>
+                                                        <span className="mt-0.5 flex h-11 w-14 shrink-0 items-center justify-center rounded-lg text-[#5B6B82]" style={{ background: '#F3F6FA', border: '1px solid #E2E8F0' }}>
                                                             <CalendarClock size={16} />
                                                         </span>
                                                     ) : (
                                                         <span
                                                             className="mt-0.5 flex h-11 w-14 shrink-0 flex-col items-center justify-center rounded-lg"
                                                             style={expired
-                                                                ? { background: '#BA0C2F1A', color: '#BA0C2F', border: '1px solid #BA0C2F33' }
+                                                                ? { background: '#1D4E9E1A', color: '#1D4E9E', border: '1px solid #1D4E9E33' }
                                                                 : urgent
                                                                   ? { background: '#B453091A', color: '#B45309', border: '1px solid #B4530933' }
-                                                                  : { background: '#F5F7FA', color: '#5B6474', border: '1px solid #E3E8F0' }
+                                                                  : { background: '#F3F6FA', color: '#5B6B82', border: '1px solid #E2E8F0' }
                                                             }
                                                         >
                                                             <span className="text-base font-semibold leading-none tabular-nums">
@@ -475,17 +475,17 @@ export default function NotificationsIndex({
                                                         </span>
                                                     )}
                                                     <div className="min-w-0 flex-1">
-                                                        <p className="text-sm font-medium leading-snug text-[#111827]">
+                                                        <p className="text-sm font-medium leading-snug text-[#0F172A]">
                                                             {d.message}
                                                         </p>
-                                                        <p className="mt-1 truncate font-mono text-[11px] text-[#5B6474]">
+                                                        <p className="mt-1 truncate font-mono text-[11px] text-[#5B6B82]">
                                                             berlaku s.d. {formatDate(d.expiry)}
                                                         </p>
                                                         {d.refType === 'document' && (
                                                             <Link
                                                                 href={`/dokumen/${d.refId}`}
                                                                 className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium transition-colors duration-150 hover:underline"
-                                                                style={{ color: '#BA0C2F' }}
+                                                                style={{ color: '#1D4E9E' }}
                                                             >
                                                                 Buka dokumen{' '}
                                                                 <ChevronRight size={12} />
@@ -498,16 +498,16 @@ export default function NotificationsIndex({
                                     </ul>
                                 </div>
                                 )}
-                                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t pt-3" style={{ borderColor: '#E3E8F0' }}>
-                                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t pt-3" style={{ borderColor: '#E2E8F0' }}>
+                                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">
                                         <span
                                             aria-hidden="true"
                                             className="h-1.5 w-1.5 rounded-full"
-                                            style={{ background: '#BA0C2F' }}
+                                            style={{ background: '#1D4E9E' }}
                                         />
                                         kedaluwarsa
                                     </span>
-                                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">
                                         <span
                                             aria-hidden="true"
                                             className="h-1.5 w-1.5 rounded-full"
@@ -515,11 +515,11 @@ export default function NotificationsIndex({
                                         />
                                         mendesak · 7 hari ke depan
                                     </span>
-                                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">
                                         <span
                                             aria-hidden="true"
                                             className="h-1.5 w-1.5 rounded-full"
-                                            style={{ background: '#5B6474' }}
+                                            style={{ background: '#5B6B82' }}
                                         />
                                         belum mendesak
                                     </span>

@@ -26,7 +26,7 @@ export interface DeviceLogsData {
 const STATUS_META: Record<string, { label: string; tone: BadgeTone; hint: string }> = {
     accepted: { label: 'Diterima', tone: 'success', hint: 'Scan langsung masuk ke absensi karyawan.' },
     reprocessed: { label: 'Diproses ulang', tone: 'info', hint: 'Saat dikirim ID belum terhubung; sudah diproses setelah HR menghubungkan ID-nya.' },
-    pending: { label: 'Menunggu ID dihubungkan', tone: 'warning', hint: 'ID mesin belum terhubung ke karyawan. Hubungkan di tab User Settings agar scan ini masuk absensi.' },
+    pending: { label: 'Menunggu ID dihubungkan', tone: 'warning', hint: 'ID mesin belum terhubung ke karyawan. Hubungkan di tab Pengaturan Pengguna agar scan ini masuk absensi.' },
     invalid: { label: 'Tidak valid', tone: 'danger', hint: 'Data scan tidak terbaca (format atau waktu tidak sah).' },
 };
 
@@ -71,18 +71,18 @@ export default function DeviceLogsTab({ data }: { data: DeviceLogsData }) {
     };
 
     const columns: any[] = [
-        { title: 'Waktu scan (WITA)', dataIndex: 'scan_label', key: 'scan_label', render: (v: string) => <span className="whitespace-nowrap font-mono text-xs text-[#111827]">{v.replace(' WITA', '')}</span> },
+        { title: 'Waktu scan (WITA)', dataIndex: 'scan_label', key: 'scan_label', render: (v: string) => <span className="whitespace-nowrap font-mono text-xs text-[#0F172A]">{v.replace(' WITA', '')}</span> },
         {
             title: 'Jenis', key: 'kind',
             render: (_: any, r: Row) => (
                 <div>
                     <Badge tone={KIND_TONE[r.kind] ?? 'neutral'}>{KIND_LABEL[r.kind] ?? r.kind}</Badge>
-                    <p className="mt-0.5 text-[11px] text-[#5B6474]">{Number(r.day_scans ?? 0)} scan hari itu</p>
+                    <p className="mt-0.5 text-[11px] text-[#5B6B82]">{Number(r.day_scans ?? 0)} scan hari itu</p>
                 </div>
             ),
         },
-        { title: 'ID mesin', dataIndex: 'user_id', key: 'user_id', render: (v: string, r: Row) => <div><p className="font-mono text-xs font-semibold text-[#111827]">{v || '-'}</p><p className="text-[11px] text-[#5B6474]">{r.device_id}</p></div> },
-        { title: 'Karyawan', key: 'employee', render: (_: any, r: Row) => r.employee_name ? <span className="font-medium text-[#111827]">{r.employee_name}</span> : <span className="text-xs text-[#B45309]">Belum terhubung{r.user_name ? ` (${r.user_name})` : ''}</span> },
+        { title: 'ID mesin', dataIndex: 'user_id', key: 'user_id', render: (v: string, r: Row) => <div><p className="font-mono text-xs font-semibold text-[#0F172A]">{v || '-'}</p><p className="text-[11px] text-[#5B6B82]">{r.device_id}</p></div> },
+        { title: 'Karyawan', key: 'employee', render: (_: any, r: Row) => r.employee_name ? <span className="font-medium text-[#0F172A]">{r.employee_name}</span> : <span className="text-xs text-[#B45309]">Belum terhubung{r.user_name ? ` (${r.user_name})` : ''}</span> },
         {
             title: 'Status', key: 'status',
             render: (_: any, r: Row) => {
@@ -90,29 +90,29 @@ export default function DeviceLogsTab({ data }: { data: DeviceLogsData }) {
                 return <span title={meta.hint}><Badge tone={meta.tone}>{meta.label}</Badge></span>;
             },
         },
-        { title: 'Diterima server', dataIndex: 'received_label', key: 'received_label', render: (v: string) => <span className="whitespace-nowrap text-xs text-[#5B6474]">{v}</span> },
+        { title: 'Diterima server', dataIndex: 'received_label', key: 'received_label', render: (v: string) => <span className="whitespace-nowrap text-xs text-[#5B6B82]">{v}</span> },
     ];
 
     return (
         <div className="space-y-4 p-4">
             <div>
-                <h3 className="text-sm font-semibold text-[#111827]">Log scan mesin</h3>
-                <p className="text-xs text-[#5B6474]">
+                <h3 className="text-sm font-semibold text-[#0F172A]">Log scan mesin</h3>
+                <p className="text-xs text-[#5B6B82]">
                     Setiap scan yang dikirim mesin ke server beserta statusnya. Scan pertama = masuk, scan terakhir (minimal 30 menit setelah masuk) = pulang, sisanya scan tambahan. Layar diperbarui tiap 5 detik.
                 </p>
             </div>
 
-            <div className="flex flex-wrap items-end gap-2 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+            <div className="flex flex-wrap items-end gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
                 <div>
-                    <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Dari</label>
+                    <label className="mb-1 block text-[11px] font-medium text-[#5B6B82]">Dari</label>
                     <Input type="date" className="w-40" value={from} onChange={(e) => { setFrom(e.target.value); fetchLogs(undefined, { log_from: e.target.value }); }} />
                 </div>
                 <div>
-                    <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Sampai</label>
+                    <label className="mb-1 block text-[11px] font-medium text-[#5B6B82]">Sampai</label>
                     <Input type="date" className="w-40" value={to} onChange={(e) => { setTo(e.target.value); fetchLogs(undefined, { log_to: e.target.value }); }} />
                 </div>
                 <div>
-                    <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Status</label>
+                    <label className="mb-1 block text-[11px] font-medium text-[#5B6B82]">Status</label>
                     <AntSelect
                         className="w-48"
                         value={status}
@@ -127,7 +127,7 @@ export default function DeviceLogsTab({ data }: { data: DeviceLogsData }) {
                     />
                 </div>
                 <div>
-                    <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Mesin</label>
+                    <label className="mb-1 block text-[11px] font-medium text-[#5B6B82]">Mesin</label>
                     <AntSelect
                         className="w-48"
                         value={deviceId}
@@ -136,7 +136,7 @@ export default function DeviceLogsTab({ data }: { data: DeviceLogsData }) {
                     />
                 </div>
                 <div className="min-w-[200px] flex-1">
-                    <label className="mb-1 block text-[11px] font-medium text-[#5B6474]">Cari</label>
+                    <label className="mb-1 block text-[11px] font-medium text-[#5B6B82]">Cari</label>
                     <Input
                         prefix={<Search size={14} className="text-[#9AA3B2]" />}
                         allowClear
@@ -150,25 +150,25 @@ export default function DeviceLogsTab({ data }: { data: DeviceLogsData }) {
             </div>
 
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <div className="rounded-xl border border-[#E3E8F0] bg-white p-3">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-[#5B6474]">Diterima</p>
+                <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-[#5B6B82]">Diterima</p>
                     <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#15803D]">{formatNumber(data.summary.accepted)}</p>
-                    <p className="mt-0.5 text-[11px] text-[#5B6474]">Langsung masuk absensi</p>
+                    <p className="mt-0.5 text-[11px] text-[#5B6B82]">Langsung masuk absensi</p>
                 </div>
-                <div className="rounded-xl border border-[#E3E8F0] bg-white p-3">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-[#5B6474]">Diproses ulang</p>
-                    <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#00205B]">{formatNumber(data.summary.reprocessed)}</p>
-                    <p className="mt-0.5 text-[11px] text-[#5B6474]">Setelah ID dihubungkan</p>
+                <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-[#5B6B82]">Diproses ulang</p>
+                    <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#0B223D]">{formatNumber(data.summary.reprocessed)}</p>
+                    <p className="mt-0.5 text-[11px] text-[#5B6B82]">Setelah ID dihubungkan</p>
                 </div>
-                <div className="rounded-xl border border-[#E3E8F0] bg-white p-3">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-[#5B6474]">Menunggu ID dihubungkan</p>
+                <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-[#5B6B82]">Menunggu ID dihubungkan</p>
                     <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#B45309]">{formatNumber(data.summary.pending)}</p>
-                    <p className="mt-0.5 text-[11px] text-[#5B6474]">Hubungkan di tab User Settings</p>
+                    <p className="mt-0.5 text-[11px] text-[#5B6B82]">Hubungkan di tab Pengaturan Pengguna</p>
                 </div>
-                <div className="rounded-xl border border-[#E3E8F0] bg-white p-3">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-[#5B6474]">Tidak valid</p>
-                    <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#BA0C2F]">{formatNumber(data.summary.invalid)}</p>
-                    <p className="mt-0.5 text-[11px] text-[#5B6474]">Format/waktu tidak sah</p>
+                <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-[#5B6B82]">Tidak valid</p>
+                    <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#1D4E9E]">{formatNumber(data.summary.invalid)}</p>
+                    <p className="mt-0.5 text-[11px] text-[#5B6B82]">Format/waktu tidak sah</p>
                 </div>
             </div>
 
@@ -188,7 +188,7 @@ export default function DeviceLogsTab({ data }: { data: DeviceLogsData }) {
                     </div>
                 )}
                 {data.loaded < data.total && (
-                    <div className="border-t border-[#E3E8F0] p-3 text-center">
+                    <div className="border-t border-[#E2E8F0] p-3 text-center">
                         <Button onClick={() => fetchLogs(Math.min(1000, data.limit + 100))}>
                             Muat lebih banyak ({data.loaded} dari {data.total})
                         </Button>

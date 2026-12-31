@@ -1,4 +1,5 @@
 import Badge, { type BadgeTone } from '@/Components/ui/Badge';
+import FilterPanel, { FilterActionLabel, FilterField } from '@/Components/ui/FilterPanel';
 import PageHeader from '@/Components/ui/PageHeader';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatNumber } from '@/lib/format';
@@ -6,10 +7,12 @@ import { type PageProps } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import {
     Anchor,
+    ChevronRight,
     Container,
     Plus,
     Power,
     RotateCcw,
+    Search,
     SearchX,
     Ship,
     ShipWheel,
@@ -56,7 +59,7 @@ const NAV_LABELS: Record<string, string> = {
 
 // Ikon tabel armada mengikuti jenis kapal (data-driven).
 function TypeIcon({ type, active }: { type: string; active: boolean }) {
-    const color = active ? '#BA0C2F' : '#5B6474';
+    const color = active ? '#1D4E9E' : '#5B6B82';
     const props = { size: 17, 'aria-hidden': true as const, style: { color } };
     if (type === 'tugboat') return <Anchor {...props} />;
     if (type === 'tongkang') return <Container {...props} />;
@@ -183,11 +186,11 @@ export default function FleetIndex({
                     <Link
                         href={`/armada/${row.id}`}
                         className="text-sm font-semibold hover:underline"
-                        style={{ color: '#111827' }}
+                        style={{ color: '#0F172A' }}
                     >
                         {row.vessel_name}
                     </Link>
-                    <p className="mt-0.5 text-xs" style={{ color: '#5B6474' }}>
+                    <p className="mt-0.5 text-xs" style={{ color: '#5B6B82' }}>
                         {row.vessel_type === 'lainnya' && row.vessel_type_custom
                             ? row.vessel_type_custom
                             : TYPE_LABELS[row.vessel_type] ?? row.vessel_type}
@@ -211,12 +214,12 @@ export default function FleetIndex({
                     ? `${formatNumber(row.capacity_value, 2)}${row.capacity_unit ? ` ${row.capacity_unit}` : ''}`
                     : null;
                 if (!utama && !kapasitas) {
-                    return <span className="text-xs" style={{ color: '#5B6474' }}>Belum dilengkapi</span>;
+                    return <span className="text-xs" style={{ color: '#5B6B82' }}>Belum dilengkapi</span>;
                 }
                 return (
                     <div>
-                        {utama && <p className="font-mono text-[13px]" style={{ color: '#111827' }}>{utama}</p>}
-                        {kapasitas && <p className="mt-0.5 text-xs" style={{ color: '#5B6474' }}>Kapasitas {kapasitas}</p>}
+                        {utama && <p className="font-mono text-[13px]" style={{ color: '#0F172A' }}>{utama}</p>}
+                        {kapasitas && <p className="mt-0.5 text-xs" style={{ color: '#5B6B82' }}>Kapasitas {kapasitas}</p>}
                     </div>
                 );
             },
@@ -229,16 +232,16 @@ export default function FleetIndex({
                 return (
                     <div>
                         {row.base_location ? (
-                            <p className="text-sm" style={{ color: '#111827' }}>{row.base_location}</p>
+                            <p className="text-sm" style={{ color: '#0F172A' }}>{row.base_location}</p>
                         ) : (
-                            <p className="text-xs" style={{ color: '#5B6474' }}>Belum diatur</p>
+                            <p className="text-xs" style={{ color: '#5B6B82' }}>Belum diatur</p>
                         )}
                         {pos && (
-                            <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px]" style={{ color: '#5B6474' }}>
+                            <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px]" style={{ color: '#5B6B82' }}>
                                 <span
                                     aria-hidden="true"
                                     className="h-1.5 w-1.5 rounded-full"
-                                    style={{ background: pos.fresh ? '#15803D' : '#5B6474' }}
+                                    style={{ background: pos.fresh ? '#15803D' : '#5B6B82' }}
                                 />
                                 Posisi terakhir {pos.label}
                             </p>
@@ -262,7 +265,7 @@ export default function FleetIndex({
             render: (_: any, row: VesselRow) => {
                 const pct = row.doc_completeness;
                 const missing = row.missing_count;
-                const strokeColor = pct >= 90 ? '#15803D' : pct >= 70 ? '#B45309' : '#BA0C2F';
+                const strokeColor = pct >= 90 ? '#15803D' : pct >= 70 ? '#B45309' : '#1D4E9E';
                 return (
                     <div className="w-40 max-w-full">
                         <div className="flex items-center gap-2.5">
@@ -270,7 +273,7 @@ export default function FleetIndex({
                                 percent={Math.min(100, Math.max(0, pct))}
                                 showInfo={false}
                                 strokeColor={strokeColor}
-                                trailColor="#F5F7FA"
+                                railColor="#F3F6FA"
                                 size="small"
                                 className="flex-1"
                             />
@@ -281,7 +284,7 @@ export default function FleetIndex({
                                 {formatNumber(pct, 1)}%
                             </span>
                         </div>
-                        <p className="mt-1 text-xs" style={{ color: missing > 0 ? '#5B6474' : '#15803D' }}>
+                        <p className="mt-1 text-xs" style={{ color: missing > 0 ? '#5B6B82' : '#15803D' }}>
                             {missing > 0 ? `${missing} dokumen kurang` : 'Lengkap'}
                         </p>
                     </div>
@@ -293,7 +296,7 @@ export default function FleetIndex({
             key: 'voyage_count',
             align: 'center' as const,
             render: (_: any, row: VesselRow) => (
-                <span className="text-sm font-semibold tabular-nums" style={{ color: '#111827' }}>
+                <span className="text-sm font-semibold tabular-nums" style={{ color: '#0F172A' }}>
                     {formatNumber(row.voyage_count)}
                 </span>
             ),
@@ -303,12 +306,8 @@ export default function FleetIndex({
             key: 'actions',
             align: 'right' as const,
             render: (_: any, row: VesselRow) => (
-                <Link
-                    href={`/armada/${row.id}`}
-                    className="text-sm font-semibold hover:underline"
-                    style={{ color: '#BA0C2F' }}
-                >
-                    Detail
+                <Link href={`/armada/${row.id}`} className="btn-detail">
+                    Lihat Detail <ChevronRight size={13} aria-hidden="true" />
                 </Link>
             ),
         },
@@ -316,7 +315,7 @@ export default function FleetIndex({
 
     return (
         <AuthenticatedLayout>
-            <Head title="Fleet Management" />
+            <Head title="Armada Kapal" />
 
             <style>{`
                 @keyframes bt-rise {
@@ -341,7 +340,7 @@ export default function FleetIndex({
             `}</style>
 
             <PageHeader
-                eyebrow="Registry Armada"
+                eyebrow="Register Armada"
                 title={headline}
                 description="Data induk seluruh kapal perusahaan: status operasional, spesifikasi teknis, dan kelengkapan dokumen dalam satu register terpadu."
                 metrics={[
@@ -354,7 +353,7 @@ export default function FleetIndex({
                     canCreate && (
                         <Link
                             href="/armada/create"
-                            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#BA0C2F] px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-[#8E0924]"
+                            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4E9E] px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-[#173F82]"
                         >
                             <Plus size={16} aria-hidden="true" />
                             Tambah Kapal
@@ -363,23 +362,30 @@ export default function FleetIndex({
                 }
             />
 
-            <div
-                className="bt-anim mb-5 rounded-2xl border p-4 shadow-[0_18px_40px_-30px_rgba(17,24,39,0.35)]"
-                style={{ animation: `bt-rise 0.45s ${EASE} 110ms both`, borderColor: '#E3E8F0', background: '#fff' }}
+            <FilterPanel
+                className="bt-anim mb-5"
+                activeCount={activeFilterCount}
+                onReset={resetFilters}
+                hint="Cari nama/registrasi kapal atau saring jenis dan status operasional"
             >
-                <Row gutter={[12, 12]} align="middle">
-                    <Col xs={24} sm={12} md={8}>
-                        <Input.Search
-                            placeholder="Cari nama kapal atau nomor registrasi…"
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        applySearch(search);
+                    }}
+                    className="grid grid-cols-1 items-end gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                >
+                    <FilterField label="Cari kapal">
+                        <Input
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            onSearch={applySearch}
-                            enterButton="Terapkan"
+                            placeholder="Nama kapal atau nomor registrasi…"
+                            prefix={<Search size={15} className="text-[#8796AA]" />}
                             allowClear
-                            size="middle"
+                            aria-label="Cari kapal"
                         />
-                    </Col>
-                    <Col xs={12} sm={6} md={4}>
+                    </FilterField>
+                    <FilterField label="Jenis kapal">
                         <Select
                             value={activeType}
                             onChange={(v) => setFilter('type', v)}
@@ -387,8 +393,8 @@ export default function FleetIndex({
                             className="w-full"
                             placeholder="Jenis Kapal"
                         />
-                    </Col>
-                    <Col xs={12} sm={6} md={4}>
+                    </FilterField>
+                    <FilterField label="Status operasional">
                         <Select
                             value={activeStatus}
                             onChange={(v) => setFilter('status', v)}
@@ -396,26 +402,19 @@ export default function FleetIndex({
                             className="w-full"
                             placeholder="Status"
                         />
-                    </Col>
-                    {activeFilterCount > 0 && (
-                        <Col xs={24} sm={24} md={8} className="text-right">
-                            <Space>
-                                <Text type="secondary" className="font-mono text-xs">
-                                    {activeFilterCount} filter aktif
-                                </Text>
-                                <Button type="link" size="small" onClick={resetFilters} icon={<RotateCcw size={13} />}>
-                                    Reset
-                                </Button>
-                            </Space>
-                        </Col>
-                    )}
-                </Row>
-            </div>
+                    </FilterField>
+                    <FilterField label={<FilterActionLabel />} className="xl:w-auto">
+                        <Button type="primary" htmlType="submit" icon={<Search size={15} />} className="h-10 w-full px-6 xl:w-auto">
+                            Terapkan
+                        </Button>
+                    </FilterField>
+                </form>
+            </FilterPanel>
 
             <section className="bt-anim" style={{ animation: `bt-rise 0.45s ${EASE} 150ms both` }}>
                 {vessels.length > 0 && (
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em]" style={{ color: '#5B6474' }}>
+                        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em]" style={{ color: '#5B6B82' }}>
                             {formatNumber(vessels.length)} kapal ditemukan
                         </p>
                     </div>
@@ -423,25 +422,25 @@ export default function FleetIndex({
 
                 {vessels.length === 0 ? (
                     isFilteredEmpty ? (
-                        <div className="rounded-2xl border border-dashed px-6 py-16 text-center" style={{ borderColor: '#E3E8F0', background: 'rgba(245,247,250,0.4)' }}>
+                        <div className="rounded-2xl border border-dashed px-6 py-16 text-center" style={{ borderColor: '#E2E8F0', background: 'rgba(245,247,250,0.4)' }}>
                             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white shadow-sm">
-                                <SearchX size={20} aria-hidden="true" style={{ color: '#5B6474' }} />
+                                <SearchX size={20} aria-hidden="true" style={{ color: '#5B6B82' }} />
                             </span>
-                            <p className="mt-4 text-sm font-semibold" style={{ color: '#111827' }}>Tidak ada kapal cocok</p>
-                            <p className="mt-1 text-xs" style={{ color: '#5B6474' }}>Ubah kata kunci, jenis, atau status yang dipakai.</p>
+                            <p className="mt-4 text-sm font-semibold" style={{ color: '#0F172A' }}>Tidak ada kapal cocok</p>
+                            <p className="mt-1 text-xs" style={{ color: '#5B6B82' }}>Ubah kata kunci, jenis, atau status yang dipakai.</p>
                             <Button onClick={resetFilters} className="mt-5" icon={<RotateCcw size={15} />}>
                                 Hapus Filter
                             </Button>
                         </div>
                     ) : (
-                        <div className="rounded-2xl border border-dashed px-6 py-16 text-center" style={{ borderColor: '#E3E8F0', background: 'rgba(245,247,250,0.4)' }}>
+                        <div className="rounded-2xl border border-dashed px-6 py-16 text-center" style={{ borderColor: '#E2E8F0', background: 'rgba(245,247,250,0.4)' }}>
                             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white shadow-sm">
-                                <Ship size={20} aria-hidden="true" style={{ color: '#5B6474' }} />
+                                <Ship size={20} aria-hidden="true" style={{ color: '#5B6B82' }} />
                             </span>
-                            <p className="mt-4 text-sm font-semibold" style={{ color: '#111827' }}>Belum ada kapal terdaftar</p>
-                            <p className="mt-1 text-xs" style={{ color: '#5B6474' }}>Tambahkan kapal pertama untuk memulai pendataan armada.</p>
+                            <p className="mt-4 text-sm font-semibold" style={{ color: '#0F172A' }}>Belum ada kapal terdaftar</p>
+                            <p className="mt-1 text-xs" style={{ color: '#5B6B82' }}>Tambahkan kapal pertama untuk memulai pendataan armada.</p>
                             {canCreate && (
-                                <Link href="/armada/create" className="mt-5 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style={{ background: '#BA0C2F' }}>
+                                <Link href="/armada/create" className="mt-5 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style={{ background: '#1D4E9E' }}>
                                     <Plus size={15} aria-hidden="true" />
                                     Tambah Kapal Pertama
                                 </Link>
@@ -449,39 +448,40 @@ export default function FleetIndex({
                         </div>
                     )
                 ) : (
-                    <div className="overflow-x-auto rounded-2xl border bg-white shadow-[0_20px_44px_-32px_rgba(17,24,39,0.4)]" style={{ borderColor: '#E3E8F0' }}>
+                    <div className="overflow-hidden rounded-2xl border bg-white shadow-[0_20px_44px_-32px_rgba(15,23,42,0.4)]" style={{ borderColor: '#E2E8F0' }}>
+                        <div className="overflow-x-auto">
                         <table className="w-full" style={{ minWidth: '52rem' }}>
                             <thead>
-                                <tr className="border-b" style={{ borderColor: '#E3E8F0', background: 'rgba(245,247,250,0.7)' }}>
-                                    <th className="px-4 py-3 text-left font-mono text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: '#5B6474' }}>Kapal</th>
-                                    <th className="px-4 py-3 text-left font-mono text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: '#5B6474' }}>Spesifikasi</th>
-                                    <th className="px-4 py-3 text-left font-mono text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: '#5B6474' }}>Pangkalan</th>
-                                    <th className="px-4 py-3 text-left font-mono text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: '#5B6474' }}>Status</th>
-                                    <th className="px-4 py-3 text-left font-mono text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: '#5B6474' }}>Kelengkapan Dokumen</th>
-                                    <th className="px-4 py-3 text-center font-mono text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: '#5B6474' }}>Perjalanan</th>
-                                    <th className="px-4 py-3 text-right font-mono text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: '#5B6474' }}></th>
+                                <tr className="border-b" style={{ borderColor: '#E2E8F0', background: 'rgba(245,247,250,0.7)' }}>
+                                    <th className="px-4 py-3 text-left font-mono text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: '#5B6B82' }}>Kapal</th>
+                                    <th className="px-4 py-3 text-left font-mono text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: '#5B6B82' }}>Spesifikasi</th>
+                                    <th className="px-4 py-3 text-left font-mono text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: '#5B6B82' }}>Pangkalan</th>
+                                    <th className="px-4 py-3 text-left font-mono text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: '#5B6B82' }}>Status</th>
+                                    <th className="px-4 py-3 text-left font-mono text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: '#5B6B82' }}>Kelengkapan Dokumen</th>
+                                    <th className="px-4 py-3 text-center font-mono text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: '#5B6B82' }}>Perjalanan</th>
+                                    <th className="px-4 py-3 text-right font-mono text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: '#5B6B82' }}></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {vessels.map((row) => {
                                     const pos = positionInfo(row.last_position_at);
                                     const status = row.operational_status;
-                                    const railColor = status === 'dalam_perbaikan' ? '#B45309' : (status === 'dock' || status === 'mangkrak') ? '#BA0C2F' : null;
+                                    const railColor = status === 'dalam_perbaikan' ? '#B45309' : (status === 'dock' || status === 'mangkrak') ? '#1D4E9E' : null;
                                     return (
-                                        <tr key={row.id} id={`record-vessel-${row.id}`} className="border-b transition-colors duration-150 hover:bg-[#F5F7FA]/50" style={{ borderColor: '#E3E8F0' }}>
+                                        <tr key={row.id} id={`record-vessel-${row.id}`} className="border-b transition-colors duration-150 hover:bg-[#F3F6FA]/50" style={{ borderColor: '#E2E8F0' }}>
                                             <td className="relative px-4 py-3.5 align-middle">
                                                 {railColor && (
                                                     <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full" style={{ background: railColor }} />
                                                 )}
                                                 <div className="flex items-center gap-3">
-                                                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border" style={{ borderColor: '#E3E8F0', background: '#F5F7FA' }}>
+                                                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border" style={{ borderColor: '#E2E8F0', background: '#F3F6FA' }}>
                                                         <TypeIcon type={row.vessel_type} active={status === 'aktif'} />
                                                     </span>
                                                     <div className="min-w-0">
-                                                        <Link href={`/armada/${row.id}`} className="text-sm font-semibold transition-colors duration-150 hover:underline" style={{ color: '#111827' }}>
+                                                        <Link href={`/armada/${row.id}`} className="text-sm font-semibold transition-colors duration-150 hover:underline" style={{ color: '#0F172A' }}>
                                                             {row.vessel_name}
                                                         </Link>
-                                                        <p className="mt-0.5 text-xs" style={{ color: '#5B6474' }}>
+                                                        <p className="mt-0.5 text-xs" style={{ color: '#5B6B82' }}>
                                                             {row.vessel_type === 'lainnya' && row.vessel_type_custom
                                                                 ? row.vessel_type_custom
                                                                 : TYPE_LABELS[row.vessel_type] ?? row.vessel_type}
@@ -497,24 +497,24 @@ export default function FleetIndex({
                                                 {(() => {
                                                     const utama = [row.gt != null ? `GT ${formatNumber(row.gt)}` : null, row.dwt != null ? `DWT ${formatNumber(row.dwt, 2)}` : null].filter(Boolean).join(' · ');
                                                     const kapasitas = row.capacity_value != null ? `${formatNumber(row.capacity_value, 2)}${row.capacity_unit ? ` ${row.capacity_unit}` : ''}` : null;
-                                                    if (!utama && !kapasitas) return <span className="text-xs" style={{ color: '#5B6474' }}>Belum dilengkapi</span>;
+                                                    if (!utama && !kapasitas) return <span className="text-xs" style={{ color: '#5B6B82' }}>Belum dilengkapi</span>;
                                                     return (
                                                         <div>
-                                                            {utama && <p className="font-mono text-[13px]" style={{ color: '#111827' }}>{utama}</p>}
-                                                            {kapasitas && <p className="mt-0.5 text-xs" style={{ color: '#5B6474' }}>Kapasitas {kapasitas}</p>}
+                                                            {utama && <p className="font-mono text-[13px]" style={{ color: '#0F172A' }}>{utama}</p>}
+                                                            {kapasitas && <p className="mt-0.5 text-xs" style={{ color: '#5B6B82' }}>Kapasitas {kapasitas}</p>}
                                                         </div>
                                                     );
                                                 })()}
                                             </td>
                                             <td className="px-4 py-3.5 align-middle">
                                                 {row.base_location ? (
-                                                    <p className="text-sm" style={{ color: '#111827' }}>{row.base_location}</p>
+                                                    <p className="text-sm" style={{ color: '#0F172A' }}>{row.base_location}</p>
                                                 ) : (
-                                                    <p className="text-xs" style={{ color: '#5B6474' }}>Belum diatur</p>
+                                                    <p className="text-xs" style={{ color: '#5B6B82' }}>Belum diatur</p>
                                                 )}
                                                 {pos && (
-                                                    <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px]" style={{ color: '#5B6474' }}>
-                                                        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: pos.fresh ? '#15803D' : '#5B6474' }} />
+                                                    <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px]" style={{ color: '#5B6B82' }}>
+                                                        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: pos.fresh ? '#15803D' : '#5B6B82' }} />
                                                         Posisi terakhir {pos.label}
                                                     </p>
                                                 )}
@@ -530,28 +530,28 @@ export default function FleetIndex({
                                                         <Progress
                                                             percent={Math.min(100, Math.max(0, row.doc_completeness))}
                                                             showInfo={false}
-                                                            strokeColor={row.doc_completeness >= 90 ? '#15803D' : row.doc_completeness >= 70 ? '#B45309' : '#BA0C2F'}
-                                                            trailColor="#F5F7FA"
+                                                            strokeColor={row.doc_completeness >= 90 ? '#15803D' : row.doc_completeness >= 70 ? '#B45309' : '#1D4E9E'}
+                                                            railColor="#F3F6FA"
                                                             size="small"
                                                             className="flex-1"
                                                         />
-                                                        <span className="shrink-0 font-mono text-[13px] font-semibold tabular-nums" style={{ color: row.doc_completeness >= 90 ? '#15803D' : row.doc_completeness >= 70 ? '#B45309' : '#BA0C2F' }}>
+                                                        <span className="shrink-0 font-mono text-[13px] font-semibold tabular-nums" style={{ color: row.doc_completeness >= 90 ? '#15803D' : row.doc_completeness >= 70 ? '#B45309' : '#1D4E9E' }}>
                                                             {formatNumber(row.doc_completeness, 1)}%
                                                         </span>
                                                     </div>
-                                                    <p className="mt-1 text-xs" style={{ color: row.missing_count > 0 ? '#5B6474' : '#15803D' }}>
+                                                    <p className="mt-1 text-xs" style={{ color: row.missing_count > 0 ? '#5B6B82' : '#15803D' }}>
                                                         {row.missing_count > 0 ? `${row.missing_count} dokumen kurang` : 'Lengkap'}
                                                     </p>
                                                 </div>
                                             </td>
                                             <td className="px-4 py-3.5 align-middle text-center">
-                                                <span className="text-sm font-semibold tabular-nums" style={{ color: '#111827' }}>
+                                                <span className="text-sm font-semibold tabular-nums" style={{ color: '#0F172A' }}>
                                                     {formatNumber(row.voyage_count)}
                                                 </span>
                                             </td>
                                             <td className="px-4 py-3.5 align-middle text-right">
-                                                <Link href={`/armada/${row.id}`} className="text-sm font-semibold hover:underline" style={{ color: '#BA0C2F' }}>
-                                                    Detail
+                                                <Link href={`/armada/${row.id}`} className="btn-detail">
+                                                    Lihat Detail <ChevronRight size={13} aria-hidden="true" />
                                                 </Link>
                                             </td>
                                         </tr>
@@ -559,6 +559,7 @@ export default function FleetIndex({
                                 })}
                             </tbody>
                         </table>
+                        </div>
                     </div>
                 )}
             </section>

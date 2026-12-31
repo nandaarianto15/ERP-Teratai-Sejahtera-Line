@@ -41,7 +41,7 @@ export default function OperationsTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={300} empty={voyageSeries.statuses.length === 0 || isEmptySeries(voyageSeries.data, voyageSeries.statuses)}>
                         <ResponsiveContainer width="100%" height="100%">
                             <ComposedChart data={voyageSeries.data} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                                 <YAxis tick={AXIS_TICK} allowDecimals={false} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} />
@@ -144,7 +144,7 @@ export default function OperationsTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={290} empty={isEmptySeries(fuelMonthly, ['liters', 'cost'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <ComposedChart data={fuelMonthly} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                                 <YAxis yAxisId="left" tick={AXIS_TICK} tickFormatter={compactNum} width={52} />
                                 <YAxis yAxisId="right" orientation="right" tick={AXIS_TICK} tickFormatter={compactRp} width={70} />
@@ -164,7 +164,7 @@ export default function OperationsTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={290} empty={isEmptySeries(fuelByVessel, ['cost'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={fuelByVessel} layout="vertical" margin={{ top: 5, right: 20, left: 12, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis type="number" tick={AXIS_TICK} tickFormatter={compactRp} />
                                 <YAxis type="category" dataKey="vessel" tick={AXIS_TICK} width={120} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any) => [rp(value), 'Biaya BBM']} />
@@ -180,7 +180,7 @@ export default function OperationsTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={280} empty={isEmptySeries(serviceMonthly, ['count', 'cost'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <ComposedChart data={serviceMonthly} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                                 <YAxis yAxisId="left" tick={AXIS_TICK} allowDecimals={false} width={44} />
                                 <YAxis yAxisId="right" orientation="right" tick={AXIS_TICK} tickFormatter={compactRp} width={70} />
@@ -203,7 +203,7 @@ export default function OperationsTab({ data }: { data: Record<string, any> }) {
                         <ChartBox height={280}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={serviceByType} layout="vertical" margin={{ top: 5, right: 20, left: 8, bottom: 0 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                     <XAxis type="number" tick={AXIS_TICK} allowDecimals={false} />
                                     <YAxis type="category" dataKey="label" tick={AXIS_TICK} width={110} />
                                     <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [String(name) === 'Biaya' ? rp(value) : `${num(value)} pekerjaan`, String(name)]} />
@@ -240,7 +240,7 @@ export default function OperationsTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={260} empty={isEmptySeries(completenessLowest, ['percent'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={completenessLowest.slice(0, 8)} layout="vertical" margin={{ top: 5, right: 20, left: 8, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis type="number" domain={[0, 100]} tick={AXIS_TICK} unit="%" />
                                 <YAxis type="category" dataKey="vessel" tick={AXIS_TICK} width={112} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any) => [`${num(value, 1)}%`, 'Kelengkapan']} />
@@ -289,13 +289,13 @@ export default function OperationsTab({ data }: { data: Record<string, any> }) {
                         dataSource={routes}
                         scroll={{ x: 680 }}
                         columns={[
-                            { title: 'Rute', dataIndex: 'route', key: 'route', render: (v: string) => <span className="font-medium text-[#111827]">{v}</span> },
+                            { title: 'Rute', dataIndex: 'route', key: 'route', render: (v: string) => <span className="font-medium text-[#0F172A]">{v}</span> },
                             { title: 'Jumlah Voyage', dataIndex: 'count', key: 'count', align: 'right' as const, render: (v: number) => num(v) },
                             { title: 'Pendapatan', dataIndex: 'revenue', key: 'revenue', align: 'right' as const, render: (v: number) => rp(v) },
                             { title: 'Biaya', dataIndex: 'cost', key: 'cost', align: 'right' as const, render: (v: number) => rp(v) },
                             { title: 'Selisih', key: 'diff', align: 'right' as const, render: (_: any, r: Row) => {
                                 const diff = Number(r.revenue ?? 0) - Number(r.cost ?? 0);
-                                return <span className={diff >= 0 ? 'font-semibold text-[#15803D]' : 'font-semibold text-[#BA0C2F]'}>{rp(diff)}</span>;
+                                return <span className={diff >= 0 ? 'font-semibold text-[#15803D]' : 'font-semibold text-[#1D4E9E]'}>{rp(diff)}</span>;
                             } },
                         ]}
                     />

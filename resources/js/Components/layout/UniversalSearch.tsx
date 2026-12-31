@@ -178,7 +178,7 @@ export default function UniversalSearch({
     return (
         <div ref={wrapRef} className={`relative ${className}`}>
             <div className="relative">
-                <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#5B6474]" />
+                <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8796AA]" />
                 <input
                     ref={inputRef}
                     type="search"
@@ -189,12 +189,12 @@ export default function UniversalSearch({
                     }}
                     onFocus={() => setOpen(true)}
                     onKeyDown={onKeyDown}
-                    placeholder="Cari kapal, dokumen, voyage, transaksi…"
-                    aria-label="Universal Search"
-                    className="h-10 w-full rounded-full border border-[#E3E8F0] bg-[#F5F7FA] py-2 pl-11 pr-16 text-sm text-[#111827] outline-none transition placeholder:text-[#5B6474]/80 hover:border-[#111827]/25 focus:border-[#BA0C2F] focus:bg-white focus:ring-4 focus:ring-[#BA0C2F]/10 [&::-webkit-search-cancel-button]:hidden"
+                    placeholder="Cari kapal, dokumen, transaksi…"
+                    aria-label="Pencarian data"
+                    className="h-10 w-full rounded-[10px] border border-hairline bg-[#F8FAFC] py-2 pl-10 pr-16 text-[13px] text-ink outline-none transition placeholder:text-[#8796AA] hover:border-[#C5D0DE] hover:bg-white focus:border-primary focus:bg-white focus:ring-[3px] focus:ring-primary/10 [&::-webkit-search-cancel-button]:hidden"
                 />
                 <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
-                    {loading && <Loader2 size={14} className="animate-spin text-[#5B6474]" />}
+                    {loading && <Loader2 size={14} className="animate-spin text-[#5B6B82]" />}
                     {query !== '' && (
                         <button
                             type="button"
@@ -204,29 +204,29 @@ export default function UniversalSearch({
                                 setResult(null);
                                 inputRef.current?.focus();
                             }}
-                            className="rounded-full p-1 text-[#5B6474] hover:bg-[#E3E8F0] hover:text-[#111827]"
+                            className="rounded-full p-1 text-[#5B6B82] hover:bg-[#E2E8F0] hover:text-[#0F172A]"
                         >
                             <X size={13} />
                         </button>
                     )}
-                    <kbd className="pointer-events-none hidden rounded-md border border-[#E3E8F0] bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#5B6474] sm:inline">
+                    <kbd className="pointer-events-none hidden rounded-md border border-[#E2E8F0] bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#5B6B82] shadow-[0_1px_1px_rgba(15,23,42,0.04)] sm:inline">
                         Ctrl K
                     </kbd>
                 </div>
             </div>
 
             {showPanel && (
-                <div className="absolute left-0 right-0 top-full z-[80] mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border border-[#E3E8F0] bg-white p-2 shadow-[0_24px_60px_-24px_rgba(17,24,39,0.35)] sm:min-w-[26rem]">
+                <div className="absolute left-0 right-0 top-full z-[80] mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border border-[#E2E8F0] bg-white p-2 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.35)] sm:min-w-[26rem]">
                     {loading && !result && (
-                        <div className="flex items-center gap-2 px-3 py-4 text-sm text-[#5B6474]">
+                        <div className="flex items-center gap-2 px-3 py-4 text-sm text-[#5B6B82]">
                             <Loader2 size={15} className="animate-spin" /> Mencari data…
                         </div>
                     )}
 
                     {!loading && result && result.total === 0 && (
                         <div className="px-3 py-5 text-center">
-                            <p className="text-sm font-medium text-[#111827]">Tidak ada hasil untuk “{query.trim()}”</p>
-                            <p className="mt-1 text-xs text-[#5B6474]">
+                            <p className="text-sm font-medium text-[#0F172A]">Tidak ada hasil untuk “{query.trim()}”</p>
+                            <p className="mt-1 text-xs text-[#5B6B82]">
                                 Hasil pencarian hanya mencakup modul yang boleh Anda akses.
                             </p>
                         </div>
@@ -239,8 +239,8 @@ export default function UniversalSearch({
                                 return (
                                     <div key={group.key}>
                                         <div className="flex items-center gap-2 px-3 pb-1 pt-1.5">
-                                            <Icon size={12} className="text-[#5B6474]" />
-                                            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5B6474]">
+                                            <Icon size={12} className="text-[#5B6B82]" />
+                                            <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#5B6B82]">
                                                 {group.label}
                                             </span>
                                         </div>
@@ -255,24 +255,24 @@ export default function UniversalSearch({
                                                         onMouseEnter={() => setActiveIndex(idx)}
                                                         onClick={() => go(item.url)}
                                                         className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors ${
-                                                            activeIndex === idx ? 'bg-[#FBEAEE]' : 'hover:bg-[#F5F7FA]'
+                                                            activeIndex === idx ? 'bg-[#EEF4FC]' : 'hover:bg-[#F3F6FA]'
                                                         }`}
                                                     >
-                                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F5F7FA] text-[#00205B]">
+                                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F3F6FA] text-[#0B223D]">
                                                             <Icon size={15} />
                                                         </span>
                                                         <span className="min-w-0 flex-1">
-                                                            <span className="block truncate text-[13px] font-semibold text-[#111827]">
+                                                            <span className="block truncate text-[13px] font-semibold text-[#0F172A]">
                                                                 {item.title}
                                                             </span>
                                                             {item.subtitle && (
-                                                                <span className="mt-0.5 block truncate text-[11px] text-[#5B6474]">
+                                                                <span className="mt-0.5 block truncate text-[11px] text-[#5B6B82]">
                                                                     {item.subtitle}
                                                                 </span>
                                                             )}
                                                         </span>
                                                         {item.meta && (
-                                                            <span className="hidden shrink-0 rounded-full border border-[#E3E8F0] bg-white px-2 py-0.5 font-mono text-[9px] uppercase tracking-wide text-[#5B6474] sm:inline">
+                                                            <span className="hidden shrink-0 rounded-full border border-[#E2E8F0] bg-white px-2 py-0.5 font-mono text-[9px] uppercase tracking-wide text-[#5B6B82] sm:inline">
                                                                 {item.meta}
                                                             </span>
                                                         )}
@@ -286,7 +286,7 @@ export default function UniversalSearch({
                         </div>
                     )}
 
-                    <div className="mt-1 border-t border-[#EEF1F5] px-3 pb-1 pt-2 text-[10px] text-[#5B6474]">
+                    <div className="mt-1 border-t border-[#EEF2F7] px-3 pb-1 pt-2 text-[10px] text-[#5B6B82]">
                         ↑↓ pilih · Enter buka · Esc tutup · hasil mengikuti hak akses role Anda
                     </div>
                 </div>

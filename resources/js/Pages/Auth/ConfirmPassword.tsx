@@ -20,7 +20,7 @@ export default function ConfirmPassword() {
         <GuestLayout>
             <Head title="Konfirmasi Kata Sandi" />
 
-            <div className="mb-6 text-sm text-[#111827]/70">
+            <div className="mb-6 text-sm text-[#0F172A]/70">
                 Ini adalah area aman aplikasi. Harap konfirmasi kata sandi Anda sebelum melanjutkan.
             </div>
 
@@ -31,7 +31,7 @@ export default function ConfirmPassword() {
                     help={errors.password}
                 >
                     <Input.Password
-                        prefix={<Lock size={16} className="text-[#5B6474]" />}
+                        prefix={<Lock size={16} className="text-[#5B6B82]" />}
                         name="password"
                         value={data.password}
                         autoComplete="current-password"

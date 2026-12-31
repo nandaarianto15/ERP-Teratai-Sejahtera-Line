@@ -1,4 +1,3 @@
-import { Tag } from 'antd';
 import { ReactNode } from 'react';
 
 export type BadgeTone =
@@ -9,20 +8,24 @@ export type BadgeTone =
     | 'neutral'
     | 'primary';
 
-const TONES: Record<BadgeTone, { color: string; border: string; text: string; dot: string }> = {
-    success: { color: '#15803D1A', border: '#15803D4D', text: '#15803D', dot: '#15803D' },
-    warning: { color: '#B453091A', border: '#B453094D', text: '#B45309', dot: '#B45309' },
-    danger: { color: '#BA0C2F1A', border: '#BA0C2F4D', text: '#BA0C2F', dot: '#BA0C2F' },
-    info: { color: '#00205B1A', border: '#00205B4D', text: '#00205B', dot: '#00205B' },
-    neutral: { color: '#F5F7FA', border: '#E3E8F0', text: '#5B6474', dot: '#5B6474' },
-    primary: { color: '#BA0C2F', border: '#BA0C2F', text: '#FFFFFF', dot: '#FFFFFF' },
+const TONES: Record<BadgeTone, { bg: string; border: string; text: string; dot: string }> = {
+    success: { bg: '#EAF7EF', border: '#C7E6D2', text: '#146C35', dot: '#15803D' },
+    warning: { bg: '#FFF6E8', border: '#F3D6A6', text: '#9A4708', dot: '#D97706' },
+    danger: { bg: '#FDECEC', border: '#F3C4C6', text: '#B02229', dot: '#C0262D' },
+    info: { bg: '#EEF4FC', border: '#C3D7F2', text: '#1D4E9E', dot: '#1D4E9E' },
+    neutral: { bg: '#F3F6FA', border: '#E2E8F0', text: '#5B6B82', dot: '#8796AA' },
+    primary: { bg: '#1D4E9E', border: '#1D4E9E', text: '#FFFFFF', dot: '#FFFFFF' },
 };
 
+/**
+ * Badge status reusable — selalu menampilkan titik warna + label agar status
+ * dapat dikenali dengan cepat tanpa bergantung pada warna saja.
+ */
 export default function Badge({
     tone = 'neutral',
     children,
     dot = true,
-    className,
+    className = '',
 }: {
     tone?: BadgeTone;
     children: ReactNode;
@@ -31,36 +34,18 @@ export default function Badge({
 }) {
     const t = TONES[tone];
     return (
-        <Tag
-            className={className}
-            style={{
-                background: t.color,
-                borderColor: t.border,
-                color: t.text,
-                borderRadius: 9999,
-                paddingInline: 10,
-                paddingBlock: 2,
-                fontSize: 12,
-                fontWeight: 500,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                lineHeight: 1.5,
-            }}
-            bordered={true}
+        <span
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-[3px] text-[11.5px] font-semibold leading-[1.45] ${className}`}
+            style={{ background: t.bg, borderColor: t.border, color: t.text }}
         >
             {dot && (
                 <span
-                    style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: '50%',
-                        background: t.dot,
-                        flexShrink: 0,
-                    }}
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                    style={{ background: t.dot }}
                 />
             )}
             {children}
-        </Tag>
+        </span>
     );
 }

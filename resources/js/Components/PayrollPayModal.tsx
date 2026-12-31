@@ -89,11 +89,11 @@ export default function PayrollPayModal({
                 <FormErrors errors={form.errors} />
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal Bayar *</label>
+                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal Bayar *</label>
                         <Input type="date" value={form.data.date} onChange={(e) => form.setData('date', e.target.value)} />
                     </div>
                     <div>
-                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Metode Pembayaran</label>
+                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Metode Pembayaran</label>
                         <AntSelect
                             className="w-full"
                             value={form.data.method}
@@ -102,7 +102,7 @@ export default function PayrollPayModal({
                         />
                     </div>
                     <div className="sm:col-span-2">
-                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">No. Referensi / Bukti Bayar *</label>
+                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">No. Referensi / Bukti Bayar *</label>
                         <Input
                             value={form.data.ref}
                             onChange={(e) => form.setData('ref', e.target.value)}
@@ -110,7 +110,7 @@ export default function PayrollPayModal({
                         />
                     </div>
                     <div className="sm:col-span-2">
-                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Rekening Kas / Bank (opsional)</label>
+                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Rekening Kas / Bank (opsional)</label>
                         <AntSelect
                             className="w-full"
                             allowClear
@@ -121,16 +121,16 @@ export default function PayrollPayModal({
                         />
                     </div>
                 </div>
-                <div className="rounded-xl bg-[#F5F7FA] p-4 text-sm">
-                    <div className="flex items-center justify-between border-b border-[#E3E8F0] pb-2">
-                        <span className="text-[#5B6474]">Gaji bersih sesuai slip</span>
-                        <span className="font-mono font-semibold tabular-nums text-[#111827]">{formatRupiah(net)}</span>
+                <div className="rounded-xl bg-[#F3F6FA] p-4 text-sm">
+                    <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
+                        <span className="text-[#5B6B82]">Gaji bersih sesuai slip</span>
+                        <span className="font-mono font-semibold tabular-nums text-[#0F172A]">{formatRupiah(net)}</span>
                     </div>
                     <div className="mt-2 flex items-center justify-between">
-                        <span className="text-[#5B6474]">PPh 21 ditanggung perusahaan</span>
-                        <span className="font-mono tabular-nums text-[#5B6474]">{formatRupiah(Number(entry.pph21 ?? 0))}</span>
+                        <span className="text-[#5B6B82]">PPh 21 ditanggung perusahaan</span>
+                        <span className="font-mono tabular-nums text-[#5B6B82]">{formatRupiah(Number(entry.pph21 ?? 0))}</span>
                     </div>
-                    <p className="mt-2 text-xs text-[#5B6474]">
+                    <p className="mt-2 text-xs text-[#5B6B82]">
                         Jika pekerja masih memiliki kasbon aktif, cicilan akan mengurangi gaji bersih yang dibayarkan dan tercatat di riwayat kasbon.
                     </p>
                 </div>

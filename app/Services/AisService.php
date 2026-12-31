@@ -19,23 +19,38 @@ class AisService
         }
 
         $cacheKey = "ais_mock_{$lat}_{$lng}_{$radiusNm}";
-        
-        return Cache::remember($cacheKey, 60, function() use ($lat, $lng, $radiusNm) {
-            // Generate 8-15 kapal mock di alur Sungai Mahakam (bukan acak di daratan).
-            $count = rand(8, 15);
-            $vessels = [];
 
-            for ($i = 0; $i < $count; $i++) {
-                $position = \App\Support\MahakamRiver::positionAt(
-                    mt_rand(0, 1000) / 1000,
-                    mt_rand(-400, 400),
-                    mt_rand(-45, 45),
-                );
-                $vessels[] = $this->generateMockVessel($position, $i);
-            }
+        // Simpan array polos (bukan objek Collection) di cache: Laravel 13
+        // menonaktifkan unserialisasi kelas dari cache secara default sehingga
+        // objek Collection akan kembali sebagai __PHP_Incomplete_Class.
+        $vessels = Cache::remember($cacheKey, 60, fn () => $this->generateMockVessels());
 
-            return collect($vessels);
-        });
+        if (! is_array($vessels)) {
+            Cache::forget($cacheKey);
+            $vessels = $this->generateMockVessels();
+            Cache::put($cacheKey, $vessels, 60);
+        }
+
+        return collect($vessels);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function generateMockVessels(): array
+    {
+        // Generate 8-15 kapal mock di alur Sungai Mahakam (bukan acak di daratan).
+        $count = rand(8, 15);
+        $vessels = [];
+
+        for ($i = 0; $i < $count; $i++) {
+            $position = \App\Support\MahakamRiver::positionAt(
+                mt_rand(0, 1000) / 1000,
+                mt_rand(-400, 400),
+                mt_rand(-45, 45),
+            );
+            $vessels[] = $this->generateMockVessel($position, $i);
+        }
+
+        return $vessels;
     }
     
     /**

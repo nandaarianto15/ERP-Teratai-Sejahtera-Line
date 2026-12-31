@@ -54,7 +54,7 @@ export default function ApprovalsIndex({
             render: (name: string, record: Record<string, any>) => (
                 <Link
                     href={record.link}
-                    className="font-medium text-[#111827] hover:text-[#BA0C2F] hover:underline"
+                    className="font-medium text-[#0F172A] hover:text-[#1D4E9E] hover:underline"
                 >
                     {name}
                 </Link>
@@ -131,11 +131,11 @@ export default function ApprovalsIndex({
 
     return (
         <AuthenticatedLayout>
-            <Head title="Approvals" />
+            <Head title="Persetujuan" />
 
             <PageHeader
                 eyebrow="Workflow Persetujuan"
-                title="Approvals"
+                title="Persetujuan"
                 description="Pemeriksaan & persetujuan internal dokumen dan perjalanan. Persetujuan internal ≠ persetujuan otoritas pelayaran."
                 metrics={[
                     { label: 'Menunggu', value: counts.pending, tone: counts.pending > 0 ? 'primary' : 'neutral', sub: 'antrean aktif' },
@@ -169,13 +169,13 @@ export default function ApprovalsIndex({
                                 <>
                                     <span
                                         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-                                        style={{ background: 'rgba(0,32,91,0.08)', color: '#00205B' }}
+                                        style={{ background: 'rgba(11,34,61,0.08)', color: '#0B223D' }}
                                     >
                                         {item.type === 'voyage' ? <ClipboardCheck size={18} /> : <FileStack size={18} />}
                                     </span>
                                     <div className="min-w-0 flex-1">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <p className="font-semibold text-[#111827]">{item.name}</p>
+                                            <p className="font-semibold text-[#0F172A]">{item.name}</p>
                                             <Badge tone={item.type === 'voyage' ? 'info' : 'warning'}>
                                                 {TYPE_LABELS[item.type] ?? item.type}
                                             </Badge>
@@ -183,15 +183,15 @@ export default function ApprovalsIndex({
                                                 {hours >= 24 ? `${Math.floor(hours / 24)} hari` : `${Math.max(1, Math.floor(hours))} jam`}
                                             </Badge>
                                         </div>
-                                        <p className="mt-0.5 text-xs text-[#5B6474]">
+                                        <p className="mt-0.5 text-xs text-[#5B6B82]">
                                             {item.code ? `${item.code} · ` : ''}
                                             {item.owner} · {item.status}
                                         </p>
                                         {item.reason && (
-                                            <p className="mt-1 text-xs italic text-[#5B6474]">Alasan: {item.reason}</p>
+                                            <p className="mt-1 text-xs italic text-[#5B6B82]">Alasan: {item.reason}</p>
                                         )}
                                     </div>
-                                    <span className="hidden shrink-0 text-xs tabular-nums text-[#5B6474] sm:block">
+                                    <span className="hidden shrink-0 text-xs tabular-nums text-[#5B6B82] sm:block">
                                         {formatDateTime(item.updated_at)}
                                     </span>
                                 </>
@@ -205,19 +205,19 @@ export default function ApprovalsIndex({
                                     router.post(`${item.action_url}/${decision}`, { review_notes: notes }, { preserveScroll: true });
                                 };
                                 return (
-                                    <div key={i} className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
+                                    <div key={i} className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
                                         {body}
                                         {canApprove ? (
                                             <div className="flex shrink-0 gap-2">
                                                 <button type="button" onClick={() => decide('approve')} className="rounded-lg border border-[#15803D]/40 bg-[#15803D]/10 px-3 py-1.5 text-sm font-semibold text-[#15803D] hover:bg-[#15803D]/20">
                                                     Setujui
                                                 </button>
-                                                <button type="button" onClick={() => decide('reject')} className="rounded-lg border border-[#BA0C2F]/40 bg-[#BA0C2F]/5 px-3 py-1.5 text-sm font-semibold text-[#BA0C2F] hover:bg-[#BA0C2F]/10">
+                                                <button type="button" onClick={() => decide('reject')} className="rounded-lg border border-[#1D4E9E]/40 bg-[#1D4E9E]/5 px-3 py-1.5 text-sm font-semibold text-[#1D4E9E] hover:bg-[#1D4E9E]/10">
                                                     Tolak
                                                 </button>
                                             </div>
                                         ) : (
-                                            <Link href={item.link} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E3E8F0] bg-white px-3 py-1.5 text-sm font-semibold text-[#BA0C2F]">
+                                            <Link href={item.link} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-sm font-semibold text-[#1D4E9E]">
                                                 Lihat
                                                 <ArrowRight size={14} />
                                             </Link>
@@ -230,10 +230,10 @@ export default function ApprovalsIndex({
                                 <Link
                                     key={i}
                                     href={item.link}
-                                    className="group flex items-center gap-4 rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.04)] transition hover:border-[#BA0C2F]/40 hover:shadow-[0_10px_28px_-20px_rgba(17,24,39,0.4)]"
+                                    className="group flex items-center gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-[#1D4E9E]/40 hover:shadow-[0_10px_28px_-20px_rgba(15,23,42,0.4)]"
                                 >
                                     {body}
-                                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E3E8F0] bg-white px-3 py-1.5 text-sm font-semibold text-[#BA0C2F] transition-colors group-hover:border-[#BA0C2F]/40 group-hover:bg-[#FBEAEE]">
+                                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-sm font-semibold text-[#1D4E9E] transition-colors group-hover:border-[#1D4E9E]/40 group-hover:bg-[#EEF4FC]">
                                         Periksa
                                         <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
                                     </span>
@@ -243,7 +243,7 @@ export default function ApprovalsIndex({
                     </div>
                 )
             ) : (
-                <div className="overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white">
+                <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white">
                     <Table
                         dataSource={history}
                         columns={historyColumns}
@@ -251,15 +251,15 @@ export default function ApprovalsIndex({
                         pagination={false}
                         size="middle"
                         locale={{ emptyText: 'Belum ada riwayat keputusan.' }}
-                        rowClassName={() => 'hover:bg-[#F5F7FA]'}
+                        rowClassName={() => 'hover:bg-[#F3F6FA]'}
                     />
                 </div>
             )}
             </div>
 
             <div
-                className="mt-4 rounded-xl border border-[#E3E8F0] p-3 text-xs text-[#5B6474]"
-                style={{ background: '#F5F7FA' }}
+                className="mt-4 rounded-xl border border-[#E2E8F0] p-3 text-xs text-[#5B6B82]"
+                style={{ background: '#F3F6FA' }}
             >
                 * Persetujuan eksternal hanya dicatat berdasarkan lampiran bukti/berkas sah dari
                 pihak berwenang - sistem tidak mewakili otoritas pelayaran.

@@ -1,24 +1,13 @@
-﻿// [WATERMARK NONAKTIF] Aktifkan kembali watermark dengan menghapus komentar pada import ini
-// dan pada pemakaian <SecurityWatermark /> di bagian bawah file ini.
-// import SecurityWatermark from '@/Components/watermark/SecurityWatermark';
-import { type PageProps } from '@/types';
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Eye, EyeOff } from 'lucide-react';
-import {
-    FormEventHandler,
-    MouseEventHandler,
-    useRef,
-    useState,
-} from 'react';
+﻿import { type PageProps } from '@/types';
+import BrandLogo from '@/Components/ui/BrandLogo';
+import { Head, router, usePage } from '@inertiajs/react';
+import { ArrowRight, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react';
+import { FormEventHandler, useRef, useState } from 'react';
 
-// Penanda "baru saja login" untuk animasi sambutan sidebar: dipasang
-// saat autentikasi berhasil, dibaca sekali oleh Sidebar lalu langsung
-// dihapus ΓÇö muat ulang halaman atau berpindah modul tidak mengulang animasi.
 const POP_KEY = 'bt-sidebar-pop';
 
 export default function Login({
     status,
-    canResetPassword,
 }: {
     status?: string;
     canResetPassword: boolean;
@@ -33,7 +22,6 @@ export default function Login({
     const [remember, setRemember] = useState(false);
     const [processing, setProcessing] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
-    const rootRef = useRef<HTMLDivElement>(null);
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -48,19 +36,15 @@ export default function Login({
             { email, password, remember },
             {
                 preserveScroll: true,
-                onSuccess: (page) => {
-                    // Autentikasi berhasil: pasang penanda SEBELUM berpindah halaman.
+                onSuccess: () => {
                     try {
                         window.sessionStorage.setItem(POP_KEY, '1');
                     } catch {
-                        /* sessionStorage tak tersedia: animasi dilewati. */
+                        /* sessionStorage tak tersedia: penanda dilewati. */
                     }
-                    // Langsung masuk dasbor; muat ulang penuh agar sesi Laravel,
-                    // sync engine, dan realtime membaca identitas pengguna baru.
                     window.location.assign('/dashboard');
                 },
                 onError: () => {
-                    // Email dipertahankan; kata sandi dikosongkan untuk percobaan berikutnya.
                     if (passwordRef.current) passwordRef.current.value = '';
                 },
                 onFinish: () => setProcessing(false),
@@ -68,253 +52,161 @@ export default function Login({
         );
     };
 
-    const handleMouseMove: MouseEventHandler<HTMLDivElement> = (e) => {
-        const el = rootRef.current;
-        if (!el) return;
-        el.style.setProperty('--mx', `${e.clientX}px`);
-        el.style.setProperty('--my', `${e.clientY}px`);
-    };
-
     return (
-        <div
-            ref={rootRef}
-            onMouseMove={handleMouseMove}
-            className="relative min-h-screen overflow-hidden bg-appbg font-sans text-ink antialiased"
-        >
+        <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0B223D] px-5 py-8 font-sans text-ink antialiased sm:px-8">
             <Head title="Masuk" />
 
-            <style>{`
-                @keyframes bt-rise {
-                    0% { opacity: 0; transform: translateY(26px) scale(0.985); }
-                    100% { opacity: 1; transform: translateY(0) scale(1); }
-                }
-                @keyframes bt-pop {
-                    0% { opacity: 0; transform: scale(0.4) translateY(10px); }
-                    70% { opacity: 1; transform: scale(1.07) translateY(0); }
-                    100% { opacity: 1; transform: scale(1) translateY(0); }
-                }
-                @keyframes bt-drift-a {
-                    0% { transform: translate(0, 0) scale(1); }
-                    50% { transform: translate(9vw, 7vh) scale(1.15); }
-                    100% { transform: translate(0, 0) scale(1); }
-                }
-                @keyframes bt-drift-b {
-                    0% { transform: translate(0, 0) scale(1.1); }
-                    50% { transform: translate(-11vw, -6vh) scale(0.95); }
-                    100% { transform: translate(0, 0) scale(1.1); }
-                }
-                @keyframes bt-drift-c {
-                    0% { transform: translate(0, 0) scale(0.95); }
-                    50% { transform: translate(-7vw, 9vh) scale(1.12); }
-                    100% { transform: translate(0, 0) scale(0.95); }
-                }
-                @keyframes bt-glow {
-                    0%, 100% { box-shadow: 0 10px 34px -10px rgba(186,12,47,0.45); }
-                    50% { box-shadow: 0 10px 52px -8px rgba(186,12,47,0.7); }
-                }
-                @keyframes bt-sheen {
-                    0%, 55% { transform: translateX(-160%) skewX(-18deg); }
-                    100% { transform: translateX(420%) skewX(-18deg); }
-                }
-                @media (prefers-reduced-motion: reduce) {
-                    .bt-anim, .bt-anim * { animation: none !important; }
-                }
-            `}</style>
+            {/* Latar laut: navy pekat tanpa grid/glow, dengan garis gelombang dan kompas tipis. */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+                <svg
+                    className="absolute inset-x-0 bottom-0 h-[42vh] w-full"
+                    viewBox="0 0 1440 420"
+                    preserveAspectRatio="none"
+                >
+                    <path
+                        d="M0 210 C220 130 360 280 580 200 C800 120 940 270 1160 190 C1300 142 1380 160 1440 140 L1440 420 L0 420 Z"
+                        fill="#0E2C4F"
+                    />
+                    <path
+                        d="M0 262 C240 186 400 330 620 250 C840 170 1000 320 1220 240 C1340 198 1400 214 1440 200 L1440 420 L0 420 Z"
+                        fill="#0A2342"
+                    />
+                    <path
+                        d="M0 330 C260 262 440 392 680 320 C900 254 1080 380 1300 312 C1370 290 1410 292 1440 284 L1440 420 L0 420 Z"
+                        fill="#071B33"
+                    />
+                    <path
+                        d="M0 210 C220 130 360 280 580 200 C800 120 940 270 1160 190 C1300 142 1380 160 1440 140"
+                        fill="none"
+                        stroke="#0A9ADB"
+                        strokeOpacity="0.35"
+                        strokeWidth="1.5"
+                    />
+                    <path
+                        d="M0 262 C240 186 400 330 620 250 C840 170 1000 320 1220 240 C1340 198 1400 214 1440 200"
+                        fill="none"
+                        stroke="#35B8EE"
+                        strokeOpacity="0.18"
+                        strokeWidth="1.5"
+                    />
+                </svg>
 
-            {/* ===== Aurora versi terang: tiga blush lembut di atas kertas ===== */}
-            <div
-                aria-hidden="true"
-                className="bt-anim pointer-events-none absolute -left-[15%] -top-[20%] h-[70vmin] w-[70vmin] rounded-full blur-[110px]"
-                style={{
-                    background:
-                        'radial-gradient(circle, rgba(186,12,47,0.20) 0%, rgba(186,12,47,0) 70%)',
-                    animation: 'bt-drift-a 26s ease-in-out infinite',
-                }}
-            />
-            <div
-                aria-hidden="true"
-                className="bt-anim pointer-events-none absolute -bottom-[25%] left-[25%] h-[80vmin] w-[80vmin] rounded-full blur-[130px]"
-                style={{
-                    background:
-                        'radial-gradient(circle, rgba(142,9,36,0.13) 0%, rgba(142,9,36,0) 70%)',
-                    animation: 'bt-drift-b 34s ease-in-out infinite',
-                }}
-            />
-            <div
-                aria-hidden="true"
-                className="bt-anim pointer-events-none absolute -right-[18%] top-[8%] h-[65vmin] w-[65vmin] rounded-full blur-[120px]"
-                style={{
-                    background:
-                        'radial-gradient(circle, rgba(0,32,91,0.16) 0%, rgba(0,32,91,0) 70%)',
-                    animation: 'bt-drift-c 40s ease-in-out infinite',
-                }}
-            />
+                {/* Kompas garis tipis: penanda arah, bukan ornamen dekoratif berlebih. */}
+                <svg
+                    className="absolute -right-24 top-1/2 hidden h-[460px] w-[460px] -translate-y-1/2 opacity-[0.08] lg:block"
+                    viewBox="0 0 400 400"
+                    fill="none"
+                    stroke="#9AD8F7"
+                    strokeWidth="1.2"
+                >
+                    <circle cx="200" cy="200" r="150" />
+                    <circle cx="200" cy="200" r="104" />
+                    <circle cx="200" cy="200" r="58" />
+                    <path d="M200 20 V380 M20 200 H380 M86 86 L314 314 M314 86 L86 314" />
+                    <path
+                        d="M200 58 L214 186 L342 200 L214 214 L200 342 L186 214 L58 200 L186 186 Z"
+                        fill="#9AD8F7"
+                        fillOpacity="0.35"
+                        stroke="none"
+                    />
+                </svg>
+            </div>
 
-            {/* Spotlight hangat mengikuti kursor (via CSS var, tanpa re-render) */}
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{
-                    background:
-                        'radial-gradient(600px circle at var(--mx, 50%) var(--my, 25%), rgba(186,12,47,0.07), transparent 65%)',
-                }}
-            />
-
-            {/* Tekstur grain kertas halus */}
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 opacity-[0.035]"
-                style={{
-                    backgroundImage:
-                        "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
-                }}
-            />
-
-            {/* Vignette sangat halus untuk memusatkan fokus */}
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{
-                    background:
-                        'radial-gradient(120% 120% at 50% 42%, transparent 55%, rgba(17,24,39,0.07) 100%)',
-                }}
-            />
-
-            {/* ===== Konten: split di desktop, kartu tunggal di mobile ===== */}
-            <div className="relative z-10 grid min-h-screen grid-cols-1 lg:grid-cols-12">
-                {/* ===== Panel brand, hanya desktop ===== */}
-                <section className="relative hidden flex-col px-16 py-12 lg:col-span-7 lg:flex xl:px-24 xl:py-16">
-                    <header className="flex items-center gap-4">
-                        <span
-                            className="bt-anim flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary font-mono text-base font-semibold tracking-tight text-white"
-                            style={{
-                                animation:
-                                    'bt-glow 4.5s ease-in-out infinite',
-                            }}
-                        >
-                            TSL
+            <div className="relative z-10 flex w-full min-w-0 max-w-6xl flex-col items-center">
+                {/* Identitas & pesan utama, terpusat */}
+                <header className="flex w-full flex-col items-center text-center">
+                    <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
+                        <span className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-white p-2 shadow-[0_24px_50px_-24px_rgba(0,0,0,0.75)]">
+                            <BrandLogo variant="full" className="h-full w-full" />
                         </span>
-                        <span className="leading-tight">
-                            <span className="block text-2xl font-bold tracking-tight text-ink">
+                        <span className="text-center sm:text-left">
+                            <span className="block text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-white sm:text-[26px]">
                                 Teratai Sejahtera Line
                             </span>
-                            <span className="block font-mono text-[10px] uppercase tracking-[0.2em] text-ink/60">
+                            <span className="mt-1 block text-[10.5px] font-bold uppercase tracking-[0.22em] text-[#7DD3F5]">
                                 Shipping &amp; Fleet ERP
                             </span>
                         </span>
-                    </header>
-
-                    <div className="flex flex-1 flex-col justify-center py-16">
-                        <p className="max-w-xl text-3xl font-semibold leading-[1.12] tracking-[-0.01em] text-ink xl:text-[42px]">
-                            Operasi armada yang terdokumentasi{' '}
-                            <span className="text-primary">presisi.</span>
-                        </p>
-                        <p className="mt-5 max-w-md text-[15px] leading-relaxed text-ink/70">
-                            Kelola dokumen kapal dan dokumen bisnis, pantau
-                            posisi armada, serta jalankan operasi pelayaran
-                            dalam satu sistem. Satu sumber kebenaran untuk tim
-                            operasi, keuangan, SDM, dan administrasi.
-                        </p>
                     </div>
-                </section>
 
-                {/* ===== Panel form ===== */}
-                <section className="flex min-h-screen flex-col justify-center px-4 py-10 sm:px-6 lg:col-span-5 lg:border-l lg:border-hairline lg:px-14 xl:px-20">
-                    <div
-                        className="bt-anim relative mx-auto w-full max-w-md rounded-2xl border border-ink/[0.08] bg-white/70 p-8 shadow-[0_24px_70px_-30px_rgba(17,24,39,0.28),0_36px_110px_-46px_rgba(186,12,47,0.38)] backdrop-blur-xl sm:p-10"
-                        style={{
-                            animation:
-                                'bt-rise 0.9s cubic-bezier(0.22,1,0.36,1) both',
-                        }}
-                    >
-                        {/* Rim merah tipis di tepi atas kartu */}
-                        <div
-                            aria-hidden="true"
-                            className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent"
-                        />
+                    <p className="mt-5 flex items-center gap-3 text-[10.5px] font-bold uppercase tracking-[0.2em] text-[#8FD3F4]">
+                        <span aria-hidden="true" className="h-px w-8 bg-[#35B8EE]/70" />
+                        Sistem ERP Pelayaran Terpadu
+                        <span aria-hidden="true" className="h-px w-8 bg-[#35B8EE]/70" />
+                    </p>
+                </header>
 
-                        {/* Brand di dalam kartu, hanya mobile (desktop ada di panel kiri) */}
-                        <div className="flex flex-col items-center text-center lg:hidden">
-                            <span
-                                className="bt-anim flex h-12 w-12 items-center justify-center rounded-xl bg-primary font-mono text-lg font-semibold tracking-tight text-white"
-                                style={{
-                                    animation:
-                                        'bt-glow 4.5s ease-in-out infinite',
-                                }}
-                            >
-                                TSL
-                            </span>
-                            <span className="mt-4 text-base font-semibold tracking-tight text-ink">
-                                Teratai Sejahtera Line
-                            </span>
-                            <span className="mt-1 font-mono text-[10px] uppercase tracking-[0.2em] text-ink/50">
-                                Shipping &amp; Fleet ERP
-                            </span>
+                {/* Form masuk */}
+                <main className="mt-6 w-full min-w-0 max-w-[430px]">
+                    <div className="rounded-2xl border border-white/10 bg-white p-6 shadow-[0_40px_90px_-42px_rgba(0,0,0,0.85)] sm:p-7">
+                        <div className="mb-5">
+                            {/* <p className="flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary">
+                                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
+                                Akses Sistem
+                            </p> */}
+                            <h2 className="mt-2 text-[23px] font-bold leading-tight tracking-[-0.025em] text-ink">
+                                Masuk ke akun Anda
+                            </h2>
+                            <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+                                Gunakan email dan kata sandi yang diberikan Administrator.
+                            </p>
                         </div>
 
-                        <div className="mt-8 mb-7 h-px bg-gradient-to-r from-transparent via-ink/15 to-transparent lg:hidden" />
-
-                        <p className="flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-ink/70">
-                            <span
-                                aria-hidden="true"
-                                className="h-2 w-2 rounded-full bg-primary shadow-[0_0_10px_rgba(186,12,47,0.6)]"
-                            />
-                            Akses Sistem
-                        </p>
-                        <h1 className="mt-3 text-2xl font-semibold tracking-tight text-ink">
-                            Masuk
-                        </h1>
-                        <p className="mt-2 text-sm leading-relaxed text-ink/70">
-                            Masukkan email dan kata sandi untuk melanjutkan ke
-                            dasbor operasi.
-                        </p>
-
                         {status && (
-                            <p
+                            <div
                                 role="status"
-                                className="mt-6 rounded-md border-l-2 border-ok bg-ok/10 px-3.5 py-2.5 text-sm font-medium text-ok"
+                                className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#C7E6D2] bg-[#F3FBF6] px-3.5 py-2.5 text-[12.5px] font-medium leading-relaxed text-[#146C35]"
                             >
-                                {status}
-                            </p>
+                                <ShieldCheck size={16} className="mt-0.5 shrink-0" />
+                                <span>{status}</span>
+                            </div>
                         )}
 
-                        <form onSubmit={submit} className="mt-7">
+                        <form onSubmit={submit} noValidate>
                             <div>
-                                <label
-                                    htmlFor="email"
-                                    className="block text-sm font-medium text-ink"
-                                >
+                                <label htmlFor="email" className="mb-1.5 block text-[13px] font-semibold text-ink">
                                     Email
                                 </label>
-                                <input
-                                    ref={emailRef}
-                                    id="email"
-                                    type="email"
-                                    name="email"
-                                    defaultValue=""
-                                    autoFocus
-                                    autoComplete="username"
-                                    placeholder="nama@tsl.com"
-                                    className="mt-1.5 block h-11 w-full rounded-lg border border-muted/60 bg-white px-3.5 text-sm text-ink placeholder:text-muted/80 transition hover:border-ink/50 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15"
-                                />
+                                <div className="relative">
+                                    <Mail
+                                        size={16}
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8796AA]"
+                                    />
+                                    <input
+                                        ref={emailRef}
+                                        id="email"
+                                        type="email"
+                                        name="email"
+                                        defaultValue=""
+                                        autoFocus
+                                        autoComplete="username"
+                                        placeholder="nama@tsl.com"
+                                        aria-invalid={Boolean(errors.email)}
+                                        className={`block h-11 w-full rounded-[10px] border bg-white py-2 pl-10 pr-3.5 text-[13.5px] text-ink transition placeholder:text-[#9AA8BA] hover:border-[#B9C5D6] focus:outline-none focus:ring-[3px] ${
+                                            errors.email
+                                                ? 'border-[#D98D91] focus:border-danger focus:ring-danger/10'
+                                                : 'border-hairline focus:border-primary focus:ring-primary/10'
+                                        }`}
+                                    />
+                                </div>
                                 {errors.email && (
-                                    <p
-                                        role="alert"
-                                        className="mt-1.5 rounded-md border-l-2 border-danger bg-danger/10 px-3.5 py-2 text-sm font-medium text-danger"
-                                    >
+                                    <p role="alert" className="mt-1.5 text-[12.5px] font-medium text-danger">
                                         {errors.email}
                                     </p>
                                 )}
                             </div>
 
-                            <div className="mt-5">
-                                <label
-                                    htmlFor="password"
-                                    className="block text-sm font-medium text-ink"
-                                >
+                            <div className="mt-4">
+                                <label htmlFor="password" className="mb-1.5 block text-[13px] font-semibold text-ink">
                                     Kata Sandi
                                 </label>
-                                <div className="relative mt-1.5">
+                                <div className="relative">
+                                    <Lock
+                                        size={16}
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8796AA]"
+                                    />
                                     <input
                                         ref={passwordRef}
                                         id="password"
@@ -322,8 +214,13 @@ export default function Login({
                                         name="password"
                                         defaultValue=""
                                         autoComplete="current-password"
-                                        placeholder="........"
-                                        className="block h-11 w-full rounded-lg border border-muted/60 bg-white px-3.5 pr-11 text-sm text-ink placeholder:text-muted/80 transition hover:border-ink/50 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15"
+                                        placeholder="Masukkan kata sandi"
+                                        aria-invalid={Boolean(errors.password)}
+                                        className={`block h-11 w-full rounded-[10px] border bg-white py-2 pl-10 pr-11 text-[13.5px] text-ink transition placeholder:text-[#9AA8BA] hover:border-[#B9C5D6] focus:outline-none focus:ring-[3px] ${
+                                            errors.password
+                                                ? 'border-[#D98D91] focus:border-danger focus:ring-danger/10'
+                                                : 'border-hairline focus:border-primary focus:ring-primary/10'
+                                        }`}
                                     />
                                     <button
                                         type="button"
@@ -331,83 +228,67 @@ export default function Login({
                                         onMouseDown={(e) => e.preventDefault()}
                                         aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
                                         title={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-ink/55 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[10px] text-[#8796AA] transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
                                     >
-                                        {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                                        {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
                                     </button>
                                 </div>
                                 {errors.password && (
-                                    <p
-                                        role="alert"
-                                        className="mt-1.5 rounded-md border-l-2 border-danger bg-danger/10 px-3.5 py-2 text-sm font-medium text-danger"
-                                    >
+                                    <p role="alert" className="mt-1.5 text-[12.5px] font-medium text-danger">
                                         {errors.password}
                                     </p>
                                 )}
                             </div>
 
-                            <div className="mt-5 flex items-center justify-between gap-4">
-                                <label className="flex select-none items-center">
+                            <div className="mt-4 flex items-center justify-between gap-4">
+                                <label className="flex cursor-pointer select-none items-center gap-2">
                                     <input
                                         type="checkbox"
                                         id="remember"
                                         name="remember"
                                         checked={remember}
-                                        onChange={(e) =>
-                                            setRemember(e.target.checked)
-                                        }
-                                        className="h-4 w-4 rounded-sm border-muted bg-white text-primary focus:ring-2 focus:ring-primary/25"
+                                        onChange={(e) => setRemember(e.target.checked)}
+                                        className="h-4 w-4 rounded-[4px] border-[#C5D0DE] text-primary focus:ring-2 focus:ring-primary/25"
                                     />
-                                    <span className="ms-2.5 text-sm text-ink/70">
-                                        Ingat saya
-                                    </span>
+                                    <span className="text-[13px] text-muted">Ingat saya di perangkat ini</span>
                                 </label>
-
-                                {canResetPassword && (
-                                    <Link
-                                        href={route('password.request')}
-                                        className="rounded-sm text-sm text-ink/70 underline underline-offset-4 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                                    >
-                                        Lupa kata sandi?
-                                    </Link>
-                                )}
                             </div>
 
                             <button
                                 type="submit"
                                 disabled={processing}
-                                className="bt-anim relative mt-7 inline-flex h-11 w-full items-center justify-center overflow-hidden rounded-lg bg-primary px-5 text-sm font-semibold tracking-wide text-white shadow-[0_14px_38px_-12px_rgba(186,12,47,0.55)] transition-[background-color,transform,box-shadow,opacity] duration-300 ease-out hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-[0_20px_54px_-12px_rgba(186,12,47,0.7)] active:translate-y-0 active:duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-appbg disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+                                className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-primary px-5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_-12px_rgba(29,78,158,0.7)] transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                             >
-                                {!processing && (
-                                    <span
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute inset-y-0 left-0 w-1/3 will-change-transform"
-                                        style={{
-                                            background:
-                                                'linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent)',
-                                            animation:
-                                                'bt-sheen 4.8s ease-in-out infinite',
-                                            transform:
-                                                'translateX(-160%) skewX(-18deg)',
-                                        }}
-                                    />
+                                {processing ? (
+                                    <>
+                                        <span
+                                            aria-hidden="true"
+                                            className="h-4 w-4 animate-spin rounded-full border-2 border-white/35 border-t-white"
+                                        />
+                                        Memproses...
+                                    </>
+                                ) : (
+                                    <>
+                                        Masuk
+                                        <ArrowRight size={16} aria-hidden="true" />
+                                    </>
                                 )}
-                                {processing && (
-                                    <span
-                                        aria-hidden="true"
-                                        className="me-2.5 inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
-                                    />
-                                )}
-                                {processing ? 'Memproses...' : 'Masuk'}
                             </button>
                         </form>
 
+                        <div className="mt-5 flex items-start gap-2 border-t border-hairline-soft pt-4 text-[11.5px] leading-relaxed text-muted">
+                            <ShieldCheck size={14} className="mt-0.5 shrink-0 text-[#15803D]" aria-hidden="true" />
+                            <span>
+                                Koneksi aman. Hubungi Administrator bila mengalami kendala akses.
+                            </span>
+                        </div>
                     </div>
-                </section>
-            </div>
 
-            {/* [WATERMARK NONAKTIF] Hapus komentar pada baris di bawah untuk menampilkan watermark lagi */}
-            {/* <SecurityWatermark /> */}
+                    <p className="mt-5 text-center text-[11.5px] text-[#8FA9C6]">
+                        © 2026 PT Teratai Sejahtera Line · Samarinda, Kalimantan Timur
+                    </p>
+                </main>
+            </div>
         </div>
     );
 }

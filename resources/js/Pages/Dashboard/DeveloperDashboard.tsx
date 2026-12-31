@@ -34,29 +34,29 @@ export default function DeveloperDashboard({ data, user }: { data: any; user: an
             <DashHero
                 eyebrow="Dashboard Developer"
                 title="Ringkasan Developer"
-                subtitle="Pusat kendali teknis: tinjau pengajuan perubahan akun & role, pantau kesehatan sistem, aktivitas developer, dan riwayat batch export."
+                subtitle="Pusat kendali teknis: tinjau pengajuan perubahan akun & role, pantau kesehatan sistem, aktivitas developer, dan riwayat ekspor batch."
                 icon={Terminal}
-                accent="#111827"
+                accent="#0F172A"
                 right={
                     <div className="flex flex-wrap gap-2">
-                        <Link href="/developer?tab=persetujuan" className="inline-flex items-center gap-1.5 rounded-lg bg-[#BA0C2F] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#8E0924]">
+                        <Link href="/developer?tab=persetujuan" className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4E9E] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#173F82]">
                             <ShieldCheck size={14} /> Persetujuan
                         </Link>
-                        <Link href="/developer" className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/40">
+                        <Link href="/developer" className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#1D4E9E]/40">
                             <Terminal size={14} /> Developer Console
                         </Link>
                     </div>
                 }
             />
 
-            <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+            <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 2xl:grid-cols-8">
                 <StatCard label="Pengguna" value={num(s.users_total)} sub={`${num(s.users_active)} aktif`} icon={Users} tone="navy" href="/developer?tab=akses" />
                 <StatCard label="Role" value={num(s.roles_total)} sub="7 role sistem" icon={KeyRound} tone="neutral" href="/pengaturan?tab=users" />
                 <StatCard label="Pengajuan Akun" value={num(s.pending_account_requests)} sub="Menunggu review" icon={UserCog} tone={s.pending_account_requests > 0 ? 'warning' : 'success'} href="/developer?tab=persetujuan" />
                 <StatCard label="Pengajuan Role" value={num(s.pending_role_requests)} sub="Menunggu review" icon={ShieldCheck} tone={s.pending_role_requests > 0 ? 'warning' : 'success'} href="/developer?tab=persetujuan" />
                 <StatCard label="Jejak Audit" value={num(s.audit_logs_total)} sub="Log aktivitas klien" icon={Activity} tone="primary" href="/audit" />
                 <StatCard label="Aktivitas Developer" value={num(s.dev_logs_total)} sub="dev_activity_logs" icon={Terminal} tone="navy" href="/developer?tab=log" />
-                <StatCard label="Batch Export" value={num(s.batch_exports_total)} sub="Khusus Developer" icon={FileArchive} tone="warning" href="/audit?tab=batch" />
+                <StatCard label="Ekspor Batch" value={num(s.batch_exports_total)} sub="Khusus Developer" icon={FileArchive} tone="warning" href="/audit?tab=batch" />
                 <StatCard label="Aktivitas Login" value={num(s.logins_today)} sub="Hari ini" icon={Server} tone="success" href="/audit?tab=login" />
             </div>
 
@@ -68,18 +68,18 @@ export default function DeveloperDashboard({ data, user }: { data: any; user: an
                     action={<SeeAll href="/developer?tab=persetujuan" label="Buka Persetujuan" />}
                 >
                     {(data.pendingRequests ?? []).length ? (
-                        <ul className="divide-y divide-[#F1F4F8]">
+                        <ul className="divide-y divide-[#EEF2F7]">
                             {data.pendingRequests.map((r: any) => (
                                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                                     <div className="min-w-0 flex-1">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <StatusPill tone={r.kind === 'Role' ? 'navy' : 'primary'}>{r.kind}</StatusPill>
-                                            <span className="text-[12.5px] font-semibold text-[#111827]">{r.type_label} · {r.subject}</span>
+                                            <span className="text-[12.5px] font-semibold text-[#0F172A]">{r.type_label} · {r.subject}</span>
                                         </div>
-                                        <p className="mt-1 truncate text-[11.5px] text-[#5B6474]">{r.detail}</p>
-                                        <p className="mt-0.5 font-mono text-[10px] text-[#8A94A6]">Diajukan {r.requester ?? '-'} · {dateTime(r.created_at)}</p>
+                                        <p className="mt-1 truncate text-[11.5px] text-[#5B6B82]">{r.detail}</p>
+                                        <p className="mt-0.5 font-mono text-[10px] text-[#8796AA]">Diajukan {r.requester ?? '-'} · {dateTime(r.created_at)}</p>
                                     </div>
-                                    <Link href="/developer?tab=persetujuan" className="rounded-lg bg-[#BA0C2F] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#8E0924]">
+                                    <Link href="/developer?tab=persetujuan" className="rounded-lg bg-[#1D4E9E] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#173F82]">
                                         Tinjau
                                     </Link>
                                 </li>
@@ -109,14 +109,14 @@ export default function DeveloperDashboard({ data, user }: { data: any; user: an
             <div className="mb-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
                 <Panel className="xl:col-span-2" title="Aktivitas Developer Terbaru" description="Aksi teknis & persetujuan yang dilakukan akun Developer" action={<SeeAll href="/developer?tab=log" />}>
                     {(data.devLogs ?? []).length ? (
-                        <ul className="divide-y divide-[#F1F4F8]">
+                        <ul className="divide-y divide-[#EEF2F7]">
                             {data.devLogs.map((l: any) => (
                                 <li key={l.id} className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                                     <div className="min-w-0">
-                                        <p className="text-[12.5px] text-[#111827]"><span className="font-semibold">{l.actor}</span> <span className="font-mono text-[11px] text-[#BA0C2F]">{l.action}</span>{l.entity_type ? <span className="text-[#5B6474]"> · {l.entity_type}</span> : null}</p>
-                                        <p className="mt-0.5 line-clamp-2 text-[11.5px] text-[#5B6474]">{l.summary || '-'}</p>
+                                        <p className="text-[12.5px] text-[#0F172A]"><span className="font-semibold">{l.actor}</span> <span className="font-mono text-[11px] text-[#1D4E9E]">{l.action}</span>{l.entity_type ? <span className="text-[#5B6B82]"> · {l.entity_type}</span> : null}</p>
+                                        <p className="mt-0.5 line-clamp-2 text-[11.5px] text-[#5B6B82]">{l.summary || '-'}</p>
                                     </div>
-                                    <span className="shrink-0 font-mono text-[10px] text-[#8A94A6]">{dateTime(l.timestamp)}</span>
+                                    <span className="shrink-0 font-mono text-[10px] text-[#8796AA]">{dateTime(l.timestamp)}</span>
                                 </li>
                             ))}
                         </ul>
@@ -125,21 +125,21 @@ export default function DeveloperDashboard({ data, user }: { data: any; user: an
                     )}
                 </Panel>
 
-                <Panel title="Riwayat Batch Export" description="Khusus akun Developer" action={<SeeAll href="/audit?tab=batch" />}>
+                <Panel title="Riwayat Ekspor Batch" description="Khusus akun Developer" action={<SeeAll href="/audit?tab=batch" />}>
                     {(data.batchExports ?? []).length ? (
-                        <ul className="divide-y divide-[#F1F4F8]">
+                        <ul className="divide-y divide-[#EEF2F7]">
                             {data.batchExports.map((b: any) => (
                                 <li key={b.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                                     <div className="min-w-0">
-                                        <p className="truncate text-[12.5px] font-semibold text-[#111827]">{b.file_name || `${b.type}.${b.format}`}</p>
-                                        <p className="text-[11px] text-[#5B6474]">{b.user_name} · {b.type} · {b.item_count} item</p>
+                                        <p className="truncate text-[12.5px] font-semibold text-[#0F172A]">{b.file_name || `${b.type}.${b.format}`}</p>
+                                        <p className="text-[11px] text-[#5B6B82]">{b.user_name} · {b.type} · {b.item_count} item</p>
                                     </div>
-                                    <span className="shrink-0 font-mono text-[10px] text-[#8A94A6]">{dateTime(b.created_at)}</span>
+                                    <span className="shrink-0 font-mono text-[10px] text-[#8796AA]">{dateTime(b.created_at)}</span>
                                 </li>
                             ))}
                         </ul>
                     ) : (
-                        <EmptyLine>Belum ada batch export.</EmptyLine>
+                        <EmptyLine>Belum ada ekspor batch.</EmptyLine>
                     )}
                 </Panel>
             </div>

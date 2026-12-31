@@ -48,7 +48,7 @@ export default function FinanceTab({ data }: { data: Record<string, any> }) {
                 <ChartBox height={320} empty={isEmptySeries(monthly, ['revenue', 'cost'])}>
                     <ResponsiveContainer width="100%" height="100%">
                         <ComposedChart data={monthly} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                            <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                             <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                             <YAxis tick={AXIS_TICK} tickFormatter={compactRp} width={72} />
                             <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [rp(value), String(name)]} />
@@ -99,19 +99,19 @@ export default function FinanceTab({ data }: { data: Record<string, any> }) {
                 </ChartCard>
 
                 <Panel>
-                    <h3 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-[#111827]">Saldo Kas & Bank</h3>
-                    <p className="mt-0.5 text-[11px] text-[#5B6474]">Total saldo tercatat: {summary.cash_balance === null || summary.cash_balance === undefined ? 'Terbatas' : rp(summary.cash_balance)}</p>
+                    <h3 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-[#0F172A]">Saldo Kas & Bank</h3>
+                    <p className="mt-0.5 text-[11px] text-[#5B6B82]">Total saldo tercatat: {summary.cash_balance === null || summary.cash_balance === undefined ? 'Terbatas' : rp(summary.cash_balance)}</p>
                     <div className="mt-4 space-y-2">
                         {cashAccounts.length === 0 ? (
-                            <p className="text-xs text-[#5B6474]">Belum ada akun kas atau bank.</p>
+                            <p className="text-xs text-[#5B6B82]">Belum ada akun kas atau bank.</p>
                         ) : (
                             cashAccounts.map((account) => (
-                                <div key={account.name} className="flex items-center justify-between gap-3 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] px-3 py-2.5">
+                                <div key={account.name} className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5">
                                     <div className="min-w-0">
-                                        <p className="truncate text-sm font-medium text-[#111827]">{account.name}</p>
-                                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">{account.type ?? '-'}</p>
+                                        <p className="truncate text-sm font-medium text-[#0F172A]">{account.name}</p>
+                                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">{account.type ?? '-'}</p>
                                     </div>
-                                    <p className="shrink-0 text-sm font-semibold tabular-nums text-[#00205B]">
+                                    <p className="shrink-0 text-sm font-semibold tabular-nums text-[#0B223D]">
                                         {account.balance === null || account.balance === undefined ? 'Terbatas' : rp(account.balance)}
                                     </p>
                                 </div>
@@ -136,7 +136,7 @@ export default function FinanceTab({ data }: { data: Record<string, any> }) {
                                         <stop offset="100%" stopColor={VIZ.primary} stopOpacity={0.02} />
                                     </linearGradient>
                                 </defs>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis dataKey="label" tick={AXIS_TICK} interval="preserveStartEnd" />
                                 <YAxis tick={AXIS_TICK} tickFormatter={compactRp} width={72} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [rp(value), String(name)]} />
@@ -153,7 +153,7 @@ export default function FinanceTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={290} empty={isEmptySeries(agingData, ['AR', 'AP'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={agingData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis dataKey="label" tick={AXIS_TICK} />
                                 <YAxis tick={AXIS_TICK} tickFormatter={compactRp} width={72} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [rp(value), String(name)]} />
@@ -171,7 +171,7 @@ export default function FinanceTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={310} empty={isEmptySeries(topCustomers, ['total'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={topCustomers} layout="vertical" margin={{ top: 5, right: 20, left: 12, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis type="number" tick={AXIS_TICK} tickFormatter={compactRp} />
                                 <YAxis type="category" dataKey="name" tick={AXIS_TICK} width={128} />
                                 <Tooltip
@@ -190,7 +190,7 @@ export default function FinanceTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={310} empty={isEmptySeries(topSuppliers, ['total'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={topSuppliers} layout="vertical" margin={{ top: 5, right: 20, left: 12, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis type="number" tick={AXIS_TICK} tickFormatter={compactRp} />
                                 <YAxis type="category" dataKey="name" tick={AXIS_TICK} width={128} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [rp(value), String(name)]} />
@@ -208,7 +208,7 @@ export default function FinanceTab({ data }: { data: Record<string, any> }) {
                     <ChartBox height={280} empty={isEmptySeries(budgetChart, ['Anggaran', 'Realisasi'])}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={budgetChart} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                 <XAxis dataKey="name" tick={AXIS_TICK} interval="preserveStartEnd" />
                                 <YAxis tick={AXIS_TICK} tickFormatter={compactRp} width={72} />
                                 <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [rp(value), String(name)]} />
@@ -227,19 +227,19 @@ export default function FinanceTab({ data }: { data: Record<string, any> }) {
                                 dataSource={budgets}
                                 scroll={{ x: 620 }}
                                 columns={[
-                                    { title: 'Anggaran', dataIndex: 'name', key: 'name', render: (v: string) => <span className="font-medium text-[#111827]">{v}</span> },
+                                    { title: 'Anggaran', dataIndex: 'name', key: 'name', render: (v: string) => <span className="font-medium text-[#0F172A]">{v}</span> },
                                     { title: 'Periode', dataIndex: 'period', key: 'period', width: 90 },
                                     { title: 'Anggaran', dataIndex: 'budget', key: 'budget', align: 'right' as const, render: (v: number) => rp(v) },
                                     { title: 'Realisasi', dataIndex: 'real', key: 'real', align: 'right' as const, render: (v: number) => rp(v) },
-                                    { title: 'Sisa', dataIndex: 'remaining', key: 'remaining', align: 'right' as const, render: (v: number) => <span className={Number(v) < 0 ? 'font-semibold text-[#BA0C2F]' : ''}>{rp(v)}</span> },
+                                    { title: 'Sisa', dataIndex: 'remaining', key: 'remaining', align: 'right' as const, render: (v: number) => <span className={Number(v) < 0 ? 'font-semibold text-[#1D4E9E]' : ''}>{rp(v)}</span> },
                                     {
                                         title: 'Pemakaian', dataIndex: 'usage_pct', key: 'usage_pct', width: 150,
                                         render: (v: number | null) => {
                                             const value = Number(v ?? 0);
-                                            const color = value > 100 ? '#BA0C2F' : value >= 80 ? '#B45309' : '#15803D';
+                                            const color = value > 100 ? '#1D4E9E' : value >= 80 ? '#B45309' : '#15803D';
                                             return (
                                                 <div className="flex items-center gap-2">
-                                                    <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[#EEF1F5]">
+                                                    <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[#EEF2F7]">
                                                         <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, value))}%`, background: color }} />
                                                     </div>
                                                     <span className="text-xs font-semibold tabular-nums" style={{ color }}>{pct(value)}</span>
@@ -272,7 +272,7 @@ export default function FinanceTab({ data }: { data: Record<string, any> }) {
                             <ChartBox height={230}>
                                 <ResponsiveContainer width="100%" height="100%">
                                     <BarChart data={assetChart} margin={{ top: 5, right: 12, left: 0, bottom: 0 }}>
-                                        <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                        <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                         <XAxis dataKey="name" tick={AXIS_TICK} />
                                         <YAxis tick={AXIS_TICK} tickFormatter={compactRp} width={72} />
                                         <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: any, name: any) => [rp(value), String(name)]} />

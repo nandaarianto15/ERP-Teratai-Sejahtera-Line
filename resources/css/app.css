@@ -2,26 +2,108 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Tab menempel ke konten (tanpa gap bawaan AntD). */
-.bt-tabs .ant-tabs-nav {
-    margin-bottom: 0 !important;
+/* ==================================================================
+   Teratai Sejahtera Line — Design System
+   Palet logo: Ocean Blue #1D4E9E · Wave Cyan #0A9ADB · Deep Navy #0B223D
+   ================================================================== */
+:root {
+    --tsl-primary: #1D4E9E;
+    --tsl-primary-hover: #173F82;
+    --tsl-primary-active: #12336B;
+    --tsl-primary-tint: #EEF4FC;
+    --tsl-primary-border: #C3D7F2;
+    --tsl-accent: #0A9ADB;
+    --tsl-accent-tint: #E6F6FD;
+    --tsl-navy: #0B223D;
+    --tsl-ink: #0F172A;
+    --tsl-muted: #5B6B82;
+    --tsl-subtle: #8796AA;
+    --tsl-canvas: #F3F6FA;
+    --tsl-surface: #FFFFFF;
+    --tsl-surface-muted: #F8FAFC;
+    --tsl-hairline: #E2E8F0;
+    --tsl-hairline-soft: #EEF2F7;
+    --tsl-success: #15803D;
+    --tsl-success-bg: #EAF7EF;
+    --tsl-warning: #B45309;
+    --tsl-warning-bg: #FFF6E8;
+    --tsl-danger: #C0262D;
+    --tsl-danger-bg: #FDECEC;
+    --tsl-info: #1D4E9E;
+    --tsl-info-bg: #EEF4FC;
+    --tsl-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -20px rgba(15, 23, 42, 0.22);
+    --tsl-shadow-pop: 0 16px 48px -16px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.05);
 }
-.bt-tabs .ant-tabs-content-holder {
-    padding-top: 0 !important;
-}
-.bt-tabs .ant-tabs-nav::before {
-    border-bottom-color: #E3E8F0 !important;
+
+@layer base {
+    html {
+        -webkit-tap-highlight-color: transparent;
+        text-rendering: optimizeLegibility;
+    }
+
+    body {
+        @apply bg-appbg font-sans text-ink antialiased;
+        font-feature-settings: 'cv02', 'cv03', 'cv04', 'ss01';
+    }
+
+    ::selection {
+        background: rgba(29, 78, 158, 0.16);
+        color: #0f172a;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+        @apply text-ink;
+        letter-spacing: -0.015em;
+    }
+
+    a,
+    button,
+    input,
+    select,
+    textarea {
+        outline-color: rgba(29, 78, 158, 0.45);
+    }
+
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: #c5d0de transparent;
+    }
+
+    *::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    *::-webkit-scrollbar-thumb {
+        background: #c5d0de;
+        border: 2px solid transparent;
+        background-clip: content-box;
+        border-radius: 9999px;
+    }
+
+    *::-webkit-scrollbar-thumb:hover {
+        background: #9fb0c5;
+        border: 2px solid transparent;
+        background-clip: content-box;
+    }
+
+    *::-webkit-scrollbar-track {
+        background: transparent;
+    }
 }
 
 /* ==================================================================
-   Standar tombol global (seragam di seluruh modul)
+   Komponen dasar (dipakai lintas modul)
    ================================================================== */
 @layer components {
     .btn {
-        @apply inline-flex h-[38px] items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border px-3.5 text-[12.5px] font-semibold leading-none transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA0C2F]/35 disabled:cursor-not-allowed disabled:opacity-50;
+        @apply inline-flex h-[38px] items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border px-3.5 text-[13px] font-semibold leading-none transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50;
     }
     .btn-sm {
-        @apply h-8 rounded-lg px-3 text-[12px];
+        @apply h-8 rounded-lg px-3 text-xs;
     }
     .btn-lg {
         @apply h-11 rounded-xl px-5 text-sm;
@@ -30,51 +112,111 @@
         @apply h-[38px] w-[38px] px-0;
     }
     .btn-primary {
-        @apply border-[#BA0C2F] bg-[#BA0C2F] text-white hover:border-[#8E0924] hover:bg-[#8E0924];
+        @apply border-primary bg-primary text-white shadow-[0_6px_16px_-8px_rgba(29,78,158,0.5)] hover:border-primary-hover hover:bg-primary-hover active:bg-primary-active;
     }
     .btn-secondary {
-        @apply border-[#E3E8F0] bg-white text-[#111827] hover:border-[#BA0C2F]/45 hover:bg-[#FDF9FA] hover:text-[#BA0C2F];
+        @apply border-hairline bg-white text-ink shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-primary/40 hover:bg-primary-soft hover:text-primary;
     }
     .btn-danger {
-        @apply border-[#BA0C2F] bg-[#BA0C2F] text-white hover:border-[#8E0924] hover:bg-[#8E0924];
+        @apply border-danger bg-danger text-white hover:border-[#9F1D24] hover:bg-[#9F1D24];
     }
     .btn-ghost {
-        @apply border-transparent bg-transparent text-[#5B6474] hover:bg-[#F5F7FA] hover:text-[#111827];
+        @apply border-transparent bg-transparent text-muted hover:bg-[#EEF2F7] hover:text-ink;
+    }
+    /* Tombol aksi baris tabel yang ringkas namun jelas terlihat sebagai tombol. */
+    .btn-detail {
+        @apply inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-hairline bg-white px-3 text-xs font-semibold text-ink transition-colors hover:border-primary/40 hover:bg-primary-tint hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30;
+    }
+
+    .tsl-card {
+        @apply rounded-2xl border border-hairline bg-white shadow-card;
+    }
+
+    .tsl-input {
+        @apply block h-10 w-full rounded-[10px] border border-hairline bg-white px-3 text-[13.5px] text-ink placeholder:text-subtle transition focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary/10;
+    }
+
+    .tsl-label {
+        @apply mb-1.5 block text-[13px] font-semibold text-ink;
+    }
+
+    .tsl-eyebrow {
+        @apply text-[11px] font-semibold uppercase tracking-[0.12em] text-muted;
     }
 }
 
+/* ==================================================================
+   Ant Design — penyelarasan visual dengan design system TSL
+   ================================================================== */
 .ant-btn {
     border-radius: 10px !important;
     font-weight: 600 !important;
     box-shadow: none !important;
-    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease !important;
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease,
+        color 150ms ease,
+        box-shadow 150ms ease !important;
 }
 .ant-btn-primary {
-    background: #BA0C2F !important;
-    border-color: #BA0C2F !important;
-    color: #FFFFFF !important;
+    background: var(--tsl-primary) !important;
+    border-color: var(--tsl-primary) !important;
+    color: #ffffff !important;
+    box-shadow: 0 6px 16px -8px rgba(29, 78, 158, 0.5) !important;
 }
 .ant-btn-primary:not(:disabled):hover {
-    background: #8E0924 !important;
-    border-color: #8E0924 !important;
+    background: var(--tsl-primary-hover) !important;
+    border-color: var(--tsl-primary-hover) !important;
+}
+.ant-btn-primary:not(:disabled):active {
+    background: var(--tsl-primary-active) !important;
+    border-color: var(--tsl-primary-active) !important;
 }
 .ant-btn-primary:disabled {
-    background: #E7A3B1 !important;
-    border-color: #E7A3B1 !important;
+    background: #a9c1e8 !important;
+    border-color: #a9c1e8 !important;
+    box-shadow: none !important;
+}
+.ant-btn-default {
+    border-color: var(--tsl-hairline) !important;
+    color: var(--tsl-ink) !important;
+    background: #ffffff !important;
 }
 .ant-btn-default:not(:disabled):hover {
-    border-color: #BA0C2F !important;
-    color: #BA0C2F !important;
+    border-color: rgba(29, 78, 158, 0.45) !important;
+    color: var(--tsl-primary) !important;
+    background: #f7faff !important;
+}
+.ant-btn-default:not(:disabled):active {
+    border-color: var(--tsl-primary) !important;
+    color: var(--tsl-primary-hover) !important;
+    background: var(--tsl-primary-tint) !important;
 }
 .ant-btn-dangerous:not(.ant-btn-primary) {
-    border-color: #F3D2D9 !important;
-    color: #BA0C2F !important;
-    background: #FFFFFF !important;
+    border-color: #f3c4c6 !important;
+    color: var(--tsl-danger) !important;
+    background: #ffffff !important;
 }
 .ant-btn-dangerous:not(.ant-btn-primary):not(:disabled):hover {
-    background: #FBEAEE !important;
-    border-color: #BA0C2F !important;
-    color: #8E0924 !important;
+    background: var(--tsl-danger-bg) !important;
+    border-color: var(--tsl-danger) !important;
+    color: #9f1d24 !important;
+}
+.ant-btn-primary.ant-btn-dangerous {
+    background: var(--tsl-danger) !important;
+    border-color: var(--tsl-danger) !important;
+    box-shadow: 0 6px 16px -8px rgba(192, 38, 45, 0.45) !important;
+}
+.ant-btn-primary.ant-btn-dangerous:not(:disabled):hover {
+    background: #9f1d24 !important;
+    border-color: #9f1d24 !important;
+}
+.ant-btn-link {
+    color: var(--tsl-primary) !important;
+    padding-inline: 4px !important;
+}
+.ant-btn-text:not(:disabled):hover {
+    background: #f1f5f9 !important;
 }
 .ant-btn-sm {
     height: 32px !important;
@@ -82,56 +224,261 @@
     font-size: 12px !important;
     border-radius: 8px !important;
 }
+.ant-btn-lg {
+    height: 44px !important;
+    padding-inline: 20px !important;
+    font-size: 14px !important;
+}
 
-/* Tabel data yang konsisten di seluruh modul operasional. */
+/* Input & Select */
+.ant-input,
+.ant-input-affix-wrapper,
+.ant-input-number,
+.ant-picker,
+.ant-select-selector {
+    font-size: 13.5px !important;
+}
+.ant-input::placeholder,
+.ant-input-number-input::placeholder {
+    color: #9aa8ba !important;
+}
+.ant-form-item .ant-form-item-label > label {
+    font-weight: 600;
+    color: var(--tsl-ink);
+    font-size: 13px;
+}
+.ant-form-item .ant-form-item-explain-error {
+    font-size: 12px;
+    margin-top: 4px;
+}
+.ant-input-affix-wrapper > input.ant-input {
+    background: transparent !important;
+}
+.ant-select-dropdown,
+.ant-picker-dropdown .ant-picker-panel-container,
+.ant-dropdown .ant-dropdown-menu {
+    border: 1px solid var(--tsl-hairline-soft);
+    box-shadow: var(--tsl-shadow-pop) !important;
+}
+
+/* Tabel data — konsisten di seluruh modul */
 .ant-table-wrapper .ant-table {
-    border: 1px solid #E3E8F0;
+    background: #ffffff;
+    font-size: 13px;
+}
+.ant-table-wrapper .ant-table-container {
+    border: 1px solid var(--tsl-hairline);
     border-radius: 14px;
     overflow: hidden;
 }
 .ant-table-wrapper .ant-table-thead > tr > th {
-    background: #F5F7FA !important;
-    color: #5B6474 !important;
-    font-size: 10px;
-    font-weight: 600;
+    background: #f8fafc !important;
+    color: #5b6b82 !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.045em;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    padding-top: 11px !important;
+    padding-bottom: 11px !important;
+    border-bottom: 1px solid var(--tsl-hairline) !important;
+    white-space: nowrap;
+}
+.ant-table-wrapper .ant-table-thead > tr > th::before {
+    display: none !important;
 }
 .ant-table-wrapper .ant-table-tbody > tr > td {
     font-size: 13px;
+    padding-top: 12px !important;
+    padding-bottom: 12px !important;
+    border-bottom: 1px solid var(--tsl-hairline-soft) !important;
+    vertical-align: middle;
+}
+.ant-table-wrapper .ant-table-tbody > tr:last-child > td {
+    border-bottom: none !important;
 }
 .ant-table-wrapper .ant-table-tbody > tr:hover > td {
-    background: #F8FAFC !important;
+    background: #f6f9fd !important;
+}
+.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-selected > td {
+    background: var(--tsl-primary-tint) !important;
+}
+.ant-table-wrapper .ant-table-cell-fix-left,
+.ant-table-wrapper .ant-table-cell-fix-right {
+    background: inherit;
+}
+.ant-table-wrapper .ant-table-summary > tr > td {
+    background: #f8fafc;
+    font-weight: 600;
+    border-top: 1px solid var(--tsl-hairline);
+}
+/* Angka & nominal tidak boleh terpotong ke baris baru di tengah nilai. */
+.ant-table-wrapper .tabular-nums {
+    white-space: nowrap;
+}
+/* Tabel HTML kustom di dalam pembungkus scroll: kolom kiri/kanan berjarak dari border. */
+.overflow-x-auto > table:is(.w-full, .min-w-full) > thead > tr > th:first-child,
+.overflow-x-auto > table:is(.w-full, .min-w-full) > tbody > tr > td:first-child {
+    padding-left: 1.25rem;
+}
+.overflow-x-auto > table:is(.w-full, .min-w-full) > thead > tr > th:last-child,
+.overflow-x-auto > table:is(.w-full, .min-w-full) > tbody > tr > td:last-child {
+    padding-right: 1.25rem;
 }
 .ant-table-wrapper .ant-pagination {
     padding: 12px 16px;
     margin: 0 !important;
-    border-top: 1px solid #E3E8F0;
+    border-top: 1px solid var(--tsl-hairline-soft);
+    background: #ffffff;
+}
+.ant-pagination .ant-pagination-item {
+    border-radius: 8px;
+}
+.ant-pagination .ant-pagination-item-active {
+    background: var(--tsl-primary);
+    border-color: var(--tsl-primary);
+}
+.ant-pagination .ant-pagination-item-active a {
+    color: #ffffff !important;
 }
 
+/* Card AntD */
+.ant-card {
+    border-color: var(--tsl-hairline) !important;
+    box-shadow: var(--tsl-shadow-card);
+}
+.ant-card .ant-card-head {
+    border-bottom-color: var(--tsl-hairline-soft) !important;
+}
 
-@theme {
-    /* Palet resmi: putih, navy, merah, ink, kanvas */
-    --color-primary: #BA0C2F;
-    --color-primary-hover: #8E0924;
-    --color-primary-tint: #FBEAEE;
-    --color-primary-tintborder: #F3D2D9;
+/* Tabs (bila halaman memakai AntD Tabs langsung) */
+.bt-tabs .ant-tabs-nav {
+    margin-bottom: 0 !important;
+}
+.bt-tabs .ant-tabs-nav::before {
+    border-bottom-color: var(--tsl-hairline) !important;
+}
+.bt-tabs .ant-tabs-tab {
+    padding: 10px 4px !important;
+    font-weight: 600;
+}
+.bt-tabs .ant-tabs-tab + .ant-tabs-tab {
+    margin-left: 20px !important;
+}
+.bt-tabs .ant-tabs-tab-btn {
+    font-size: 13px;
+}
 
-    --color-ink: #111827;
-    --color-muted: #5B6474;
-    --color-appbg: #F5F7FA;
-    --color-hairline: #E3E8F0;
+/* Modal & popover */
+.ant-modal .ant-modal-content {
+    border-radius: 16px !important;
+    padding: 0 !important;
+    overflow: hidden;
+    box-shadow: 0 28px 80px -24px rgba(15, 23, 42, 0.4) !important;
+}
+.ant-popover .ant-popover-inner {
+    border: 1px solid var(--tsl-hairline-soft);
+    border-radius: 14px !important;
+    box-shadow: var(--tsl-shadow-pop) !important;
+}
+.ant-tooltip .ant-tooltip-inner {
+    font-size: 12px;
+    padding: 6px 10px;
+}
 
-    --color-navy: #00205B;
-    --color-maritime: #00205B;
-    --color-oceanteal: #0B4A8F;
-    --color-warn: #B45309;
-    --color-ok: #15803D;
-    --color-danger: #BA0C2F;
-    --color-sidebar: #FFFFFF;
-    --color-sidebarhover: #F5F7FA;
+/* Toast / message */
+.ant-message .ant-message-notice-content {
+    border: 1px solid var(--tsl-hairline);
+    border-radius: 12px !important;
+    box-shadow: var(--tsl-shadow-pop) !important;
+    padding: 10px 14px !important;
+    font-size: 13px;
+    font-weight: 500;
+}
 
-    /* Tipografi */
-    --font-sans: 'Archivo', ui-sans-serif, system-ui, sans-serif;
-    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+/* Alert, progress, steps, timeline */
+.ant-alert {
+    border-radius: 12px !important;
+}
+.ant-progress .ant-progress-bg {
+    border-radius: 9999px !important;
+}
+.ant-timeline .ant-timeline-item-tail {
+    border-inline-start-color: var(--tsl-hairline) !important;
+}
+.ant-steps .ant-steps-item-title {
+    font-weight: 600;
+}
+.ant-descriptions .ant-descriptions-item-label {
+    color: var(--tsl-muted) !important;
+    font-size: 12px;
+}
+.ant-tag {
+    border-radius: 9999px;
+    font-weight: 500;
+}
+.ant-segmented {
+    border-radius: 10px;
+    padding: 3px;
+}
+.ant-segmented .ant-segmented-item {
+    border-radius: 8px;
+}
+.ant-skeleton .ant-skeleton-content .ant-skeleton-title,
+.ant-skeleton .ant-skeleton-content .ant-skeleton-paragraph > li {
+    border-radius: 8px;
+}
+
+/* Leaflet disesuaikan agar menyatu dengan UI terang */
+.leaflet-container {
+    font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    background: #e8eef5;
+}
+.leaflet-control-zoom a {
+    color: var(--tsl-ink) !important;
+    border-color: var(--tsl-hairline) !important;
+}
+.leaflet-popup-content-wrapper {
+    border-radius: 14px !important;
+    box-shadow: var(--tsl-shadow-pop) !important;
+}
+.leaflet-popup-content {
+    margin: 12px 14px !important;
+    font-size: 12.5px;
+}
+
+/* Utilitas kecil */
+.tsl-num {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+}
+
+.tsl-skeleton {
+    position: relative;
+    overflow: hidden;
+    background: #e9eef5;
+    border-radius: 10px;
+}
+.tsl-skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+    animation: tsl-shimmer 1.4s infinite;
+}
+@keyframes tsl-shimmer {
+    100% {
+        transform: translateX(100%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }

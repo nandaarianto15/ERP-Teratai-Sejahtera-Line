@@ -1,6 +1,8 @@
 export function formatRupiah(value: number | null | undefined): string {
     if (value === null || value === undefined) return 'Rp 0';
-    return 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(value));
+    const rounded = Math.round(value);
+    const sign = rounded < 0 ? '-' : '';
+    return `${sign}Rp ` + new Intl.NumberFormat('id-ID').format(Math.abs(rounded));
 }
 
 export function formatNumber(

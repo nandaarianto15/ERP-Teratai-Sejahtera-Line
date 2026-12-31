@@ -59,8 +59,8 @@ export default function DeviceUsersTab({
             title: 'Karyawan', key: 'employee',
             render: (_: any, e: Row) => (
                 <div>
-                    <p className="font-medium text-[#111827]">{e.name}</p>
-                    <p className="text-xs text-[#5B6474]">NIK {e.nik || '-'} - {e.category} - {e.employment_type}</p>
+                    <p className="font-medium text-[#0F172A]">{e.name}</p>
+                    <p className="text-xs text-[#5B6B82]">NIK {e.nik || '-'} - {e.category} - {e.employment_type}</p>
                 </div>
             ),
         },
@@ -76,10 +76,10 @@ export default function DeviceUsersTab({
                     <div className="space-y-2">
                         {linked.map((u: Row) => (
                             <div key={`${u.device_id}-${u.user_id}`} className="flex flex-wrap items-center gap-2">
-                                <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-[#F5F7FA] px-2 font-mono text-xs font-semibold text-[#111827]">{u.user_id}</span>
+                                <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-[#F3F6FA] px-2 font-mono text-xs font-semibold text-[#0F172A]">{u.user_id}</span>
                                 <div>
-                                    <p className="text-xs font-medium text-[#111827]">{u.user_name || e.name}</p>
-                                    <p className="text-[11px] text-[#5B6474]">{u.device_id}{u.pending > 0 ? ` - ${u.pending} scan menunggu` : ''}</p>
+                                    <p className="text-xs font-medium text-[#0F172A]">{u.user_name || e.name}</p>
+                                    <p className="text-[11px] text-[#5B6B82]">{u.device_id}{u.pending > 0 ? ` - ${u.pending} scan menunggu` : ''}</p>
                                 </div>
                                 {u.pending > 0 && <Badge tone="warning">{u.pending} pending</Badge>}
                                 {canManage && (
@@ -141,11 +141,11 @@ export default function DeviceUsersTab({
         <div className="space-y-4 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h3 className="text-sm font-semibold text-[#111827]">Karyawan & ID mesin</h3>
-                    <p className="text-xs text-[#5B6474]">
+                    <h3 className="text-sm font-semibold text-[#0F172A]">Karyawan & ID mesin</h3>
+                    <p className="text-xs text-[#5B6B82]">
                         Semua karyawan aktif. Pilih ID mesin untuk tiap karyawan; scan sebelum terhubung diproses ulang otomatis.
                     </p>
-                    <p className="mt-1 text-xs text-[#5B6474]">
+                    <p className="mt-1 text-xs text-[#5B6B82]">
                         {formatNumber(unlinkedEmployeeCount)} belum terhubung
                         {unlinkedDeviceUsers.length > 0 ? ` - ${unlinkedDeviceUsers.length} ID mesin belum dipegang karyawan` : ''}
                     </p>
@@ -182,7 +182,7 @@ export default function DeviceUsersTab({
                 <Card title="Daftarkan karyawan ke mesin" description="Hanya karyawan yang belum punya ID mesin. ID kosong = otomatis memakai ID berikutnya.">
                     <div className="flex flex-wrap items-end gap-3">
                         <div className="min-w-[240px] flex-1">
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Karyawan</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Karyawan</label>
                             <AntSelect
                                 className="w-full"
                                 showSearch
@@ -194,7 +194,7 @@ export default function DeviceUsersTab({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">ID di mesin (opsional)</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">ID di mesin (opsional)</label>
                             <Input
                                 className="w-36"
                                 value={pushUserId}
@@ -208,7 +208,7 @@ export default function DeviceUsersTab({
             )}
 
             {devices.length === 0 && (
-                <div className="rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] px-4 py-3 text-xs text-[#5B6474]">
+                <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs text-[#5B6B82]">
                     Belum ada mesin terdaftar. Daftarkan alat terlebih dahulu lewat tombol Daftarkan alat; user mesin akan muncul setelah mesin mengirim data scan atau didaftarkan dari daftar ini.
                 </div>
             )}

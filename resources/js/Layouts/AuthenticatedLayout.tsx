@@ -6,8 +6,8 @@ import ImpersonationBanner from '@/Components/dev/ImpersonationBanner';
 // import SecurityWatermark from '@/Components/watermark/SecurityWatermark';
 import Sidebar from '@/Components/layout/Sidebar';
 import Topbar from '@/Components/layout/Topbar';
+import { ToastHost } from '@/Components/ui/Toast';
 import { type PageProps } from '@/types';
-import { notification } from 'antd';
 import { usePage } from '@inertiajs/react';
 import { ReactNode, useEffect, useState } from 'react';
 
@@ -26,9 +26,8 @@ export default function AuthenticatedLayout({
 }) {
     const { flash } = usePage<PageProps>().props;
     const [sidebarOpen, setSidebarOpen] = useState(false);
-    const [scrolled, setScrolled] = useState(false);
 
-    // Sidebar dikontrol manual lewat tombol di tengah rail (tanpa auto hover).
+    // Sidebar dikontrol manual lewat tombol di header rail.
     const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
         if (typeof window === 'undefined') return false;
         try {
@@ -55,14 +54,6 @@ export default function AuthenticatedLayout({
         return () => window.removeEventListener('keydown', onKey);
     }, [sidebarOpen]);
 
-    useEffect(() => {
-        if (flash?.success) {
-            notification.success({ message: flash.success, placement: 'bottomRight', duration: 5 });
-        } else if (flash?.error) {
-            notification.error({ message: flash.error, placement: 'bottomRight', duration: 5 });
-        }
-    }, [flash]);
-
     const currentUrl = usePage().url;
     useEffect(() => {
         const handleHighlight = () => {
@@ -86,30 +77,20 @@ export default function AuthenticatedLayout({
     }, [currentUrl]);
 
     return (
-        <div className="h-dvh overflow-hidden bg-[#F5F7FA]">
+        <div className="h-dvh overflow-hidden bg-appbg">
             <style>{`
                 @keyframes bt-record-pulse {
-                    0%, 100% { box-shadow: 0 0 0 0 rgba(186, 12, 47, 0); background-color: transparent; }
-                    50% { box-shadow: 0 0 0 4px rgba(186, 12, 47, 0.4); background-color: rgba(186, 12, 47, 0.10); }
+                    0%, 100% { box-shadow: 0 0 0 0 rgba(29, 78, 158, 0); background-color: transparent; }
+                    50% { box-shadow: 0 0 0 4px rgba(29, 78, 158, 0.35); background-color: rgba(29, 78, 158, 0.08); }
                 }
                 .bt-record-highlight {
                     animation: bt-record-pulse 1s ease-in-out 3;
-                    border-radius: 0.5rem;
+                    border-radius: 0.75rem;
                     position: relative;
                     z-index: 10;
                 }
-                .bt-main-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
-                .bt-main-scroll::-webkit-scrollbar-thumb {
-                    background: rgba(186,12,47,0.45); border-radius: 9999px;
-                }
-                .bt-main-scroll::-webkit-scrollbar-track { background: transparent; }
-                .bt-main-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
-                .bt-main-scroll::-webkit-scrollbar-corner { background: transparent; }
-                @supports not selector(::-webkit-scrollbar) {
-                    .bt-main-scroll { scrollbar-width: thin; scrollbar-color: rgba(186,12,47,0.45) transparent; }
-                }
                 @media (prefers-reduced-motion: reduce) {
-                    .bt-record-highlight { animation: none; outline: 3px solid rgba(186, 12, 47, 0.6); }
+                    .bt-record-highlight { animation: none; outline: 3px solid rgba(29, 78, 158, 0.55); }
                 }
             `}</style>
 
@@ -123,51 +104,33 @@ export default function AuthenticatedLayout({
             <div
                 className={cx(
                     'flex h-full flex-col transition-[padding] duration-300',
-                    sidebarExpanded ? 'lg:pl-[272px]' : 'lg:pl-[88px]',
+                    sidebarExpanded ? 'lg:pl-[272px]' : 'lg:pl-[80px]',
                 )}
                 style={{ transitionTimingFunction: EASE }}
             >
-                {/* Panel konten: sudut membulat menindih tepi sidebar saat rail terbuka. */}
-                <div
-                    className={cx(
-                        'relative z-20 flex h-full flex-1 flex-col bg-[#F5F7FA] transition-all duration-300',
-                        'lg:overflow-hidden lg:rounded-l-[28px] lg:border-l lg:border-[#E3E8F0] lg:shadow-[-18px_0_40px_-24px_rgba(17,24,39,0.25)]',
-                        sidebarExpanded && 'lg:-ml-3',
-                    )}
-                    style={{ transitionTimingFunction: EASE }}
-                >
-                    <Topbar onOpenSidebar={() => setSidebarOpen(true)} />
+                <Topbar onOpenSidebar={() => setSidebarOpen(true)} />
 
-                    <ImpersonationBanner />
+                <ImpersonationBanner />
 
-                    <div className="shrink-0">
-                        <OfflineBanner />
-                    </div>
-
-                    <div
-                        aria-hidden="true"
-                        className={cx(
-                            'pointer-events-none absolute inset-x-0 top-16 z-10 h-3 bg-gradient-to-b from-[#111827]/8 to-transparent transition-opacity duration-200',
-                            scrolled ? 'opacity-100' : 'opacity-0',
-                        )}
-                    />
-
-                    <main
-                        id="bt-main"
-                        onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 4)}
-                        className="bt-main-scroll flex-1 overflow-y-auto overscroll-contain px-4 py-6 lg:px-7 lg:py-7"
-                    >
-                        {header && (
-                            <div className="mb-5 rounded-2xl border border-[#E3E8F0] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
-                                {header}
-                            </div>
-                        )}
-                        {children}
-                    </main>
+                <div className="shrink-0">
+                    <OfflineBanner />
                 </div>
+
+                <main
+                    id="bt-main"
+                    className="flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6 lg:px-8 lg:py-7"
+                >
+                    {header && (
+                        <div className="mb-5 rounded-2xl border border-hairline bg-white px-5 py-4 shadow-card">
+                            {header}
+                        </div>
+                    )}
+                    <div className="mx-auto w-full max-w-[1680px]">{children}</div>
+                </main>
             </div>
 
             <SyncDrawer />
+            <ToastHost success={flash?.success} error={flash?.error} />
 
             {/* [WATERMARK NONAKTIF] Hapus komentar pada baris di bawah untuk menampilkan watermark lagi */}
             {/* <SecurityWatermark /> */}

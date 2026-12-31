@@ -764,6 +764,7 @@ class VoyageController extends Controller
         return Inertia::render('Voyages/Edit', [
             'voyage' => [
                 'id' => $voyage->id,
+                'voyage_code' => $voyage->voyage_code,
                 'vessel_id' => (string) $voyage->vessel_id,
                 'activity_type' => $voyage->activity_type,
                 'tugboat_id' => (string) ($voyage->relationships()->first()?->tugboat_id ?? ''),

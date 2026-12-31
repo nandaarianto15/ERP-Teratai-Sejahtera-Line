@@ -72,7 +72,7 @@ export default function Modal({
                     <div
                         onClick={close}
                         aria-hidden="true"
-                        className={`fixed inset-0 ${stacked ? 'z-[1100]' : 'z-[1000]'} bg-[#111827]/55 backdrop-blur-[1px]`}
+                        className={`fixed inset-0 ${stacked ? 'z-[1100]' : 'z-[1000]'} bg-[#0F172A]/55 backdrop-blur-[1px]`}
                     />
                 </TransitionChild>
 
@@ -92,18 +92,18 @@ export default function Modal({
                         }`}
                     >
                         {title && (
-                            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E3E8F0] bg-white px-4 py-3.5 sm:px-6 sm:py-4">
+                            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E2E8F0] bg-white px-4 py-3.5 sm:px-6 sm:py-4">
                                 <div className="min-w-0">
                                     {eyebrow && (
-                                        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6474]">
+                                        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82]">
                                             {eyebrow}
                                         </p>
                                     )}
-                                    <DialogTitle className="text-base font-semibold tracking-tight text-[#111827] sm:text-lg">
+                                    <DialogTitle className="text-base font-semibold tracking-tight text-[#0F172A] sm:text-lg">
                                         {title}
                                     </DialogTitle>
                                     {description && (
-                                        <p className="mt-1 text-xs leading-relaxed text-[#5B6474] sm:text-[13px]">
+                                        <p className="mt-1 text-xs leading-relaxed text-[#5B6B82] sm:text-[13px]">
                                             {description}
                                         </p>
                                     )}
@@ -113,7 +113,7 @@ export default function Modal({
                                         type="button"
                                         onClick={close}
                                         aria-label="Tutup"
-                                        className="-me-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#5B6474] transition-colors hover:bg-[#F5F7FA] hover:text-[#111827]"
+                                        className="-me-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#5B6B82] transition-colors hover:bg-[#F3F6FA] hover:text-[#0F172A]"
                                     >
                                         <X size={17} />
                                     </button>
@@ -126,7 +126,7 @@ export default function Modal({
                         </div>
 
                         {footer && (
-                            <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-[#E3E8F0] bg-[#F8FAFC] px-4 py-3 sm:flex-row sm:items-center sm:justify-end sm:px-6 sm:py-4">
+                            <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 sm:flex-row sm:items-center sm:justify-end sm:px-6 sm:py-4">
                                 {footer}
                             </div>
                         )}

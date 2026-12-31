@@ -106,15 +106,32 @@ function navStatusFor(vessel: FleetVessel): string {
     return '-';
 }
 
+const NAV_STATUS_LABELS: Record<string, string> = {
+    'Underway Using Engine': 'Berlayar (mesin)',
+    'Underway Sailing': 'Berlayar (layar)',
+    'At Anchor': 'Berlabuh',
+    'Moored': 'Bersandar',
+    'Not Under Command': 'Tidak terkendali',
+    'Restricted Manoeuvrability': 'Manuver terbatas',
+    'Constrained By Draught': 'Terbatas sarat air',
+    Fishing: 'Menangkap ikan',
+    Aground: 'Kandas',
+};
+
+function navStatusLabel(value: string | null | undefined): string {
+    if (!value || value === '-') return '-';
+    return NAV_STATUS_LABELS[value] ?? value;
+}
+
 function PopupRow({ label, value, mono = true }: { label: string; value: string; mono?: boolean }) {
     return (
         <div className="flex items-start justify-between gap-3">
-            <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.08em] text-[#5B6474]">
+            <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.08em] text-[#5B6B82]">
                 {label}
             </span>
             <span
                 className={classNames(
-                    'text-right text-[11px] font-semibold leading-snug text-[#111827]',
+                    'text-right text-[11px] font-semibold leading-snug text-[#0F172A]',
                     mono && 'font-mono tabular-nums',
                 )}
             >
@@ -131,14 +148,16 @@ function AisDetails({ vessel }: { vessel: FleetVessel }) {
         : '-';
     const draught = ais && ais.draught ? `${Number(ais.draught).toFixed(1)} m` : '-';
     const received = relativeTimeId(vessel.last_position_at ?? ais?.last_seen_at ?? null);
-    const source = ais ? `${ais.source ?? 'Terrestrial'} · simulasi` : 'posisi manual';
+    const source = ais
+        ? `${ais.source === 'Terrestrial' || !ais.source ? 'Terestrial' : ais.source} · simulasi`
+        : 'posisi manual';
 
     return (
         <div className="space-y-1.5">
-            <PopupRow label="Navigational status" value={navStatusFor(vessel)} mono={false} />
-            <PopupRow label="Speed / Course" value={speedCourse} />
-            <PopupRow label="Draught" value={draught} />
-            <PopupRow label="Received" value={`${received} (AIS source: ${source})`} mono={false} />
+            <PopupRow label="Status navigasi" value={navStatusLabel(navStatusFor(vessel))} mono={false} />
+            <PopupRow label="Kecepatan / haluan" value={speedCourse} />
+            <PopupRow label="Sarat air" value={draught} />
+            <PopupRow label="Diterima" value={`${received} (sumber AIS: ${source})`} mono={false} />
         </div>
     );
 }
@@ -178,15 +197,18 @@ function estimatedAis(v: Record<string, any>): AISVessel {
     };
 }
 
-function AISVesselMarker({ vessel }: { vessel: FleetVessel }) {    const icon = divIcon({
+function AISVesselMarker({ vessel }: { vessel: FleetVessel }) {
+    const course = Math.round(Number(vessel.ais_data?.course ?? vessel.ais_data?.heading ?? 0));
+    const icon = divIcon({
         className: 'ais-vessel-marker',
-        html: `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
-            <circle cx="16" cy="16" r="14" fill="#00205B" stroke="#fff" stroke-width="2.5"/>
-            <path d="M16 8 L16 24 M8 16 L24 16" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
-        </svg>`,
-        iconSize: [22, 22],
-        iconAnchor: [11, 11],
-        popupAnchor: [0, -11],
+        html: `<span style="display:flex;width:24px;height:24px;align-items:center;justify-content:center;border-radius:9999px;background:#0B223D;border:2px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,0.35)">
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" style="transform:rotate(${course}deg)" aria-hidden="true">
+                <path d="M12 2.5 19 21 12 17.2 5 21Z" fill="#fff"/>
+            </svg>
+        </span>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+        popupAnchor: [0, -12],
     });
 
     return (
@@ -198,29 +220,29 @@ function AISVesselMarker({ vessel }: { vessel: FleetVessel }) {    const icon = 
                 <div className="min-w-[248px] space-y-2 text-xs">
                     <div>
                         <div className="flex items-center gap-2">
-                            <strong className="text-sm text-[#111827]">{vessel.vessel_name}</strong>
-                            <span className="rounded-full bg-[#00205B]/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-[#00205B]">
-                                AIS External
+                            <strong className="text-sm text-[#0F172A]">{vessel.vessel_name}</strong>
+                            <span className="rounded-full bg-[#0B223D]/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-[#0B223D]">
+                                AIS Eksternal
                             </span>
                         </div>
-                        <p className="mt-0.5 text-[11px] capitalize text-[#5B6474]">
+                        <p className="mt-0.5 text-[11px] capitalize text-[#5B6B82]">
                             {String(vessel.vessel_type).replaceAll('_', ' ')}
                         </p>
                     </div>
 
-                    <div className="border-y border-[#E3E8F0] py-2">
+                    <div className="border-y border-[#E2E8F0] py-2">
                         <AisDetails vessel={vessel} />
                     </div>
 
                     {vessel.ais_data?.destination && (
-                        <div className="text-[11px] text-[#5B6474]">
+                        <div className="text-[11px] text-[#5B6B82]">
                             Tujuan:{' '}
-                            <span className="font-medium text-[#111827]">{vessel.ais_data.destination}</span>
+                            <span className="font-medium text-[#0F172A]">{vessel.ais_data.destination}</span>
                             {vessel.ais_data.eta ? ` · ETA ${vessel.ais_data.eta}` : ''}
                         </div>
                     )}
 
-                    <div className="flex items-center justify-between font-mono text-[10px] text-[#5B6474]">
+                    <div className="flex items-center justify-between font-mono text-[10px] text-[#5B6B82]">
                         <span>
                             {Number(vessel.last_lat).toFixed(4)}, {Number(vessel.last_lng).toFixed(4)}
                         </span>
@@ -247,16 +269,16 @@ function CoverageIndicator({
             <div className="flex items-center gap-2 text-xs">
                 <div className={`h-2 w-2 rounded-full ${
                     isLoading ? 'bg-[#B45309] animate-pulse' :
-                    hasCoverage ? 'bg-[#15803D]' : 'bg-[#BA0C2F]'
+                    hasCoverage ? 'bg-[#15803D]' : 'bg-[#1D4E9E]'
                 }`}/>
-                <span className="font-medium text-[#111827]">
-                    {isLoading ? 'Loading AIS...' : 
-                     hasCoverage ? 'AIS Coverage Active' : 'No AIS Coverage'}
+                <span className="font-medium text-[#0F172A]">
+                    {isLoading ? 'Memuat data AIS...' :
+                     hasCoverage ? 'Cakupan AIS aktif' : 'Belum ada cakupan AIS'}
                 </span>
             </div>
             {lastUpdate && !isLoading && (
-                <div className="mt-1 text-[10px] text-[#5B6474]">
-                    Last update: {formatDateTime(lastUpdate)}
+                <div className="mt-1 text-[10px] text-[#5B6B82]">
+                    Diperbarui: {formatDateTime(lastUpdate)}
                 </div>
             )}
         </div>
@@ -282,9 +304,9 @@ function calculateRadiusNm(bounds: any): number {
 // Ikon daftar kapal mengikuti jenis & status kapal
 function VesselTypeIcon({ vessel, size = 16 }: { vessel: FleetVessel; size?: number }) {
     if (vessel.source === 'ais_external') {
-        return <Navigation size={size} aria-hidden="true" style={{ color: '#00205B' }} />;
+        return <Navigation size={size} aria-hidden="true" style={{ color: '#0B223D' }} />;
     }
-    const color = vessel.operational_status === 'aktif' ? '#BA0C2F' : '#5B6474';
+    const color = vessel.operational_status === 'aktif' ? '#1D4E9E' : '#5B6B82';
     switch (String(vessel.vessel_type)) {
         case 'tugboat':
             return <Navigation size={size} aria-hidden="true" style={{ color }} />;
@@ -373,7 +395,7 @@ function FleetVesselMarker({
     vessel: FleetVessel;
     onClick: () => void;
 }) {
-    const color = vessel.operational_status === 'aktif' ? '#BA0C2F' : '#5B6474';
+    const color = vessel.operational_status === 'aktif' ? '#1D4E9E' : '#5B6B82';
     const icon = divIcon({
         className: 'fleet-vessel-marker',
         html: `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="28" viewBox="0 0 48 60" aria-hidden="true"><path d="M24 3 4 55 24 43 44 55Z" fill="${color}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>`,
@@ -391,19 +413,19 @@ function FleetVesselMarker({
                 <div className="min-w-[252px] space-y-2 text-xs">
                     <div>
                         <div className="flex items-center gap-2">
-                            <strong className="text-sm text-[#111827]">{vessel.vessel_name}</strong>
+                            <strong className="text-sm text-[#0F172A]">{vessel.vessel_name}</strong>
                             <span
                                 className={classNames(
                                     'rounded-full px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.08em]',
                                     vessel.operational_status === 'aktif'
                                         ? 'bg-[#15803D]/10 text-[#15803D]'
-                                        : 'bg-[#F5F7FA] text-[#5B6474]',
+                                        : 'bg-[#F3F6FA] text-[#5B6B82]',
                                 )}
                             >
                                 {vessel.operational_status.replaceAll('_', ' ')}
                             </span>
                         </div>
-                        <p className="mt-0.5 text-[11px] capitalize text-[#5B6474]">
+                        <p className="mt-0.5 text-[11px] capitalize text-[#5B6B82]">
                             {vessel.vessel_type === 'lainnya' && vessel.vessel_type_custom
                                 ? vessel.vessel_type_custom
                                 : String(vessel.vessel_type).replaceAll('_', ' ')}
@@ -411,24 +433,24 @@ function FleetVesselMarker({
                             {vessel.source === 'fleet'
                                 ? voyageStatusLabel(vessel.voyage?.voyage_status, vessel.voyage?.status_label)
                                 : vessel.ais_data
-                                  ? 'AIS External'
+                                  ? 'AIS Eksternal'
                                   : 'Posisi manual'}
                         </p>
                     </div>
 
-                    <div className="border-y border-[#E3E8F0] py-2">
+                    <div className="border-y border-[#E2E8F0] py-2">
                         <AisDetails vessel={vessel} />
                     </div>
 
                     {vessel.ais_data?.destination && (
-                        <div className="text-[11px] text-[#5B6474]">
+                        <div className="text-[11px] text-[#5B6B82]">
                             Tujuan:{' '}
-                            <span className="font-medium text-[#111827]">{vessel.ais_data.destination}</span>
+                            <span className="font-medium text-[#0F172A]">{vessel.ais_data.destination}</span>
                             {vessel.ais_data.eta ? ` · ETA ${vessel.ais_data.eta}` : ''}
                         </div>
                     )}
 
-                    <div className="flex items-center justify-between font-mono text-[10px] text-[#5B6474]">
+                    <div className="flex items-center justify-between font-mono text-[10px] text-[#5B6B82]">
                         <span>
                             {Number(vessel.last_lat).toFixed(4)}, {Number(vessel.last_lng).toFixed(4)}
                         </span>
@@ -437,7 +459,7 @@ function FleetVesselMarker({
 
                     <button
                         onClick={onClick}
-                        className="mt-1 w-full rounded-md bg-[#BA0C2F] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#8E0924]"
+                        className="mt-1 w-full rounded-md bg-[#1D4E9E] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#173F82]"
                     >
                         Lihat Detail
                     </button>
@@ -462,7 +484,7 @@ function FormSelect({
 
     return (
         <div className="min-w-0">
-            <label className="text-xs font-medium text-[#5B6474]">
+            <label className="text-xs font-medium text-[#5B6B82]">
                 {label}
                 {required && ' *'}
             </label>
@@ -504,7 +526,7 @@ function TextInputField({
 }) {
     return (
         <div className="min-w-0">
-            <label className="text-xs font-medium text-[#5B6474]">
+            <label className="text-xs font-medium text-[#5B6B82]">
                 {label}
                 {required && ' *'}
             </label>
@@ -532,7 +554,7 @@ function TextInputField({
                     className="w-full min-w-0"
                 />
             )}
-            {error && <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{error}</p>}
+            {error && <p className="mt-1 text-xs font-medium text-[#C0262D]">{error}</p>}
         </div>
     );
 }
@@ -553,13 +575,13 @@ function VesselMetric({
     const color =
         tone === 'success' ? '#15803D'
         : tone === 'warning' ? '#B45309'
-        : tone === 'danger' ? '#BA0C2F'
+        : tone === 'danger' ? '#C0262D'
         : tone === 'info' ? '#0369A1'
-        : tone === 'navy' ? '#00205B'
-        : '#111827';
+        : tone === 'navy' ? '#0B223D'
+        : '#0F172A';
 
     return (
-        <div className="flex min-w-0 items-start gap-3 rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+        <div className="flex min-w-0 items-start gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <span
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
                 style={{ background: `${color}12`, color }}
@@ -567,14 +589,14 @@ function VesselMetric({
                 <Icon size={16} />
             </span>
             <div className="min-w-0">
-                <p className="truncate font-mono text-[9.5px] font-medium uppercase tracking-[0.13em] text-[#5B6474]">{label}</p>
+                <p className="truncate font-mono text-[9.5px] font-medium uppercase tracking-[0.13em] text-[#5B6B82]">{label}</p>
                 <p
-                    className="mt-1 truncate text-[15px] font-semibold leading-snug tabular-nums text-[#111827]"
+                    className="mt-1 truncate text-[15px] font-semibold leading-snug tabular-nums text-[#0F172A]"
                     title={typeof value === 'string' ? value : undefined}
                 >
                     {value}
                 </p>
-                {sub && <p className="mt-0.5 truncate text-[11px] text-[#5B6474]">{sub}</p>}
+                {sub && <p className="mt-0.5 truncate text-[11px] text-[#5B6B82]">{sub}</p>}
             </div>
         </div>
     );
@@ -1173,11 +1195,11 @@ export default function OperationsIndex({
 
     return (
         <AuthenticatedLayout>
-            <Head title="Operations" />
+            <Head title="Operasional" />
 
             <PageHeader
-                eyebrow="Operational Control"
-                title="Operations"
+                eyebrow="Kendali Operasional"
+                title="Operasional"
                 description="Peta posisi kapal dan status perjalanan; pantau kondisi, servis, BBM, checklist, dan log perjalanan."
             />
 
@@ -1191,34 +1213,34 @@ export default function OperationsIndex({
                 <div className="mt-3 space-y-4">
                     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                         {[
-                            { label: 'Kapal Terpantau', value: (displayVessels ?? []).filter((v) => v.last_lat != null && v.last_lng != null).length, sub: 'punya posisi terakhir', tone: '#111827' },
+                            { label: 'Kapal Terpantau', value: (displayVessels ?? []).filter((v) => v.last_lat != null && v.last_lng != null).length, sub: 'punya posisi terakhir', tone: '#0F172A' },
                             { label: 'Sedang Bergerak', value: (displayVessels ?? []).filter((v) => Number(v.ais_data?.speed ?? 0) > 0.5).length, sub: 'kecepatan AIS > 0,5 kn', tone: '#15803D' },
                             { label: 'Tanpa Posisi', value: (displayVessels ?? []).filter((v) => v.last_lat == null || v.last_lng == null).length, sub: 'perlu update manual', tone: '#B45309' },
-                            { label: 'AIS Eksternal', value: (displayVessels ?? []).filter((v) => v.source === 'ais_external').length, sub: 'simulasi, bukan API nyata', tone: '#00205B' },
+                            { label: 'AIS Eksternal', value: (displayVessels ?? []).filter((v) => v.source === 'ais_external').length, sub: 'simulasi, bukan API nyata', tone: '#0B223D' },
                         ].map((kpi) => (
-                            <div key={kpi.label} className="rounded-2xl border border-[#E3E8F0] bg-white p-4">
-                                <p className="truncate font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#5B6474]">
+                            <div key={kpi.label} className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
+                                <p className="truncate font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#5B6B82]">
                                     {kpi.label}
                                 </p>
                                 <p className="mt-1.5 text-[24px] font-semibold tabular-nums leading-none tracking-tight" style={{ color: kpi.tone }}>
                                     {kpi.value}
                                 </p>
-                                <p className="mt-1 truncate text-[11px] text-[#5B6474]">{kpi.sub}</p>
+                                <p className="mt-1 truncate text-[11px] text-[#5B6B82]">{kpi.sub}</p>
                             </div>
                         ))}
                     </div>
                     <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
                     <Card 
                         title="Peta Posisi Kapal" 
-                        description="Posisi manual armada dan kapal AIS eksternal. Data AIS adalah simulasi untuk prototype."
+                        description="Posisi manual armada dan kapal AIS eksternal. Data AIS adalah simulasi untuk prototipe."
                         className="overflow-hidden xl:col-span-7"
                         actions={
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                                 <Switch
                                     checked={aisEnabled}
                                     onChange={setAisEnabled}
-                                    checkedChildren="AIS ON"
-                                    unCheckedChildren="AIS OFF"
+                                    checkedChildren="AIS Aktif"
+                                    unCheckedChildren="AIS Nonaktif"
                                 />
                                 {aisEnabled && (
                                     <>
@@ -1226,18 +1248,18 @@ export default function OperationsIndex({
                                             value={aisRefreshInterval}
                                             onChange={setAisRefreshInterval}
                                             size="small"
-                                            style={{ width: 100 }}
+                                            style={{ width: 142 }}
                                             options={[
-                                                { value: 30, label: '30s refresh' },
-                                                { value: 60, label: '1m refresh' },
-                                                { value: 120, label: '2m refresh' },
+                                                { value: 30, label: 'Segarkan 30 dtk' },
+                                                { value: 60, label: 'Segarkan 1 mnt' },
+                                                { value: 120, label: 'Segarkan 2 mnt' },
                                             ]}
                                         />
                                         <Badge 
                                             tone={aisLoading ? 'warning' : 'success'} 
                                             className="text-[9px]"
                                         >
-                                            {aisLoading ? 'Loading...' : `${aisVessels.length} AIS vessels`}
+                                            {aisLoading ? 'Memuat...' : `${aisVessels.length} kapal AIS`}
                                         </Badge>
                                     </>
                                 )}
@@ -1261,7 +1283,7 @@ export default function OperationsIndex({
                                 <button
                                     type="button"
                                     onClick={() => setMapFullscreen((v) => !v)}
-                                    className="absolute left-3 top-3 z-[1000] inline-flex items-center gap-1.5 rounded-lg border border-[#E3E8F0] bg-white/95 px-2.5 py-1.5 text-[11px] font-semibold text-[#111827] shadow-md hover:bg-white"
+                                    className="absolute left-3 top-3 z-[1000] inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white/95 px-2.5 py-1.5 text-[11px] font-semibold text-[#0F172A] shadow-md hover:bg-white"
                                 >
                                     {mapFullscreen ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
                                     {mapFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
@@ -1330,7 +1352,7 @@ export default function OperationsIndex({
 
                                 {/* Layer switcher: satelit (default) / peta, plus overlay tanda laut */}
                                 <div className="absolute right-3 top-3 z-[1000] flex flex-col items-end gap-2">
-                                    <div className="flex overflow-hidden rounded-lg border border-[#E3E8F0] bg-white/95 shadow-md">
+                                    <div className="flex overflow-hidden rounded-lg border border-[#E2E8F0] bg-white/95 shadow-md">
                                         {[
                                             { key: 'satellite' as const, label: 'Satelit', icon: Layers },
                                             { key: 'street' as const, label: 'Peta', icon: MapPin },
@@ -1345,8 +1367,8 @@ export default function OperationsIndex({
                                                     aria-pressed={active}
                                                     className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
                                                         active
-                                                            ? 'bg-[#BA0C2F] text-white'
-                                                            : 'text-[#5B6474] hover:bg-[#F5F7FA] hover:text-[#111827]'
+                                                            ? 'bg-[#1D4E9E] text-white'
+                                                            : 'text-[#5B6B82] hover:bg-[#F3F6FA] hover:text-[#0F172A]'
                                                     }`}
                                                 >
                                                     <OptIcon size={12} aria-hidden="true" />
@@ -1361,8 +1383,8 @@ export default function OperationsIndex({
                                         aria-pressed={showSeamarks}
                                         className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold shadow-md transition-colors ${
                                             showSeamarks
-                                                ? 'border-[#00205B] bg-[#00205B] text-white'
-                                                : 'border-[#E3E8F0] bg-white/95 text-[#5B6474] hover:bg-[#F5F7FA] hover:text-[#111827]'
+                                                ? 'border-[#0B223D] bg-[#0B223D] text-white'
+                                                : 'border-[#E2E8F0] bg-white/95 text-[#5B6B82] hover:bg-[#F3F6FA] hover:text-[#0F172A]'
                                         }`}
                                     >
                                         <Navigation size={12} aria-hidden="true" />
@@ -1370,6 +1392,24 @@ export default function OperationsIndex({
                                     </button>
                                 </div>
                                 
+                                {/* Legenda penanda peta agar mudah dipahami pengguna baru */}
+                                <div className="pointer-events-none absolute left-3 top-14 z-[1000] flex flex-col gap-1.5 rounded-lg border border-[#E2E8F0] bg-white/95 px-2.5 py-2 text-[10.5px] font-medium text-[#0F172A] shadow-md">
+                                    <span className="flex items-center gap-2">
+                                        <svg width="12" height="14" viewBox="0 0 48 60" aria-hidden="true">
+                                            <path d="M24 3 4 55 24 43 44 55Z" fill="#1D4E9E" stroke="#fff" strokeWidth="5" strokeLinejoin="round" />
+                                        </svg>
+                                        Kapal armada
+                                    </span>
+                                    <span className="flex items-center gap-2">
+                                        <span className="flex h-4 w-4 items-center justify-center rounded-full border border-white bg-[#0B223D] shadow-sm">
+                                            <svg width="8" height="8" viewBox="0 0 24 24" aria-hidden="true">
+                                                <path d="M12 2.5 19 21 12 17.2 5 21Z" fill="#fff" />
+                                            </svg>
+                                        </span>
+                                        AIS eksternal
+                                    </span>
+                                </div>
+
                                 {/* Coverage Indicator */}
                                 {aisEnabled && (
                                     <CoverageIndicator
@@ -1380,12 +1420,12 @@ export default function OperationsIndex({
                                 )}
                                 
                                 {!mapHasLoaded && !mapHasError && (
-                                    <p className="absolute bottom-3 left-3 rounded bg-white/95 px-3 py-2 text-xs text-[#5B6474] shadow">
+                                    <p className="absolute bottom-3 left-3 rounded bg-white/95 px-3 py-2 text-xs text-[#5B6B82] shadow">
                                         Memuat peta...
                                     </p>
                                 )}
                                 {mapHasError && (
-                                    <p role="alert" className="absolute bottom-3 left-3 rounded bg-white/95 px-3 py-2 text-xs text-[#BA0C2F] shadow">
+                                    <p role="alert" className="absolute bottom-3 left-3 rounded bg-white/95 px-3 py-2 text-xs text-[#1D4E9E] shadow">
                                         Peta tidak dapat dimuat. Data posisi tetap tersedia pada daftar kapal.
                                     </p>
                                 )}
@@ -1395,19 +1435,19 @@ export default function OperationsIndex({
                     
                     <Card title="Kapal & Status Perjalanan" className="xl:col-span-5">
                         {/* Filter Tabs */}
-                        <div className="-mt-1 mb-0 flex gap-2 border-b border-[#E3E8F0]">
+                        <div className="-mt-1 mb-0 flex gap-2 border-b border-[#E2E8F0]">
                             {[
                                 { key: 'all', label: 'Semua', count: vesselTabCounts.all },
                                 { key: 'fleet', label: 'Armada', count: vesselTabCounts.fleet },
-                                { key: 'ais', label: 'AIS External', count: vesselTabCounts.ais },
+                                { key: 'ais', label: 'AIS Eksternal', count: vesselTabCounts.ais },
                             ].map(tab => (
                                 <button
                                     key={tab.key}
                                     onClick={() => setVesselFilter(tab.key as any)}
                                     className={`px-4 py-2 text-sm font-medium transition ${
                                         vesselFilter === tab.key
-                                            ? 'text-[#BA0C2F] border-b-2 border-[#BA0C2F]'
-                                            : 'text-[#5B6474] hover:text-[#111827]'
+                                            ? 'text-[#1D4E9E] border-b-2 border-[#1D4E9E]'
+                                            : 'text-[#5B6B82] hover:text-[#0F172A]'
                                     }`}
                                 >
                                     {tab.label} ({tab.count})
@@ -1422,7 +1462,7 @@ export default function OperationsIndex({
                                 size="large"
                                 value={vesselSearch}
                                 onChange={(e) => setVesselSearch(e.target.value)}
-                                prefix={<Search size={16} className="text-[#5B6474]" />}
+                                prefix={<Search size={16} className="text-[#5B6B82]" />}
                                 placeholder="Cari kapal, jenis, kode voyage, rute, atau status..."
                                 aria-label="Cari kapal dan status perjalanan"
                                 className="!rounded-xl"
@@ -1436,7 +1476,7 @@ export default function OperationsIndex({
                             <EmptyState icon={Search} title="Tidak ada kapal yang cocok dengan pencarian" />
                         ) : (
                             <div
-                                className="divide-y divide-[#E3E8F0] overflow-y-auto pr-1 [scrollbar-width:thin]"
+                                className="divide-y divide-[#E2E8F0] overflow-y-auto pr-1 [scrollbar-width:thin]"
                                 style={{ maxHeight: VESSEL_VISIBLE_COUNT * VESSEL_ROW_HEIGHT }}
                             >
                                 {filteredVessels.map((v) => {
@@ -1447,23 +1487,23 @@ export default function OperationsIndex({
                                         ? 'bg-[#15803D]/10 text-[#15803D]'
                                         : v.operational_status === 'dalam_perbaikan'
                                             ? 'bg-[#B45309]/10 text-[#B45309]'
-                                            : 'bg-[#5B6474]/10 text-[#5B6474]';
+                                            : 'bg-[#5B6B82]/10 text-[#5B6B82]';
                                     return (
                                         <div
                                             key={v.id}
                                             style={{ height: VESSEL_ROW_HEIGHT }}
-                                            className="flex items-center gap-3 px-1.5 transition-colors hover:bg-[#F5F7FA]/60"
+                                            className="flex items-center gap-3 px-1.5 transition-colors hover:bg-[#F3F6FA]/60"
                                         >
-                                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E3E8F0] bg-[#F5F7FA]">
+                                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#F3F6FA]">
                                                 <VesselTypeIcon vessel={v} size={18} />
                                             </span>
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex min-w-0 items-center gap-2">
-                                                    <span className="truncate text-[15px] font-semibold text-[#111827]">
+                                                    <span className="truncate text-[15px] font-semibold text-[#0F172A]">
                                                         {v.vessel_name}
                                                     </span>
                                                     {v.source === 'ais_external' && (
-                                                        <Badge tone="info" className="shrink-0 !text-[10px]">AIS External</Badge>
+                                                        <Badge tone="info" className="shrink-0 !text-[10px]">AIS Eksternal</Badge>
                                                     )}
                                                     {v.source === 'fleet' && (
                                                         <Badge tone={voyageTone(v.voyage?.voyage_status)} className="shrink-0 !text-[10px]">
@@ -1471,7 +1511,7 @@ export default function OperationsIndex({
                                                         </Badge>
                                                     )}
                                                 </div>
-                                                <div className="mt-1 truncate text-xs text-[#5B6474]">
+                                                <div className="mt-1 truncate text-xs text-[#5B6B82]">
                                                     {v.source === 'ais_external'
                                                         ? String(v.vessel_type).replaceAll('_', ' ')
                                                         : (v.vessel_type === 'lainnya' && v.vessel_type_custom
@@ -1487,14 +1527,14 @@ export default function OperationsIndex({
                                                         ` · ${v.ais_data.destination}`
                                                     ) : null}
                                                 </div>
-                                                <div className="mt-1.5 flex min-w-0 items-center gap-2.5 text-[11px] text-[#5B6474]">
+                                                <div className="mt-1.5 flex min-w-0 items-center gap-2.5 text-[11px] text-[#5B6B82]">
                                                     {v.source === 'fleet' && (
                                                         <span className={`shrink-0 rounded-full px-2 py-0.5 font-medium capitalize ${statusClass}`}>
                                                             {String(v.operational_status ?? '-').replaceAll('_', ' ')}
                                                         </span>
                                                     )}
                                                     {v.voyage?.planned_departure && (
-                                                        <span className="shrink-0 font-medium text-[#00205B]">
+                                                        <span className="shrink-0 font-medium text-[#0B223D]">
                                                             {formatDate(v.voyage.planned_departure)}
                                                         </span>
                                                     )}
@@ -1547,19 +1587,19 @@ export default function OperationsIndex({
                         {selectedVessel && (
                             <div className="min-h-full bg-[#F8FAFC]">
                                 <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
-                                    <div className="overflow-hidden rounded-3xl border border-[#E3E8F0] bg-white shadow-[0_18px_45px_-35px_rgba(17,24,39,0.45)]">
+                                    <div className="overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-[0_18px_45px_-35px_rgba(15,23,42,0.45)]">
                                         <div className="relative p-5 sm:p-6">
-                                            <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-[#BA0C2F]/5 blur-2xl" />
+                                            <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-[#1D4E9E]/5 blur-2xl" />
                                             <div className="relative flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
                                                 <div className="flex min-w-0 items-start gap-4">
-                                                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#BA0C2F]/15 bg-[#FBEAEE] text-[#BA0C2F]">
+                                                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#1D4E9E]/15 bg-[#EEF4FC] text-[#1D4E9E]">
                                                         <VesselTypeIcon vessel={selectedDisplayVessel ?? (selectedVessel as FleetVessel)} size={26} />
                                                     </span>
                                                     <div className="min-w-0">
-                                                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#5B6474]">
+                                                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#5B6B82]">
                                                             Detail Kapal
                                                         </p>
-                                                        <h2 className="mt-1 truncate text-2xl font-semibold tracking-tight text-[#111827]">
+                                                        <h2 className="mt-1 truncate text-2xl font-semibold tracking-tight text-[#0F172A]">
                                                             {selectedVessel.vessel_name}
                                                         </h2>
                                                         <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -1619,7 +1659,7 @@ export default function OperationsIndex({
                                         />
                                         <VesselMetric
                                             icon={Clock}
-                                            label="Waktu Update"
+                                            label="Waktu Pembaruan"
                                             value={formatDateTime(selectedVessel.last_position_at)}
                                             sub={relativeTimeId(selectedVessel.last_position_at)}
                                             tone="info"
@@ -1699,19 +1739,19 @@ export default function OperationsIndex({
                                     </div>
 
                                     <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-                                        <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)] xl:col-span-2">
+                                        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] xl:col-span-2">
                                             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                                 <div className="flex min-w-0 items-start gap-3">
-                                                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00205B]/10 text-[#00205B]">
+                                                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B223D]/10 text-[#0B223D]">
                                                         <Ship size={18} />
                                                     </span>
                                                     <div className="min-w-0">
-                                                        <p className="font-mono text-[9.5px] font-medium uppercase tracking-[0.13em] text-[#5B6474]">
+                                                        <p className="font-mono text-[9.5px] font-medium uppercase tracking-[0.13em] text-[#5B6B82]">
                                                             Status Perjalanan Terkini
                                                         </p>
                                                         {activeVoyage ? (
                                                             <>
-                                                                <p className="mt-0.5 truncate text-sm font-semibold text-[#111827]">
+                                                                <p className="mt-0.5 truncate text-sm font-semibold text-[#0F172A]">
                                                                     {activeVoyage.voyage_code} · {activeVoyage.origin} - {activeVoyage.destination}
                                                                 </p>
                                                                 <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -1724,14 +1764,14 @@ export default function OperationsIndex({
                                                                         </Badge>
                                                                     ) : null}
                                                                     {activeVoyage.planned_departure && (
-                                                                        <span className="text-[11px] text-[#5B6474]">
+                                                                        <span className="text-[11px] text-[#5B6B82]">
                                                                             Rencana berangkat: {formatDateTime(activeVoyage.planned_departure)}
                                                                         </span>
                                                                     )}
                                                                 </div>
                                                             </>
                                                         ) : (
-                                                            <p className="mt-0.5 text-sm font-semibold text-[#5B6474]">Belum ada perjalanan tercatat</p>
+                                                            <p className="mt-0.5 text-sm font-semibold text-[#5B6B82]">Belum ada perjalanan tercatat</p>
                                                         )}
                                                     </div>
                                                 </div>
@@ -1757,15 +1797,15 @@ export default function OperationsIndex({
                                                 )}
                                             </div>
 
-                                            <div className="mt-4 border-t border-[#E3E8F0] pt-3">
+                                            <div className="mt-4 border-t border-[#E2E8F0] pt-3">
                                                 <div className="mb-2 flex items-center justify-between gap-2">
-                                                    <p className="text-xs font-semibold text-[#111827]">Riwayat Status Perjalanan</p>
-                                                    <span className="font-mono text-[10px] text-[#5B6474]">{currentVoyageEvents.length} kejadian</span>
+                                                    <p className="text-xs font-semibold text-[#0F172A]">Riwayat Status Perjalanan</p>
+                                                    <span className="font-mono text-[10px] text-[#5B6B82]">{currentVoyageEvents.length} kejadian</span>
                                                 </div>
                                                 {historyLoading ? (
                                                     <Skeleton active paragraph={{ rows: 2 }} title={false} />
                                                 ) : currentVoyageEvents.length === 0 ? (
-                                                    <p className="rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] p-3 text-xs text-[#5B6474]">
+                                                    <p className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs text-[#5B6B82]">
                                                         Belum ada riwayat perubahan status untuk perjalanan ini.
                                                     </p>
                                                 ) : (
@@ -1779,17 +1819,17 @@ export default function OperationsIndex({
                                                                 const isCurrent = index === currentStatusEventIdx;
                                                                 const reason = event.reason || event.payload?.reason || null;
                                                                 return {
-                                                                    color: isCurrent ? '#BA0C2F' : isBackward ? '#B45309' : '#94A3B8',
+                                                                    color: isCurrent ? '#1D4E9E' : isBackward ? '#B45309' : '#94A3B8',
                                                                     children: (
                                                                         <div
                                                                             className={`rounded-xl border p-3 ${
                                                                                 isCurrent
-                                                                                    ? 'border-[#BA0C2F]/30 bg-[#FBEAEE]/50 shadow-[0_1px_2px_rgba(186,12,47,0.08)]'
+                                                                                    ? 'border-[#1D4E9E]/30 bg-[#EEF4FC]/50 shadow-[0_1px_2px_rgba(29,78,158,0.08)]'
                                                                                     : 'border-transparent bg-transparent'
                                                                             }`}
                                                                         >
                                                                             <div className="flex flex-wrap items-center gap-2">
-                                                                                <p className={`text-sm font-semibold ${isCurrent ? 'text-[#BA0C2F]' : 'text-[#111827]'}`}>
+                                                                                <p className={`text-sm font-semibold ${isCurrent ? 'text-[#1D4E9E]' : 'text-[#0F172A]'}`}>
                                                                                     {hasStatusChange ? (isBackward ? 'Status Dimundurkan' : 'Perubahan Status') : event.description}
                                                                                 </p>
                                                                                 {isBackward && !isCurrent && (
@@ -1798,30 +1838,30 @@ export default function OperationsIndex({
                                                                                     </span>
                                                                                 )}
                                                                                 {isCurrent && (
-                                                                                    <span className="ml-auto shrink-0 rounded-full bg-[#BA0C2F]/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#BA0C2F]">
+                                                                                    <span className="ml-auto shrink-0 rounded-full bg-[#1D4E9E]/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#1D4E9E]">
                                                                                         Status Terkini
                                                                                     </span>
                                                                                 )}
                                                                             </div>
                                                                             {hasStatusChange && (
                                                                                 <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-                                                                                    <span className="text-[#5B6474]">Status sebelumnya:</span>
-                                                                                    <span className="rounded bg-white px-2 py-0.5 font-medium text-[#111827] ring-1 ring-[#E3E8F0]">
+                                                                                    <span className="text-[#5B6B82]">Status sebelumnya:</span>
+                                                                                    <span className="rounded bg-white px-2 py-0.5 font-medium text-[#0F172A] ring-1 ring-[#E2E8F0]">
                                                                                         {fromLabel}
                                                                                     </span>
-                                                                                    <span className="text-[#5B6474]">menjadi</span>
-                                                                                    <span className={`rounded px-2 py-0.5 font-semibold ${isCurrent ? 'bg-[#BA0C2F] text-white' : 'bg-[#BA0C2F]/10 text-[#BA0C2F]'}`}>
+                                                                                    <span className="text-[#5B6B82]">menjadi</span>
+                                                                                    <span className={`rounded px-2 py-0.5 font-semibold ${isCurrent ? 'bg-[#1D4E9E] text-white' : 'bg-[#1D4E9E]/10 text-[#1D4E9E]'}`}>
                                                                                         {toLabel}
                                                                                     </span>
                                                                                 </div>
                                                                             )}
                                                                             {reason && (
-                                                                                <p className="mt-1.5 rounded bg-[#F5F7FA] px-2.5 py-1.5 text-xs text-[#111827]">
-                                                                                    <span className="font-semibold text-[#5B6474]">Alasan: </span>
+                                                                                <p className="mt-1.5 rounded bg-[#F3F6FA] px-2.5 py-1.5 text-xs text-[#0F172A]">
+                                                                                    <span className="font-semibold text-[#5B6B82]">Alasan: </span>
                                                                                     {reason}
                                                                                 </p>
                                                                             )}
-                                                                            <p className="mt-1 text-[11px] text-[#5B6474]">
+                                                                            <p className="mt-1 text-[11px] text-[#5B6B82]">
                                                                                 {formatDateTime(event.occurred_at)} · Pelaku: {event.user_name ?? 'Sistem'}
                                                                             </p>
                                                                         </div>
@@ -1834,15 +1874,15 @@ export default function OperationsIndex({
                                             </div>
                                         </div>
 
-                                        <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                                             <div className="mb-3 flex items-start justify-between gap-2">
                                                 <div className="flex items-center gap-2.5">
-                                                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#BA0C2F]/10 text-[#BA0C2F]">
+                                                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1D4E9E]/10 text-[#1D4E9E]">
                                                         <MapPin size={17} />
                                                     </span>
                                                     <div>
-                                                        <h4 className="text-sm font-semibold text-[#111827]">Posisi Kapal</h4>
-                                                        <p className="text-[11px] text-[#5B6474]">Peta khusus {selectedVessel.vessel_name}</p>
+                                                        <h4 className="text-sm font-semibold text-[#0F172A]">Posisi Kapal</h4>
+                                                        <p className="text-[11px] text-[#5B6B82]">Peta khusus {selectedVessel.vessel_name}</p>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1853,7 +1893,7 @@ export default function OperationsIndex({
                                                 statusLabel={voyageStatusLabel(activeVoyage?.voyage_status, activeVoyage?.status_label)}
                                                 className="h-[300px] min-h-[260px] flex-1"
                                             />
-                                            <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-[#5B6474]">
+                                            <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-[#5B6B82]">
                                                 <span className="font-mono tabular-nums">
                                                     {focusedPosition
                                                         ? `${focusedPosition[0].toFixed(5)}, ${focusedPosition[1].toFixed(5)}`
@@ -1867,8 +1907,8 @@ export default function OperationsIndex({
                                     <section className="mt-6">
                                         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
                                             <div>
-                                                <h3 className="text-base font-semibold tracking-tight text-[#111827]">Riwayat & Operasional Kapal</h3>
-                                                <p className="mt-0.5 text-xs text-[#5B6474]">
+                                                <h3 className="text-base font-semibold tracking-tight text-[#0F172A]">Riwayat & Operasional Kapal</h3>
+                                                <p className="mt-0.5 text-xs text-[#5B6B82]">
                                                     Kondisi, servis, dan BBM khusus {selectedVessel.vessel_name}.
                                                 </p>
                                             </div>
@@ -1882,11 +1922,11 @@ export default function OperationsIndex({
                                         </div>
 
                                         {historyLoading ? (
-                                            <div className="space-y-3 rounded-2xl border border-[#E3E8F0] bg-white p-5">
+                                            <div className="space-y-3 rounded-2xl border border-[#E2E8F0] bg-white p-5">
                                                 <Skeleton active paragraph={{ rows: 3 }} />
                                             </div>
                                         ) : historyError ? (
-                                            <div role="alert" className="rounded-2xl border border-[#BA0C2F]/30 bg-[#BA0C2F]/5 p-4 text-sm text-[#BA0C2F]">
+                                            <div role="alert" className="rounded-2xl border border-[#1D4E9E]/30 bg-[#1D4E9E]/5 p-4 text-sm text-[#1D4E9E]">
                                                 {historyError}
                                                 <button type="button" className="ml-2 font-semibold underline" onClick={() => setHistoryRefresh((current) => current + 1)}>
                                                     Coba lagi
@@ -1894,15 +1934,15 @@ export default function OperationsIndex({
                                             </div>
                                         ) : (
                                             <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-                                                <div className="flex min-h-[280px] flex-col rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                                <div className="flex min-h-[280px] flex-col rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                                                     <div className="mb-3 flex items-start justify-between gap-2">
                                                         <div className="flex items-center gap-2.5">
                                                             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0369A1]/10 text-[#0369A1]">
                                                                 <Activity size={17} />
                                                             </span>
                                                             <div>
-                                                                <h4 className="text-sm font-semibold text-[#111827]">Kondisi</h4>
-                                                                <p className="text-[11px] text-[#5B6474]">{vesselHistory.conditions.length} catatan</p>
+                                                                <h4 className="text-sm font-semibold text-[#0F172A]">Kondisi</h4>
+                                                                <p className="text-[11px] text-[#5B6B82]">{vesselHistory.conditions.length} catatan</p>
                                                             </div>
                                                         </div>
                                                         {canManage && (
@@ -1912,23 +1952,23 @@ export default function OperationsIndex({
                                                         )}
                                                     </div>
                                                     {vesselHistory.conditions.length === 0 ? (
-                                                        <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] p-4 text-center text-xs text-[#5B6474]">
+                                                        <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-4 text-center text-xs text-[#5B6B82]">
                                                             Belum ada pemeriksaan kondisi.
                                                         </div>
                                                     ) : (
                                                         <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
                                                             {vesselHistory.conditions.map((condition) => (
-                                                                <div key={condition.id} className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                                                                <div key={condition.id} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
                                                                     <div className="flex items-center justify-between gap-2">
-                                                                        <span className="text-sm font-semibold text-[#111827]">Skor {condition.score}/100</span>
+                                                                        <span className="text-sm font-semibold text-[#0F172A]">Skor {condition.score}/100</span>
                                                                         <Badge tone={condition.score >= 80 ? 'success' : condition.score >= 60 ? 'warning' : 'danger'}>
                                                                             {condition.score >= 80 ? 'Baik' : condition.score >= 60 ? 'Cukup' : 'Perlu Perbaikan'}
                                                                         </Badge>
                                                                     </div>
-                                                                    <p className="mt-1 text-[11px] text-[#5B6474]">
+                                                                    <p className="mt-1 text-[11px] text-[#5B6B82]">
                                                                         {formatDateTime(condition.checked_at)} · {condition.checked_by_name ?? '-'}
                                                                     </p>
-                                                                    {condition.notes && <p className="mt-1.5 text-xs leading-relaxed text-[#5B6474]">{condition.notes}</p>}
+                                                                    {condition.notes && <p className="mt-1.5 text-xs leading-relaxed text-[#5B6B82]">{condition.notes}</p>}
                                                                     {canManage && (
                                                                         <div className="mt-2 flex gap-1.5">
                                                                             <Button size="small" onClick={() => setEditCondition({ ...condition, checked_at: String(condition.checked_at).slice(0, 10) })}>Edit</Button>
@@ -1941,15 +1981,15 @@ export default function OperationsIndex({
                                                     )}
                                                 </div>
 
-                                                <div className="flex min-h-[280px] flex-col rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                                <div className="flex min-h-[280px] flex-col rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                                                     <div className="mb-3 flex items-start justify-between gap-2">
                                                         <div className="flex items-center gap-2.5">
                                                             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#B45309]/10 text-[#B45309]">
                                                                 <Wrench size={17} />
                                                             </span>
                                                             <div>
-                                                                <h4 className="text-sm font-semibold text-[#111827]">Servis</h4>
-                                                                <p className="text-[11px] text-[#5B6474]">{vesselHistory.services.length} catatan</p>
+                                                                <h4 className="text-sm font-semibold text-[#0F172A]">Servis</h4>
+                                                                <p className="text-[11px] text-[#5B6B82]">{vesselHistory.services.length} catatan</p>
                                                             </div>
                                                         </div>
                                                         {canManage && (
@@ -1967,23 +2007,23 @@ export default function OperationsIndex({
                                                         )}
                                                     </div>
                                                     {vesselHistory.services.length === 0 ? (
-                                                        <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] p-4 text-center text-xs text-[#5B6474]">
+                                                        <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-4 text-center text-xs text-[#5B6B82]">
                                                             Belum ada riwayat servis.
                                                         </div>
                                                     ) : (
                                                         <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
                                                             {vesselHistory.services.map((service) => (
-                                                                <div key={service.id} className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                                                                <div key={service.id} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
                                                                     <div className="flex items-start justify-between gap-2">
-                                                                        <span className="text-sm font-semibold text-[#111827]">{service.title}</span>
+                                                                        <span className="text-sm font-semibold text-[#0F172A]">{service.title}</span>
                                                                         <Badge tone={service.status === 'selesai' ? 'success' : service.status === 'proses' ? 'warning' : 'neutral'}>
                                                                             {service.status === 'selesai' ? 'Selesai' : service.status === 'proses' ? 'Proses' : 'Rencana'}
                                                                         </Badge>
                                                                     </div>
-                                                                    <p className="mt-1 text-[11px] text-[#5B6474]">
+                                                                    <p className="mt-1 text-[11px] text-[#5B6B82]">
                                                                         {formatDate(service.start_date)} - {formatDate(service.end_date)} · {formatRupiah(service.cost)}
                                                                     </p>
-                                                                    {service.workshop && <p className="mt-1 text-xs text-[#5B6474]">Bengkel: {service.workshop}</p>}
+                                                                    {service.workshop && <p className="mt-1 text-xs text-[#5B6B82]">Bengkel: {service.workshop}</p>}
                                                                     {canManage && (
                                                                         <div className="mt-2 flex gap-1.5">
                                                                             <Button size="small" onClick={() => setEditService({ ...service, start_date: String(service.start_date).slice(0, 10), end_date: service.end_date ? String(service.end_date).slice(0, 10) : '' })}>Edit</Button>
@@ -1996,15 +2036,15 @@ export default function OperationsIndex({
                                                     )}
                                                 </div>
 
-                                                <div className="flex min-h-[280px] flex-col rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                                <div className="flex min-h-[280px] flex-col rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                                                     <div className="mb-3 flex items-start justify-between gap-2">
                                                         <div className="flex items-center gap-2.5">
-                                                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#BA0C2F]/10 text-[#BA0C2F]">
+                                                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1D4E9E]/10 text-[#1D4E9E]">
                                                                 <Fuel size={17} />
                                                             </span>
                                                             <div>
-                                                                <h4 className="text-sm font-semibold text-[#111827]">Monitoring BBM</h4>
-                                                                <p className="text-[11px] text-[#5B6474]">
+                                                                <h4 className="text-sm font-semibold text-[#0F172A]">Monitoring BBM</h4>
+                                                                <p className="text-[11px] text-[#5B6B82]">
                                                                     {vesselHistory.logs.length} catatan • Baseline{' '}
                                                                     {bbmBaselineLph > 0
                                                                         ? `${formatNumber(bbmBaselineLph, 1)} L/jam`
@@ -2023,15 +2063,15 @@ export default function OperationsIndex({
                                                         )}
                                                     </div>
                                                     {vesselHistory.logs.length === 0 ? (
-                                                        <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] p-4 text-center text-xs text-[#5B6474]">
+                                                        <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-4 text-center text-xs text-[#5B6B82]">
                                                             Belum ada catatan BBM.
                                                         </div>
                                                     ) : (
                                                         <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
                                                             {vesselHistory.logs.map((fuel) => (
-                                                                <div key={fuel.id} className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                                                                <div key={fuel.id} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
                                                                     <div className="flex items-start justify-between gap-2">
-                                                                        <span className="text-sm font-semibold text-[#111827]">{fuel.route}</span>
+                                                                        <span className="text-sm font-semibold text-[#0F172A]">{fuel.route}</span>
                                                                         <Badge tone={FUEL_TONES[fuel.analysis_status] ?? 'neutral'}>
                                                                             {FUEL_TEXT[fuel.analysis_status] ?? fuel.analysis_status}
                                                                         </Badge>
@@ -2039,23 +2079,23 @@ export default function OperationsIndex({
                                                                     {fuel.voyage_code && (
                                                                         <a
                                                                             href={`/perjalanan/${fuel.voyage_id}`}
-                                                                            className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-medium text-[#00205B] hover:underline"
+                                                                            className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-medium text-[#0B223D] hover:underline"
                                                                         >
                                                                             <Link2 size={11} />
                                                                             {fuel.voyage_code}
                                                                             {fuel.voyage_status_label ? ` • ${fuel.voyage_status_label}` : ''}
                                                                         </a>
                                                                     )}
-                                                                    <p className="mt-1 text-[11px] text-[#5B6474]">
+                                                                    <p className="mt-1 text-[11px] text-[#5B6B82]">
                                                                         {formatDate(fuel.trip_date)} {'•'} {formatNumber(fuel.liters, 2)} L {'•'} {formatNumber(fuel.lph, 1)} L/jam {'•'} {formatRupiah(fuel.cost)}
                                                                     </p>
-                                                                    <p className="mt-0.5 text-[10.5px] text-[#5B6474]">
+                                                                    <p className="mt-0.5 text-[10.5px] text-[#5B6B82]">
                                                                         Baseline: {fuel.baseline_lph ? `${formatNumber(fuel.baseline_lph, 1)} L/jam` : 'belum diatur'}
                                                                         {fuel.analysis_diff_pct !== null && fuel.analysis_diff_pct !== undefined
                                                                             ? ` (${Number(fuel.analysis_diff_pct) > 0 ? '+' : ''}${formatNumber(fuel.analysis_diff_pct, 1)}%)`
                                                                             : ''}
                                                                     </p>
-                                                                    {fuel.explanation_note && <p className="mt-1.5 text-xs leading-relaxed text-[#5B6474]">{fuel.explanation_note}</p>}
+                                                                    {fuel.explanation_note && <p className="mt-1.5 text-xs leading-relaxed text-[#5B6B82]">{fuel.explanation_note}</p>}
                                                                     {canManage && (
                                                                         <div className="mt-2 flex gap-1.5">
                                                                             <Button
@@ -2087,14 +2127,14 @@ export default function OperationsIndex({
                                     </section>
 
                                     {canManage && (
-                                        <div className="mt-5 rounded-2xl border border-[#E3E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                        <div className="mt-5 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                                             <div className="mb-4 flex items-start gap-3">
-                                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00205B]/10 text-[#00205B]">
+                                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B223D]/10 text-[#0B223D]">
                                                     <MapPin size={18} />
                                                 </span>
                                                 <div>
-                                                    <h3 className="text-sm font-semibold text-[#111827]">Update Posisi Manual</h3>
-                                                    <p className="mt-0.5 text-xs text-[#5B6474]">
+                                                    <h3 className="text-sm font-semibold text-[#0F172A]">Perbarui Posisi Manual</h3>
+                                                    <p className="mt-0.5 text-xs text-[#5B6B82]">
                                                         Pembaruan ini dicatat sebagai posisi manual dan bukan data AIS/GPS live.
                                                     </p>
                                                 </div>
@@ -2103,7 +2143,7 @@ export default function OperationsIndex({
                                                 <form onSubmit={submitPosition} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                                     {(['lat', 'lng'] as const).map((field) => (
                                                         <div key={field}>
-                                                            <label className="text-xs font-medium text-[#5B6474]">
+                                                            <label className="text-xs font-medium text-[#5B6B82]">
                                                                 {field === 'lat' ? 'Latitude' : 'Longitude'}
                                                             </label>
                                                             <InputNumber
@@ -2124,7 +2164,7 @@ export default function OperationsIndex({
                                                                 status={positionErrors[field] ? 'error' : undefined}
                                                             />
                                                             {positionErrors[field] && (
-                                                                <p className="mt-1 text-xs text-[#BA0C2F]">{positionErrors[field]}</p>
+                                                                <p className="mt-1 text-xs text-[#C0262D]">{positionErrors[field]}</p>
                                                             )}
                                                         </div>
                                                     ))}
@@ -2135,7 +2175,7 @@ export default function OperationsIndex({
                                                     </div>
                                                 </form>
                                                 <div>
-                                                    <p className="mb-1.5 text-xs font-medium text-[#5B6474]">Preview Posisi di Peta</p>
+                                                    <p className="mb-1.5 text-xs font-medium text-[#5B6B82]">Preview Posisi di Peta</p>
                                                     <OperationsMapCanvas
                                                         mode="picker"
                                                         position={positionPreview}
@@ -2145,7 +2185,7 @@ export default function OperationsIndex({
                                                             setPositionErrors({});
                                                         }}
                                                     />
-                                                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#5B6474]">
+                                                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#5B6B82]">
                                                         <span className="font-mono">
                                                             Koordinat terpilih: {positionPreview ? `${positionPreview[0].toFixed(6)}, ${positionPreview[1].toFixed(6)}` : '-'}
                                                         </span>
@@ -2166,8 +2206,8 @@ export default function OperationsIndex({
                     <form onSubmit={submitVoyageProgress} className="max-h-[90dvh] overflow-y-auto p-5 sm:p-6">
                         <div className="mb-4 flex items-start justify-between gap-4">
                             <div>
-                                <h3 className="text-lg font-semibold text-[#111827]">Perbarui Progres Perjalanan</h3>
-                                <p className="mt-0.5 text-sm text-[#5B6474]">
+                                <h3 className="text-lg font-semibold text-[#0F172A]">Perbarui Progres Perjalanan</h3>
+                                <p className="mt-0.5 text-sm text-[#5B6B82]">
                                     {activeVoyage.voyage_code} · {selectedVessel?.vessel_name} · Status saat ini:{' '}
                                     <strong>{voyageStatusLabel(activeVoyage.voyage_status, activeVoyage.status_label)}</strong>
                                 </p>
@@ -2176,7 +2216,7 @@ export default function OperationsIndex({
                         </div>
 
                         {(voyageFormErrors.to || voyageFormErrors.custom_status || voyageFormErrors.standby_duration_minutes || voyageFormErrors.lat || voyageFormErrors.lng || voyageFormErrors.note || voyageFormErrors.amount) && (
-                            <div className="mb-3 rounded-md border border-[#BA0C2F]/25 bg-[#BA0C2F]/5 p-3 text-xs font-medium text-[#BA0C2F]">
+                            <div className="mb-3 rounded-md border border-[#1D4E9E]/25 bg-[#1D4E9E]/5 p-3 text-xs font-medium text-[#1D4E9E]">
                                 {voyageFormErrors.to || voyageFormErrors.custom_status || voyageFormErrors.standby_duration_minutes || voyageFormErrors.lat || voyageFormErrors.lng || voyageFormErrors.note}
                             </div>
                         )}
@@ -2184,14 +2224,14 @@ export default function OperationsIndex({
                         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_250px]">
                             <div className="min-w-0 space-y-4">
                                 <div>
-                                    <label className="text-xs font-medium text-[#5B6474]">Pindah ke / Status Baru</label>
+                                    <label className="text-xs font-medium text-[#5B6B82]">Pindah ke / Status Baru</label>
                                     <select
                                         value={voyageForm.to}
                                         onChange={(e) => {
                                             setVoyageForm((current) => ({ ...current, to: e.target.value }));
                                             setVoyageFormErrors({});
                                         }}
-                                        className="mt-1 block w-full rounded-md border border-[#E3E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#BA0C2F] focus:outline-none focus:ring-2 focus:ring-[#BA0C2F]/20"
+                                        className="mt-1 block w-full rounded-md border border-[#E2E8F0] bg-white p-2 text-sm shadow-sm focus:border-[#1D4E9E] focus:outline-none focus:ring-2 focus:ring-[#1D4E9E]/20"
                                     >
                                         {voyageModalChoices.map((code) => {
                                             const optionLabel =
@@ -2211,13 +2251,13 @@ export default function OperationsIndex({
 
                                 {voyageForm.to === '__custom__' && (
                                     <div>
-                                        <label className="text-xs font-medium text-[#5B6474]">Ketik status</label>
+                                        <label className="text-xs font-medium text-[#5B6B82]">Ketik status</label>
                                         <Input
                                             value={voyageForm.custom_status}
                                             onChange={(e) => setVoyageForm((current) => ({ ...current, custom_status: e.target.value }))}
                                             placeholder="Ketik status"
                                         />
-                                        <p className="mt-1 text-[11px] text-[#5B6474]">Status baru disimpan dan muncul di dropdown status berikutnya.</p>
+                                        <p className="mt-1 text-[11px] text-[#5B6B82]">Status baru disimpan dan muncul di dropdown status berikutnya.</p>
                                     </div>
                                 )}
 
@@ -2233,11 +2273,11 @@ export default function OperationsIndex({
                                 )}
 
                                 {voyageModalNeedsStandby && (
-                                    <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
-                                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Standby di Area BBM</p>
+                                    <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Standby di Area BBM</p>
                                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                             <div>
-                                                <label className="text-xs font-medium text-[#5B6474]">Durasi Standby (menit) *</label>
+                                                <label className="text-xs font-medium text-[#5B6B82]">Durasi Standby (menit) *</label>
                                                 <Input
                                                     type="number"
                                                     min="1"
@@ -2247,7 +2287,7 @@ export default function OperationsIndex({
                                                 />
                                             </div>
                                             <div>
-                                                <label className="text-xs font-medium text-[#5B6474]">Latitude *</label>
+                                                <label className="text-xs font-medium text-[#5B6B82]">Latitude *</label>
                                                 <Input
                                                     type="number"
                                                     step="0.000001"
@@ -2256,7 +2296,7 @@ export default function OperationsIndex({
                                                 />
                                             </div>
                                             <div>
-                                                <label className="text-xs font-medium text-[#5B6474]">Longitude *</label>
+                                                <label className="text-xs font-medium text-[#5B6B82]">Longitude *</label>
                                                 <Input
                                                     type="number"
                                                     step="0.000001"
@@ -2266,7 +2306,7 @@ export default function OperationsIndex({
                                             </div>
                                         </div>
                                         <div className="mt-3">
-                                            <p className="mb-1.5 text-xs font-medium text-[#5B6474]">Peta Titik Lokasi</p>
+                                            <p className="mb-1.5 text-xs font-medium text-[#5B6B82]">Peta Titik Lokasi</p>
                                             <OperationsMapCanvas
                                                 mode="picker"
                                                 position={voyageFormPosition}
@@ -2286,16 +2326,16 @@ export default function OperationsIndex({
                                                 className="h-[240px]"
                                             />
                                         </div>
-                                        <p className="mt-2 text-[11px] text-[#5B6474]">Titik lokasi kapal diperbarui otomatis saat disimpan.</p>
+                                        <p className="mt-2 text-[11px] text-[#5B6B82]">Titik lokasi kapal diperbarui otomatis saat disimpan.</p>
                                     </div>
                                 )}
 
                                 {voyageModalAllowsReporting && !voyageModalNeedsStandby && (
-                                    <div className="rounded-xl border border-[#E3E8F0] p-3">
-                                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Reporting Perjalanan / Update Titik Lokasi (opsional)</p>
+                                    <div className="rounded-xl border border-[#E2E8F0] p-3">
+                                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Reporting Perjalanan / Perbarui Titik Lokasi (opsional)</p>
                                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                             <div>
-                                                <label className="text-xs font-medium text-[#5B6474]">Latitude</label>
+                                                <label className="text-xs font-medium text-[#5B6B82]">Latitude</label>
                                                 <Input
                                                     type="number"
                                                     step="0.000001"
@@ -2304,7 +2344,7 @@ export default function OperationsIndex({
                                                 />
                                             </div>
                                             <div>
-                                                <label className="text-xs font-medium text-[#5B6474]">Longitude</label>
+                                                <label className="text-xs font-medium text-[#5B6B82]">Longitude</label>
                                                 <Input
                                                     type="number"
                                                     step="0.000001"
@@ -2314,7 +2354,7 @@ export default function OperationsIndex({
                                             </div>
                                         </div>
                                         <div className="mt-3">
-                                            <p className="mb-1.5 text-xs font-medium text-[#5B6474]">Peta Titik Lokasi</p>
+                                            <p className="mb-1.5 text-xs font-medium text-[#5B6B82]">Peta Titik Lokasi</p>
                                             <OperationsMapCanvas
                                                 mode="picker"
                                                 position={voyageFormPosition}
@@ -2338,7 +2378,7 @@ export default function OperationsIndex({
                                 )}
 
                                 <div>
-                                    <label className="text-xs font-medium text-[#5B6474]">
+                                    <label className="text-xs font-medium text-[#5B6B82]">
                                         {voyageModalAllowsReporting ? 'Laporan Perjalanan / Catatan' : 'Catatan'}
                                     </label>
                                     <Input.TextArea
@@ -2362,8 +2402,8 @@ export default function OperationsIndex({
                             </div>
 
                             <div className="min-w-0 lg:relative">
-                                <div className="flex flex-col rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3 lg:absolute lg:inset-0">
-                                    <p className="mb-2 shrink-0 text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Progress Perjalanan</p>
+                                <div className="flex flex-col rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 lg:absolute lg:inset-0">
+                                    <p className="mb-2 shrink-0 text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Progress Perjalanan</p>
                                     <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:thin]">
                                         <VoyageProgressSteps
                                             statusOptions={vesselStatusOptions}
@@ -2421,14 +2461,14 @@ export default function OperationsIndex({
                             <input type="hidden" name="vessel_id" value={selectedVessel.id} />
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
                                 <div className="space-y-4">
-                                    <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                    <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                                         <div className="mb-3 flex items-center gap-2.5">
                                             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0369A1]/10 text-[#0369A1]">
                                                 <Activity size={15} />
                                             </span>
                                             <div>
-                                                <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Data Pemeriksaan</p>
-                                                <p className="text-[11px] text-[#5B6474]">Tanggal dan skor kondisi kapal.</p>
+                                                <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Data Pemeriksaan</p>
+                                                <p className="text-[11px] text-[#5B6B82]">Tanggal dan skor kondisi kapal.</p>
                                             </div>
                                         </div>
                                         <div className="space-y-4">
@@ -2436,15 +2476,15 @@ export default function OperationsIndex({
                                             <TextInputField label="Skor Kondisi (0-100)" name="score" type="number" required placeholder="mis. 85" />
                                         </div>
                                     </div>
-                                    <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
-                                        <label className="text-xs font-medium text-[#5B6474]">Catatan</label>
+                                    <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                                        <label className="text-xs font-medium text-[#5B6B82]">Catatan</label>
                                         <Input.TextArea name="notes" rows={3} placeholder="Catatan kondisi kapal (opsional)..." />
                                     </div>
                                 </div>
-                                <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                                     <div className="mb-3">
-                                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Checklist Kondisi</p>
-                                        <p className="text-[11px] text-[#5B6474]">Nilai kondisi tiap bagian kapal.</p>
+                                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Checklist Kondisi</p>
+                                        <p className="text-[11px] text-[#5B6B82]">Nilai kondisi tiap bagian kapal.</p>
                                     </div>
                                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                         {['mesin', 'navigasi', 'keselamatan', 'dek', 'kamar'].map((field) => (
@@ -2470,14 +2510,14 @@ export default function OperationsIndex({
                         <form id="service-entry-form" onSubmit={submitService} className="space-y-4">
                             <input type="hidden" name="vessel_id" value={selectedVessel.id} />
                             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                                <div className="min-w-0 rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                <div className="min-w-0 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                                     <div className="mb-3 flex items-center gap-2.5">
-                                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00205B]/10 text-[#00205B]">
+                                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0B223D]/10 text-[#0B223D]">
                                             <Wrench size={15} />
                                         </span>
                                         <div>
-                                            <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Detail Servis</p>
-                                            <p className="text-[11px] text-[#5B6474]">Jenis pekerjaan, jadwal, dan bengkel.</p>
+                                            <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Detail Servis</p>
+                                            <p className="text-[11px] text-[#5B6B82]">Jenis pekerjaan, jadwal, dan bengkel.</p>
                                         </div>
                                     </div>
                                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -2507,7 +2547,7 @@ export default function OperationsIndex({
                                         </div>
                                         <TextInputField label="Bengkel" name="workshop" placeholder="mis. Bengkel Mitra Samarinda" />
                                         <div className="min-w-0">
-                                            <label className="block text-xs font-medium text-[#5B6474]">Biaya (Rp)</label>
+                                            <label className="block text-xs font-medium text-[#5B6B82]">Biaya (Rp)</label>
                                             <div className="min-w-0 overflow-hidden rounded-md">
                                                 <NumericInput
                                                     decimalPlaces={2}
@@ -2525,24 +2565,24 @@ export default function OperationsIndex({
                                 </div>
 
                                 <div className="space-y-4">
-                                    <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                                    <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                                         <div className="mb-3 flex items-start justify-between gap-2">
                                             <div>
-                                                <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Sparepart Dipakai</p>
-                                                <p className="text-[11px] text-[#5B6474]">Stok kantor dipotong otomatis bila status servis selesai.</p>
+                                                <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Sparepart Dipakai</p>
+                                                <p className="text-[11px] text-[#5B6B82]">Stok kantor dipotong otomatis bila status servis selesai.</p>
                                             </div>
-                                            <span className="rounded-full bg-[#F5F7FA] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#5B6474]">
+                                            <span className="rounded-full bg-[#F3F6FA] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#5B6B82]">
                                                 {serviceItems.length} item
                                             </span>
                                         </div>
                                         <div className="space-y-2">
                                             {serviceItems.length === 0 && (
-                                                <p className="rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] px-3 py-3 text-center text-xs text-[#5B6474]">
+                                                <p className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 text-center text-xs text-[#5B6B82]">
                                                     Belum ada sparepart ditambahkan.
                                                 </p>
                                             )}
                                             {serviceItems.map((row, index) => (
-                                                <div key={index} className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3">
+                                                <div key={index} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
                                                     <SearchableSelect
                                                         value={row.item_id}
                                                         options={[
@@ -2577,13 +2617,13 @@ export default function OperationsIndex({
                                         <button
                                             type="button"
                                             onClick={() => setServiceItems((current) => [...current, { item_id: '', qty: '' }])}
-                                            className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-[#BA0C2F] hover:underline"
+                                            className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-[#1D4E9E] hover:underline"
                                         >
                                             <Plus size={13} /> Tambah item
                                         </button>
                                     </div>
-                                    <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
-                                        <label className="text-xs font-medium text-[#5B6474]">Catatan</label>
+                                    <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                                        <label className="text-xs font-medium text-[#5B6B82]">Catatan</label>
                                         <Input.TextArea name="notes" rows={3} placeholder="Catatan servis (opsional)..." />
                                     </div>
                                 </div>
@@ -2597,17 +2637,17 @@ export default function OperationsIndex({
                             <input type="hidden" name="cost" value={totalFuelCost.toFixed(2)} />
 
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div className={`rounded-2xl border p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)] ${activeFuelVoyage ? 'border-[#00205B]/25 bg-[#00205B]/[0.03]' : 'border-[#E3E8F0] bg-white'}`}>
+                                <div className={`rounded-2xl border p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ${activeFuelVoyage ? 'border-[#0B223D]/25 bg-[#0B223D]/[0.03]' : 'border-[#E2E8F0] bg-white'}`}>
                                     <div className="mb-3 flex items-center gap-2.5">
-                                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00205B]/10 text-[#00205B]">
+                                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0B223D]/10 text-[#0B223D]">
                                             <Link2 size={15} />
                                         </span>
                                         <div>
-                                            <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Perjalanan Terkait</p>
-                                            <p className="text-[11px] text-[#5B6474]">Sinkron dengan Voyage Management.</p>
+                                            <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Perjalanan Terkait</p>
+                                            <p className="text-[11px] text-[#5B6B82]">Sinkron dengan Voyage Management.</p>
                                         </div>
                                     </div>
-                                    <label className="text-xs font-medium text-[#5B6474]">Voyage</label>
+                                    <label className="text-xs font-medium text-[#5B6B82]">Voyage</label>
                                     <SearchableSelect
                                         name="voyage_id"
                                         value={bbmVoyageId}
@@ -2622,12 +2662,12 @@ export default function OperationsIndex({
                                         ]}
                                     />
                                     {fuelErrors.voyage_id && (
-                                        <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{fuelErrors.voyage_id}</p>
+                                        <p className="mt-1 text-xs font-medium text-[#C0262D]">{fuelErrors.voyage_id}</p>
                                     )}
                                     {activeFuelVoyage ? (
-                                        <div className="mt-3 space-y-1.5 rounded-xl border border-[#00205B]/15 bg-white p-3 text-[11px] text-[#5B6474]">
+                                        <div className="mt-3 space-y-1.5 rounded-xl border border-[#0B223D]/15 bg-white p-3 text-[11px] text-[#5B6B82]">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <span className="font-semibold text-[#111827]">{activeFuelVoyage.voyage_code}</span>
+                                                <span className="font-semibold text-[#0F172A]">{activeFuelVoyage.voyage_code}</span>
                                                 <Badge tone={voyageTone(activeFuelVoyage.voyage_status)}>
                                                     {activeFuelVoyage.status_label ?? voyageStatusLabel(activeFuelVoyage.voyage_status)}
                                                 </Badge>
@@ -2646,43 +2686,43 @@ export default function OperationsIndex({
                                             </span>
                                         </div>
                                     ) : (
-                                        <p className="mt-3 text-[11px] text-[#5B6474]">
+                                        <p className="mt-3 text-[11px] text-[#5B6B82]">
                                             Belum ada voyage aktif untuk kapal ini. Log tetap tersimpan sebagai monitoring BBM kapal.
                                         </p>
                                     )}
                                 </div>
 
-                                <div className={`rounded-2xl border p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)] ${bbmBaselineLph > 0 ? 'border-[#E3E8F0] bg-white' : 'border-[#B45309]/25 bg-[#B45309]/5'}`}>
+                                <div className={`rounded-2xl border p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ${bbmBaselineLph > 0 ? 'border-[#E2E8F0] bg-white' : 'border-[#B45309]/25 bg-[#B45309]/5'}`}>
                                     <div className="mb-3 flex items-center gap-2.5">
-                                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#BA0C2F]/10 text-[#BA0C2F]">
+                                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1D4E9E]/10 text-[#1D4E9E]">
                                             <Fuel size={15} />
                                         </span>
                                         <div>
-                                            <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Baseline BBM Kapal</p>
-                                            <p className="text-[11px] text-[#5B6474]">Acuan analisis konsumsi dari Fleet Management.</p>
+                                            <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Baseline BBM Kapal</p>
+                                            <p className="text-[11px] text-[#5B6B82]">Acuan analisis konsumsi dari Fleet Management.</p>
                                         </div>
                                     </div>
-                                    <p className="font-mono text-xl font-semibold tabular-nums text-[#111827]">
+                                    <p className="font-mono text-xl font-semibold tabular-nums text-[#0F172A]">
                                         {bbmBaselineLph > 0 ? `${formatNumber(bbmBaselineLph, 1)} L/jam` : 'Belum ditetapkan'}
                                     </p>
-                                    <p className="mt-1 text-[11px] leading-relaxed text-[#5B6474]">
+                                    <p className="mt-1 text-[11px] leading-relaxed text-[#5B6B82]">
                                         {bbmBaselineLph > 0
                                             ? 'Analisis Normal (≤10%), Waspada (10–20%), Tidak Normal (>20%) dihitung terhadap baseline ini dan disimpan sebagai snapshot pada log.'
                                             : 'Tanpa baseline, konsumsi hanya dinilai Normal. Atur baseline kapal di Fleet Management agar analisis akurat.'}
                                     </p>
                                     <a
                                         href={`/armada/${selectedVessel.id}/edit`}
-                                        className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#BA0C2F] hover:underline"
+                                        className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4E9E] hover:underline"
                                     >
                                         <Link2 size={12} /> Atur baseline di Fleet Management
                                     </a>
                                 </div>
                             </div>
 
-                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                                 <div className="mb-3">
-                                    <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Data Trip & Konsumsi BBM</p>
-                                    <p className="text-[11px] text-[#5B6474]">Rute dan jenis muatan terisi otomatis saat voyage dipilih.</p>
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Data Trip & Konsumsi BBM</p>
+                                    <p className="text-[11px] text-[#5B6B82]">Rute dan jenis muatan terisi otomatis saat voyage dipilih.</p>
                                 </div>
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                                     <TextInputField label="Tanggal" name="trip_date" type="date" required value={tripDate} onChange={(value) => updateFuelField('trip_date', value, setTripDate)} error={fuelErrors.trip_date} />
@@ -2693,32 +2733,32 @@ export default function OperationsIndex({
                                     <TextInputField label="Durasi (jam) *" name="duration_hours" type="number" step="0.01" value={duration} onChange={(value) => updateFuelField('duration_hours', value, setDuration)} error={fuelErrors.duration_hours} />
                                     <TextInputField label="Jarak (mil)" name="distance_nm" type="number" step="0.01" />
                                     <div>
-                                        <label className="text-xs font-medium text-[#5B6474]">Liter *</label>
+                                        <label className="text-xs font-medium text-[#5B6B82]">Liter *</label>
                                         <NumericInput name="liters" decimalPlaces={2} value={liters} onChange={(event) => updateFuelField('liters', event.target.value, setLiters)} placeholder="0" />
-                                        {fuelErrors.liters && <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{fuelErrors.liters}</p>}
+                                        {fuelErrors.liters && <p className="mt-1 text-xs font-medium text-[#C0262D]">{fuelErrors.liters}</p>}
                                     </div>
                                     <div>
-                                        <label className="text-xs font-medium text-[#5B6474]">Harga per Liter (Rp) *</label>
+                                        <label className="text-xs font-medium text-[#5B6B82]">Harga per Liter (Rp) *</label>
                                         <NumericInput name="price_per_liter" decimalPlaces={2} value={pricePerLiter} onChange={(event) => updateFuelField('price_per_liter', event.target.value, setPricePerLiter)} placeholder="0" />
-                                        {fuelErrors.price_per_liter && <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{fuelErrors.price_per_liter}</p>}
+                                        {fuelErrors.price_per_liter && <p className="mt-1 text-xs font-medium text-[#C0262D]">{fuelErrors.price_per_liter}</p>}
                                     </div>
-                                    <div className="rounded-xl border border-[#BA0C2F]/15 bg-[#FBEAEE]/60 px-3 py-2.5">
-                                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Total Biaya BBM</p>
-                                        <p className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#111827]">
+                                    <div className="rounded-xl border border-[#1D4E9E]/15 bg-[#EEF4FC]/60 px-3 py-2.5">
+                                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">Total Biaya BBM</p>
+                                        <p className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#0F172A]">
                                             {formatRupiah(totalFuelCost)}
                                         </p>
                                     </div>
-                                    <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3 sm:col-span-2 xl:col-span-2">
+                                    <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 sm:col-span-2 xl:col-span-2">
                                         {liveAnalysis ? (
                                             <div className="flex flex-wrap items-center justify-between gap-3">
                                                 <div>
-                                                    <p className="text-xs font-semibold text-[#111827]">
+                                                    <p className="text-xs font-semibold text-[#0F172A]">
                                                         Analisis Konsumsi: <Badge tone={FUEL_TONES[liveAnalysis.status] ?? 'neutral'}>{FUEL_TEXT[liveAnalysis.status] ?? liveAnalysis.status}</Badge>
-                                                        <span className="ml-1 font-mono text-[11px] font-semibold text-[#5B6474]">
+                                                        <span className="ml-1 font-mono text-[11px] font-semibold text-[#5B6B82]">
                                                             ({liveAnalysis.diff > 0 ? '+' : ''}{formatNumber(liveAnalysis.diff, 1)}%)
                                                         </span>
                                                     </p>
-                                                    <p className="mt-1 text-[11px] text-[#5B6474]">
+                                                    <p className="mt-1 text-[11px] text-[#5B6B82]">
                                                         {formatNumber(liveAnalysis.lph, 1)} L/jam
                                                         {liveAnalysis.baseline
                                                             ? ` vs baseline ${formatNumber(liveAnalysis.baseline, 1)} L/jam`
@@ -2726,12 +2766,12 @@ export default function OperationsIndex({
                                                     </p>
                                                 </div>
                                                 <div className="text-right">
-                                                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Estimasi L/jam</p>
-                                                    <p className="font-mono text-base font-semibold tabular-nums text-[#111827]">{formatNumber(liveAnalysis.lph, 2)}</p>
+                                                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">Estimasi L/jam</p>
+                                                    <p className="font-mono text-base font-semibold tabular-nums text-[#0F172A]">{formatNumber(liveAnalysis.lph, 2)}</p>
                                                 </div>
                                             </div>
                                         ) : (
-                                            <p className="flex items-center gap-1.5 text-[11px] text-[#5B6474]">
+                                            <p className="flex items-center gap-1.5 text-[11px] text-[#5B6B82]">
                                                 <Info size={12} /> Isi liter dan durasi untuk melihat analisis konsumsi terhadap baseline kapal.
                                             </p>
                                         )}
@@ -2740,7 +2780,7 @@ export default function OperationsIndex({
                                     <TextInputField label="Keterlambatan (jam)" name="delay_hours" type="number" step="0.1" />
                                     <TextInputField label="Kondisi Cuaca" name="weather_condition" placeholder="mis. cerah, gelombang tenang" />
                                     <div className="sm:col-span-2 xl:col-span-3">
-                                        <label className="text-xs font-medium text-[#5B6474]">Catatan penjelasan (wajib bila Tidak Normal)</label>
+                                        <label className="text-xs font-medium text-[#5B6B82]">Catatan penjelasan (wajib bila Tidak Normal)</label>
                                         <Input.TextArea
                                             name="explanation"
                                             rows={2}
@@ -2749,7 +2789,7 @@ export default function OperationsIndex({
                                             placeholder="Jelaskan penyebab konsumsi di luar kebiasaan bila diperlukan..."
                                             status={fuelErrors.explanation ? 'error' : undefined}
                                         />
-                                        {fuelErrors.explanation && <p className="mt-1 text-xs font-medium text-[#BA0C2F]">{fuelErrors.explanation}</p>}
+                                        {fuelErrors.explanation && <p className="mt-1 text-xs font-medium text-[#C0262D]">{fuelErrors.explanation}</p>}
                                     </div>
                                 </div>
                             </div>
@@ -2779,13 +2819,13 @@ export default function OperationsIndex({
                             return (
                                 <div
                                     key={v.id}
-                                    className="flex flex-wrap items-center gap-4 rounded-xl border border-[#E3E8F0] bg-white p-4 shadow-sm"
+                                    className="flex flex-wrap items-center gap-4 rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-sm"
                                 >
                                     <div className="min-w-0 flex-1">
-                                        <p className="font-semibold text-[#111827]">
+                                        <p className="font-semibold text-[#0F172A]">
                                             {v.voyage_code} · {v.vessel_name}
                                         </p>
-                                        <p className="text-xs text-[#5B6474]">
+                                        <p className="text-xs text-[#5B6B82]">
                                             Jadwal {formatDateTime(v.planned_departure)} ·{' '}
                                             {v.kondisional} item kondisional
                                         </p>
@@ -2794,11 +2834,11 @@ export default function OperationsIndex({
                                         <Progress
                                             percent={Math.round(pct)}
                                             size="small"
-                                            strokeColor={pct >= 100 ? '#15803D' : pct >= 60 ? '#B45309' : '#BA0C2F'}
+                                            strokeColor={pct >= 100 ? '#15803D' : pct >= 60 ? '#B45309' : '#1D4E9E'}
                                             style={{ width: 112 }}
                                             format={() => null}
                                         />
-                                        <span className="text-sm font-semibold tabular-nums text-[#111827]">
+                                        <span className="text-sm font-semibold tabular-nums text-[#0F172A]">
                                             {v.wajib_terpenuhi}/{v.wajib_total}
                                         </span>
                                     </div>
@@ -2822,14 +2862,14 @@ export default function OperationsIndex({
                     ) : (
                         <Timeline
                             items={(voyageEvents ?? []).map((e) => ({
-                                color: '#BA0C2F',
+                                color: '#1D4E9E',
                                 children: (
                                     <div key={e.id}>
-                                        <p className="text-sm font-semibold text-[#111827]">
+                                        <p className="text-sm font-semibold text-[#0F172A]">
                                             {e.voyage_code} · {e.vessel_name}
                                         </p>
-                                        <p className="text-sm text-[#5B6474]">{e.description}</p>
-                                        <p className="text-xs text-[#5B6474]">
+                                        <p className="text-sm text-[#5B6B82]">{e.description}</p>
+                                        <p className="text-xs text-[#5B6B82]">
                                             {formatDateTime(e.occurred_at)} · {e.user_name ?? 'Sistem'}
                                         </p>
                                     </div>
@@ -2864,10 +2904,10 @@ export default function OperationsIndex({
                             );
                         }}
                     >
-                        <h2 className="text-lg font-semibold text-[#111827]">Edit Pemeriksaan Kondisi</h2>
+                        <h2 className="text-lg font-semibold text-[#0F172A]">Edit Pemeriksaan Kondisi</h2>
                         <Row gutter={12}>
                             <Col xs={12}>
-                                <label className="text-xs font-medium text-[#5B6474]">Tanggal</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Tanggal</label>
                                 <Input
                                     type="date"
                                     value={editCondition.checked_at}
@@ -2876,7 +2916,7 @@ export default function OperationsIndex({
                             </Col>
                             {['mesin', 'navigasi', 'keselamatan', 'dek', 'kamar'].map((k) => (
                                 <Col xs={12} key={k}>
-                                    <label className="text-xs font-medium capitalize text-[#5B6474]">{k}</label>
+                                    <label className="text-xs font-medium capitalize text-[#5B6B82]">{k}</label>
                                     <SearchableSelect
                                         value={editCondition.checklist?.[k] ?? 'baik'}
                                         options={[
@@ -2892,7 +2932,7 @@ export default function OperationsIndex({
                                 </Col>
                             ))}
                             <Col xs={12}>
-                                <label className="text-xs font-medium text-[#5B6474]">Skor (0–100)</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Skor (0–100)</label>
                                 <NumericInput
                                     decimalPlaces={0}
                                     value={editCondition.score}
@@ -2900,7 +2940,7 @@ export default function OperationsIndex({
                                 />
                             </Col>
                             <Col xs={24}>
-                                <label className="text-xs font-medium text-[#5B6474]">Catatan</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Catatan</label>
                                 <Input.TextArea
                                     value={editCondition.notes ?? ''}
                                     onChange={(e) => setEditCondition({ ...editCondition, notes: e.target.value })}
@@ -2941,13 +2981,13 @@ export default function OperationsIndex({
                             );
                         }}
                     >
-                        <h2 className="text-lg font-semibold text-[#111827]">Edit Catatan Servis</h2>
-                        <p className="text-xs text-[#5B6474]">
+                        <h2 className="text-lg font-semibold text-[#0F172A]">Edit Catatan Servis</h2>
+                        <p className="text-xs text-[#5B6B82]">
                             Bila status diubah ke/atau tetap "selesai", stok sparepart dipotong ulang secara otomatis (pemotongan lama dipulihkan).
                         </p>
                         <Row gutter={[12, 12]}>
                             <Col xs={24} sm={12} md={12} className="min-w-0">
-                                <label className="text-xs font-medium text-[#5B6474]">Jenis</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Jenis</label>
                                 <SearchableSelect
                                     value={editService.type}
                                     options={[
@@ -2960,7 +3000,7 @@ export default function OperationsIndex({
                                 />
                             </Col>
                             <Col xs={24} sm={12} md={12} className="min-w-0">
-                                <label className="text-xs font-medium text-[#5B6474]">Status</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Status</label>
                                 <SearchableSelect
                                     value={editService.status}
                                     options={[
@@ -2972,21 +3012,21 @@ export default function OperationsIndex({
                                 />
                             </Col>
                             <Col xs={24} className="min-w-0">
-                                <label className="text-xs font-medium text-[#5B6474]">Judul Pekerjaan</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Judul Pekerjaan</label>
                                 <Input
                                     value={editService.title}
                                     onChange={(e) => setEditService({ ...editService, title: e.target.value })}
                                 />
                             </Col>
                             <Col xs={24} sm={12} className="min-w-0">
-                                <label className="text-xs font-medium text-[#5B6474]">Bengkel</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Bengkel</label>
                                 <Input
                                     value={editService.workshop ?? ''}
                                     onChange={(e) => setEditService({ ...editService, workshop: e.target.value })}
                                 />
                             </Col>
                             <Col xs={24} sm={12} className="min-w-0">
-                                <label className="block text-xs font-medium text-[#5B6474]">Biaya (Rp)</label>
+                                <label className="block text-xs font-medium text-[#5B6B82]">Biaya (Rp)</label>
                                 <NumericInput
                                     decimalPlaces={2}
                                     value={editService.cost ?? 0}
@@ -2996,7 +3036,7 @@ export default function OperationsIndex({
                                 />
                             </Col>
                             <Col xs={24} sm={12} className="min-w-0">
-                                <label className="text-xs font-medium text-[#5B6474]">Mulai</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Mulai</label>
                                 <Input
                                     type="date"
                                     value={editService.start_date}
@@ -3004,7 +3044,7 @@ export default function OperationsIndex({
                                 />
                             </Col>
                             <Col xs={24} sm={12} className="min-w-0">
-                                <label className="text-xs font-medium text-[#5B6474]">Selesai</label>
+                                <label className="text-xs font-medium text-[#5B6B82]">Selesai</label>
                                 <Input
                                     type="date"
                                     value={editService.end_date ?? ''}
@@ -3013,10 +3053,10 @@ export default function OperationsIndex({
                             </Col>
                         </Row>
                         <div>
-                            <label className="text-xs font-medium text-[#5B6474]">Sparepart dipakai</label>
+                            <label className="text-xs font-medium text-[#5B6B82]">Sparepart dipakai</label>
                             {(editService.items ?? []).map((it: any, idx: number) => (
                                 <div key={idx} className="mt-2 flex items-center gap-2 text-sm">
-                                    <span className="flex-1 text-[#111827]">{it.item_name}</span>
+                                    <span className="flex-1 text-[#0F172A]">{it.item_name}</span>
                                     <NumericInput
                                         decimalPlaces={2}
                                         value={it.qty}
@@ -3044,7 +3084,7 @@ export default function OperationsIndex({
                                         items: [...(editService.items ?? []), { item_id: historyItems[0]?.id, item_name: historyItems[0]?.name, qty: 1 }],
                                     })
                                 }
-                                className="mt-2 text-xs font-medium text-[#BA0C2F] hover:underline"
+                                className="mt-2 text-xs font-medium text-[#1D4E9E] hover:underline"
                             >
                                 + Tambah item dari inventory
                             </button>
@@ -3099,14 +3139,14 @@ export default function OperationsIndex({
                             }}
                         >
                             <FormErrors errors={entryErrors} />
-                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                                 <div className="mb-3 flex items-center gap-2.5">
-                                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00205B]/10 text-[#00205B]">
+                                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0B223D]/10 text-[#0B223D]">
                                         <Link2 size={15} />
                                     </span>
                                     <div>
-                                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Perjalanan Terkait</p>
-                                        <p className="text-[11px] text-[#5B6474]">Perubahan voyage ikut tersinkron ke Voyage Management.</p>
+                                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Perjalanan Terkait</p>
+                                        <p className="text-[11px] text-[#5B6B82]">Perubahan voyage ikut tersinkron ke Voyage Management.</p>
                                     </div>
                                 </div>
                                 <SearchableSelect
@@ -3131,36 +3171,36 @@ export default function OperationsIndex({
                                         })),
                                     ]}
                                 />
-                                <p className="mt-2 text-[11px] text-[#5B6474]">
+                                <p className="mt-2 text-[11px] text-[#5B6B82]">
                                     Baseline tersimpan pada log: {editFuel.baseline_lph ? `${formatNumber(editFuel.baseline_lph, 1)} L/jam` : '-'} • Baseline kapal saat ini:{' '}
                                     {bbmBaselineLph > 0 ? `${formatNumber(bbmBaselineLph, 1)} L/jam` : 'belum diatur'}
                                 </p>
                             </div>
 
-                            <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+                            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                     <div>
-                                        <label className="text-xs font-medium text-[#5B6474]">Tanggal</label>
+                                        <label className="text-xs font-medium text-[#5B6B82]">Tanggal</label>
                                         <Input type="date" value={editFuel.trip_date} onChange={(e) => setEditFuel({ ...editFuel, trip_date: e.target.value })} />
                                     </div>
                                     <div className="lg:col-span-2">
-                                        <label className="text-xs font-medium text-[#5B6474]">Rute</label>
+                                        <label className="text-xs font-medium text-[#5B6B82]">Rute</label>
                                         <Input value={editFuel.route} onChange={(e) => setEditFuel({ ...editFuel, route: e.target.value })} />
                                     </div>
                                     <div>
-                                        <label className="text-xs font-medium text-[#5B6474]">Jenis Muatan</label>
+                                        <label className="text-xs font-medium text-[#5B6B82]">Jenis Muatan</label>
                                         <Input value={editFuel.cargo_type ?? ''} onChange={(e) => setEditFuel({ ...editFuel, cargo_type: e.target.value })} />
                                     </div>
                                     <div>
-                                        <label className="text-xs font-medium text-[#5B6474]">Durasi (jam)</label>
+                                        <label className="text-xs font-medium text-[#5B6B82]">Durasi (jam)</label>
                                         <NumericInput decimalPlaces={2} value={editFuel.duration_hours} onChange={(e) => setEditFuel({ ...editFuel, duration_hours: e.target.value })} />
                                     </div>
                                     <div>
-                                        <label className="text-xs font-medium text-[#5B6474]">Jarak (mil)</label>
+                                        <label className="text-xs font-medium text-[#5B6B82]">Jarak (mil)</label>
                                         <NumericInput decimalPlaces={2} value={editFuel.distance_nm ?? ''} onChange={(e) => setEditFuel({ ...editFuel, distance_nm: e.target.value })} />
                                     </div>
                                     <div>
-                                        <label className="text-xs font-medium text-[#5B6474]">Liter</label>
+                                        <label className="text-xs font-medium text-[#5B6B82]">Liter</label>
                                         <NumericInput
                                             decimalPlaces={2}
                                             value={editFuel.liters}
@@ -3176,7 +3216,7 @@ export default function OperationsIndex({
                                         />
                                     </div>
                                     <div>
-                                        <label className="text-xs font-medium text-[#5B6474]">Harga per Liter (Rp)</label>
+                                        <label className="text-xs font-medium text-[#5B6B82]">Harga per Liter (Rp)</label>
                                         <NumericInput
                                             decimalPlaces={6}
                                             value={editFuel.price_per_liter ?? ''}
@@ -3191,30 +3231,30 @@ export default function OperationsIndex({
                                             }}
                                         />
                                     </div>
-                                    <div className="rounded-xl border border-[#BA0C2F]/15 bg-[#FBEAEE]/60 px-3 py-2.5">
-                                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">Total Biaya BBM</p>
-                                        <p className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#111827]">{formatRupiah(editFuel.cost ?? 0)}</p>
+                                    <div className="rounded-xl border border-[#1D4E9E]/15 bg-[#EEF4FC]/60 px-3 py-2.5">
+                                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">Total Biaya BBM</p>
+                                        <p className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#0F172A]">{formatRupiah(editFuel.cost ?? 0)}</p>
                                     </div>
                                     <div>
-                                        <label className="text-xs font-medium text-[#5B6474]">Kecepatan (knot)</label>
+                                        <label className="text-xs font-medium text-[#5B6B82]">Kecepatan (knot)</label>
                                         <NumericInput decimalPlaces={1} value={editFuel.speed_knots ?? ''} onChange={(e) => setEditFuel({ ...editFuel, speed_knots: e.target.value })} />
                                     </div>
                                     <div>
-                                        <label className="text-xs font-medium text-[#5B6474]">Keterlambatan (jam)</label>
+                                        <label className="text-xs font-medium text-[#5B6B82]">Keterlambatan (jam)</label>
                                         <NumericInput decimalPlaces={1} value={editFuel.delay_hours ?? ''} onChange={(e) => setEditFuel({ ...editFuel, delay_hours: e.target.value })} />
                                     </div>
                                     <div>
-                                        <label className="text-xs font-medium text-[#5B6474]">Kondisi Cuaca</label>
+                                        <label className="text-xs font-medium text-[#5B6B82]">Kondisi Cuaca</label>
                                         <Input value={editFuel.weather_condition ?? ''} onChange={(e) => setEditFuel({ ...editFuel, weather_condition: e.target.value })} />
                                     </div>
                                     <div className="sm:col-span-2 lg:col-span-3">
-                                        <label className="text-xs font-medium text-[#5B6474]">Penjelasan (wajib bila Tidak Normal)</label>
+                                        <label className="text-xs font-medium text-[#5B6B82]">Penjelasan (wajib bila Tidak Normal)</label>
                                         <Input.TextArea value={editFuel.explanation ?? ''} onChange={(e) => setEditFuel({ ...editFuel, explanation: e.target.value })} rows={2} />
                                     </div>
                                 </div>
                             </div>
 
-                            <div className="flex flex-col-reverse gap-2 border-t border-[#E3E8F0] pt-4 sm:flex-row sm:justify-end">
+                            <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] pt-4 sm:flex-row sm:justify-end">
                                 <SecondaryButton onClick={() => setEditFuel(null)}>Batal</SecondaryButton>
                                 <PrimaryButton htmlType="submit">Simpan</PrimaryButton>
                             </div>

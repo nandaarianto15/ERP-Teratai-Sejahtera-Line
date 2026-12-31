@@ -21,6 +21,7 @@ import {
     Pencil,
     Plus,
     ReceiptText,
+    Search,
     Ship,
     Trash2,
     Truck,
@@ -195,8 +196,8 @@ export default function InventoryIndex({
             key: 'item',
             render: (_: any, r: any) => (
                 <div>
-                    <p className="font-semibold text-[#111827]">{r.name}</p>
-                    <p className="mt-0.5 font-mono text-[11px] text-[#5B6474]">{r.sku} · {r.unit}</p>
+                    <p className="font-semibold text-[#0F172A]">{r.name}</p>
+                    <p className="mt-0.5 font-mono text-[11px] text-[#5B6B82]">{r.sku} · {r.unit}</p>
                 </div>
             ),
         },
@@ -210,12 +211,12 @@ export default function InventoryIndex({
             key: 'qty',
             align: 'right' as const,
             render: (v: number, r: any) => (
-                <span className={classNames('font-semibold tabular-nums', v <= r.min_stock ? 'text-[#B45309]' : 'text-[#111827]')}>
+                <span className={classNames('font-semibold tabular-nums', v <= r.min_stock ? 'text-[#B45309]' : 'text-[#0F172A]')}>
                     {formatQty(v)} {r.unit}
                 </span>
             ),
         },
-        { title: 'Min', dataIndex: 'min_stock', key: 'min_stock', align: 'right' as const, render: (v: number, r: any) => <span className="tabular-nums text-[#5B6474]">{formatQty(v)} {r.unit}</span> },
+        { title: 'Min', dataIndex: 'min_stock', key: 'min_stock', align: 'right' as const, render: (v: number, r: any) => <span className="tabular-nums text-[#5B6B82]">{formatQty(v)} {r.unit}</span> },
         {
             title: 'Flag',
             key: 'flag',
@@ -230,7 +231,7 @@ export default function InventoryIndex({
             title: 'Masa Berlaku',
             key: 'masa_berlaku',
             render: (_: any, r: any) => {
-                if (!r.is_perishable) return <span className="text-[#8A94A6]">-</span>;
+                if (!r.is_perishable) return <span className="text-[#8796AA]">-</span>;
                 const batches = r.batches ?? [];
                 if (batches.length === 0) return <Badge tone="warning">Belum ada batch</Badge>;
                 const nearest = r.nearest_expiry;
@@ -238,10 +239,10 @@ export default function InventoryIndex({
                 const expired = Boolean(r.has_expired_batch) || (days !== null && days < 0);
                 return (
                     <div>
-                        <p className={classNames('text-xs font-medium', expired ? 'text-[#BA0C2F]' : 'text-[#111827]')}>
+                        <p className={classNames('text-xs font-medium', expired ? 'text-[#C0262D]' : 'text-[#0F172A]')}>
                             {nearest ? formatDate(nearest) : '-'}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-[#5B6474]">
+                        <p className="mt-0.5 text-[11px] text-[#5B6B82]">
                             {batches.length} batch{expired ? ' · ada kedaluwarsa' : days !== null ? ` · ${days} hari lagi` : ''}
                         </p>
                     </div>
@@ -290,14 +291,14 @@ export default function InventoryIndex({
 
             {activeTab === 'katalog' && (
                 <div className="mt-4 space-y-5">
-                    <div className="overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white">
+                    <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white">
                         <Table
                             columns={catalogTableColumns}
                             dataSource={items}
                             rowKey="id"
                             pagination={items.length > 20 ? { pageSize: 20, showSizeChanger: false } : false}
                             scroll={{ x: 1240 }}
-                            rowClassName={() => 'hover:bg-[#F5F7FA]'}
+                            rowClassName={() => 'hover:bg-[#F3F6FA]'}
                             locale={{ emptyText: 'Belum ada item katalog.' }}
                         />
                     </div>
@@ -308,7 +309,7 @@ export default function InventoryIndex({
                                     <div className="space-y-1.5">
                                         {lowStock.map((i) => (
                                             <div key={i.id} className="flex items-center justify-between gap-3 rounded-lg bg-[#B453090D] px-3 py-2 text-sm">
-                                                <span className="text-[#111827]">{i.sku} · {i.name}</span>
+                                                <span className="text-[#0F172A]">{i.sku} · {i.name}</span>
                                                 <span className="shrink-0 font-semibold text-[#B45309]">{formatQty(i.qty)} / min {formatQty(i.min_stock)} {i.unit}</span>
                                             </div>
                                         ))}
@@ -319,10 +320,10 @@ export default function InventoryIndex({
                                 <Card title="Batch Kedaluwarsa / Mendekati" description="Item perishable.">
                                     <div className="space-y-1.5">
                                         {expiringBatches.map((b) => (
-                                            <div key={b.id} className="flex items-center justify-between gap-3 rounded-lg border border-[#E3E8F0] px-3 py-2 text-sm">
+                                            <div key={b.id} className="flex items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm">
                                                 <div>
-                                                    <p className="text-[#111827]">{b.item_name} · batch {b.batch_no}</p>
-                                                    <p className="text-xs text-[#5B6474]">{b.location} · {formatDate(b.expires_at)}</p>
+                                                    <p className="text-[#0F172A]">{b.item_name} · batch {b.batch_no}</p>
+                                                    <p className="text-xs text-[#5B6B82]">{b.location} · {formatDate(b.expires_at)}</p>
                                                 </div>
                                                 <div className="flex items-center gap-1.5">
                                                     <Badge tone={b.is_expired ? 'danger' : 'warning'}>
@@ -356,7 +357,7 @@ export default function InventoryIndex({
                             <form onSubmit={submitQuickMove} className="space-y-4">
                                 <FormErrors errors={quickMoveForm.errors} />
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Item *</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Item *</label>
                                     <AntSelect
                                         className="w-full"
                                         value={quickMoveForm.data.item_id || undefined}
@@ -369,7 +370,7 @@ export default function InventoryIndex({
                                 </div>
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
-                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jenis *</label>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jenis *</label>
                                         <AntSelect
                                             className="w-full"
                                             value={quickMoveForm.data.type}
@@ -382,11 +383,11 @@ export default function InventoryIndex({
                                         />
                                     </div>
                                     <div>
-                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Qty *</label>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Qty *</label>
                                         <Input type="number" min="0" step="0.01" value={quickMoveForm.data.qty} onChange={(e) => quickMoveForm.setData('qty', e.target.value)} />
                                     </div>
                                     <div>
-                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">{quickMoveForm.data.type === 'masuk' ? 'Ke Lokasi' : 'Dari Lokasi'}</label>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">{quickMoveForm.data.type === 'masuk' ? 'Ke Lokasi' : 'Dari Lokasi'}</label>
                                         <AntSelect
                                             className="w-full"
                                             value={quickMoveForm.data.location_type}
@@ -400,7 +401,7 @@ export default function InventoryIndex({
                                     </div>
                                     {(quickMoveForm.data.location_type === 'kapal' || quickMoveForm.data.type === 'transfer') && (
                                         <div>
-                                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Kapal *</label>
+                                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kapal *</label>
                                             <AntSelect
                                                 className="w-full"
                                                 value={quickMoveForm.data.vessel_id || undefined}
@@ -414,7 +415,7 @@ export default function InventoryIndex({
                                     )}
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Catatan</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Catatan</label>
                                     <Input.TextArea rows={2} value={quickMoveForm.data.notes} onChange={(e) => quickMoveForm.setData('notes', e.target.value)} placeholder="Opsional, mis. nomor surat jalan" />
                                 </div>
                                 <PrimaryButton type="submit" disabled={quickMoveForm.processing} icon={movementType === 'masuk' ? <ArrowDownToLine size={15} /> : <ArrowUpFromLine size={15} />}>
@@ -422,24 +423,24 @@ export default function InventoryIndex({
                                 </PrimaryButton>
                             </form>
                         ) : (
-                            <p className="text-sm text-[#5B6474]">Anda hanya dapat melihat data inventori.</p>
+                            <p className="text-sm text-[#5B6B82]">Anda hanya dapat melihat data inventori.</p>
                         )}
                     </Card>
                     <Card title="Mutasi Terbaru" description="10 pergerakan terakhir." className="xl:col-span-7">
-                        <div className="divide-y divide-[#E3E8F0]">
+                        <div className="divide-y divide-[#E2E8F0]">
                             {movements.slice(0, 10).map((m: any) => (
                                 <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
                                     <div className="min-w-0">
-                                        <p className="font-medium text-[#111827]">{m.item_name} <span className="font-normal text-[#5B6474]">· {m.item_sku}</span></p>
-                                        <p className="text-xs text-[#5B6474]">{formatDate(m.movement_date)} · {m.from_location ?? '-'} → {m.to_location ?? '-'} · {m.user_name ?? '-'}</p>
+                                        <p className="font-medium text-[#0F172A]">{m.item_name} <span className="font-normal text-[#5B6B82]">· {m.item_sku}</span></p>
+                                        <p className="text-xs text-[#5B6B82]">{formatDate(m.movement_date)} · {m.from_location ?? '-'} → {m.to_location ?? '-'} · {m.user_name ?? '-'}</p>
                                     </div>
                                     <div className="flex shrink-0 items-center gap-2">
-                                        <span className="font-mono text-[13px] font-semibold tabular-nums text-[#111827]">{formatQty(m.qty)} {m.item_unit}</span>
+                                        <span className="font-mono text-[13px] font-semibold tabular-nums text-[#0F172A]">{formatQty(m.qty)} {m.item_unit}</span>
                                         <Badge tone={TYPE_TONES[m.type] ?? 'neutral'}>{m.type}</Badge>
                                     </div>
                                 </div>
                             ))}
-                            {movements.length === 0 && <p className="text-sm text-[#5B6474]">Belum ada mutasi stok.</p>}
+                            {movements.length === 0 && <p className="text-sm text-[#5B6B82]">Belum ada mutasi stok.</p>}
                         </div>
                     </Card>
                 </div>
@@ -454,23 +455,23 @@ export default function InventoryIndex({
                         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
                             <div className="space-y-4 lg:col-span-5">
                                 <div>
-                                    <label className="mb-2 block text-xs font-medium text-[#5B6474]">Jenis Lokasi</label>
+                                    <label className="mb-2 block text-xs font-medium text-[#5B6B82]">Jenis Lokasi</label>
                                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         <button
                                             type="button"
                                             onClick={() => setLocationType('kantor')}
                                             className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-left transition ${
                                                 locationType === 'kantor'
-                                                    ? 'border-[#BA0C2F] bg-[#FBEAEE] shadow-[0_10px_24px_-20px_rgba(186,12,47,0.55)]'
-                                                    : 'border-[#E3E8F0] bg-white hover:border-[#111827]/20 hover:bg-[#F8FAFC]'
+                                                    ? 'border-[#1D4E9E] bg-[#EEF4FC] shadow-[0_10px_24px_-20px_rgba(29,78,158,0.55)]'
+                                                    : 'border-[#E2E8F0] bg-white hover:border-[#0F172A]/20 hover:bg-[#F8FAFC]'
                                             }`}
                                         >
-                                            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${locationType === 'kantor' ? 'bg-[#BA0C2F] text-white' : 'bg-[#F5F7FA] text-[#5B6474]'}`}>
+                                            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${locationType === 'kantor' ? 'bg-[#1D4E9E] text-white' : 'bg-[#F3F6FA] text-[#5B6B82]'}`}>
                                                 <Warehouse size={18} />
                                             </span>
                                             <span className="min-w-0">
-                                                <span className={`block text-sm font-semibold ${locationType === 'kantor' ? 'text-[#BA0C2F]' : 'text-[#111827]'}`}>Gudang</span>
-                                                <span className="mt-0.5 block text-[11px] text-[#5B6474]">
+                                                <span className={`block text-sm font-semibold ${locationType === 'kantor' ? 'text-[#1D4E9E]' : 'text-[#0F172A]'}`}>Gudang</span>
+                                                <span className="mt-0.5 block text-[11px] text-[#5B6B82]">
                                                     Gudang Kantor{warehouseLocation ? ` · ${formatQty(warehouseLocation.total_items)} item` : ''}
                                                 </span>
                                             </span>
@@ -485,16 +486,16 @@ export default function InventoryIndex({
                                             }}
                                             className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-left transition ${
                                                 locationType === 'vessel'
-                                                    ? 'border-[#BA0C2F] bg-[#FBEAEE] shadow-[0_10px_24px_-20px_rgba(186,12,47,0.55)]'
-                                                    : 'border-[#E3E8F0] bg-white hover:border-[#111827]/20 hover:bg-[#F8FAFC]'
+                                                    ? 'border-[#1D4E9E] bg-[#EEF4FC] shadow-[0_10px_24px_-20px_rgba(29,78,158,0.55)]'
+                                                    : 'border-[#E2E8F0] bg-white hover:border-[#0F172A]/20 hover:bg-[#F8FAFC]'
                                             }`}
                                         >
-                                            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${locationType === 'vessel' ? 'bg-[#BA0C2F] text-white' : 'bg-[#F5F7FA] text-[#5B6474]'}`}>
+                                            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${locationType === 'vessel' ? 'bg-[#1D4E9E] text-white' : 'bg-[#F3F6FA] text-[#5B6B82]'}`}>
                                                 <Ship size={18} />
                                             </span>
                                             <span className="min-w-0">
-                                                <span className={`block text-sm font-semibold ${locationType === 'vessel' ? 'text-[#BA0C2F]' : 'text-[#111827]'}`}>Kapal</span>
-                                                <span className="mt-0.5 block text-[11px] text-[#5B6474]">{vesselLocations.length} kapal tersedia</span>
+                                                <span className={`block text-sm font-semibold ${locationType === 'vessel' ? 'text-[#1D4E9E]' : 'text-[#0F172A]'}`}>Kapal</span>
+                                                <span className="mt-0.5 block text-[11px] text-[#5B6B82]">{vesselLocations.length} kapal tersedia</span>
                                             </span>
                                         </button>
                                     </div>
@@ -502,7 +503,7 @@ export default function InventoryIndex({
 
                                 {locationType === 'vessel' ? (
                                     <div>
-                                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Pilih Kapal</label>
+                                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Pilih Kapal</label>
                                         <AntSelect
                                             className="w-full"
                                             value={selectedLocation?.key}
@@ -516,22 +517,22 @@ export default function InventoryIndex({
                                             }))}
                                         />
                                         {selectedLocation && (
-                                            <p className="mt-1.5 text-xs text-[#5B6474]">
+                                            <p className="mt-1.5 text-xs text-[#5B6B82]">
                                                 Kapal terpilih memiliki{' '}
-                                                <strong className="font-semibold text-[#111827]">{formatQty(selectedLocation.total_items)} item</strong>{' '}
+                                                <strong className="font-semibold text-[#0F172A]">{formatQty(selectedLocation.total_items)} item</strong>{' '}
                                                 inventory.
                                             </p>
                                         )}
                                     </div>
                                 ) : (
-                                    <div className="rounded-2xl border border-[#E3E8F0] bg-[#F8FAFC] p-4">
+                                    <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
                                         <div className="flex items-start gap-3">
-                                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#00205B]/10 text-[#00205B]">
+                                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0B223D]/10 text-[#0B223D]">
                                                 <Warehouse size={17} />
                                             </span>
                                             <div className="min-w-0">
-                                                <p className="text-sm font-semibold text-[#111827]">Gudang Kantor</p>
-                                                <p className="mt-0.5 text-xs leading-relaxed text-[#5B6474]">
+                                                <p className="text-sm font-semibold text-[#0F172A]">Gudang Kantor</p>
+                                                <p className="mt-0.5 text-xs leading-relaxed text-[#5B6B82]">
                                                     Lokasi gudang tunggal untuk stok kantor pusat. Pilih kartu <strong>Kapal</strong> di atas jika ingin melihat stok yang tersimpan di kapal tertentu.
                                                 </p>
                                             </div>
@@ -542,16 +543,16 @@ export default function InventoryIndex({
 
                             <div className="lg:col-span-7">
                                 {selectedLocation ? (
-                                    <div className="flex h-full flex-col justify-between rounded-2xl border border-[#E3E8F0] bg-[#F8FAFC] p-4">
+                                    <div className="flex h-full flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="flex min-w-0 items-center gap-3">
-                                                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${locationType === 'kantor' ? 'bg-[#00205B]/10 text-[#00205B]' : 'bg-[#BA0C2F]/10 text-[#BA0C2F]'}`}>
+                                                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${locationType === 'kantor' ? 'bg-[#0B223D]/10 text-[#0B223D]' : 'bg-[#1D4E9E]/10 text-[#1D4E9E]'}`}>
                                                     {locationType === 'kantor' ? <Warehouse size={20} /> : <Ship size={20} />}
                                                 </span>
                                                 <div className="min-w-0">
-                                                    <p className="font-mono text-[9.5px] font-medium uppercase tracking-[0.13em] text-[#5B6474]">Lokasi Terpilih</p>
-                                                    <p className="mt-0.5 truncate text-base font-semibold text-[#111827]">{selectedLocation.label}</p>
-                                                    <p className="mt-0.5 text-[11px] text-[#5B6474]">
+                                                    <p className="font-mono text-[9.5px] font-medium uppercase tracking-[0.13em] text-[#5B6B82]">Lokasi Terpilih</p>
+                                                    <p className="mt-0.5 truncate text-base font-semibold text-[#0F172A]">{selectedLocation.label}</p>
+                                                    <p className="mt-0.5 text-[11px] text-[#5B6B82]">
                                                         {locationType === 'kantor' ? 'Gudang kantor pusat' : 'Stok yang tersimpan di kapal'}
                                                     </p>
                                                 </div>
@@ -561,22 +562,22 @@ export default function InventoryIndex({
                                             </Badge>
                                         </div>
                                         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                                            <div className="rounded-xl border border-[#E3E8F0] bg-white px-3 py-2.5">
-                                                <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5B6474]">Jumlah Item</p>
-                                                <p className="mt-1 text-lg font-semibold tabular-nums leading-none text-[#111827]">{formatQty(selectedLocation.total_items)} <span className="text-xs font-medium text-[#5B6474]">item</span></p>
+                                            <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5">
+                                                <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5B6B82]">Jumlah Item</p>
+                                                <p className="mt-1 text-lg font-semibold tabular-nums leading-none text-[#0F172A]">{formatQty(selectedLocation.total_items)} <span className="text-xs font-medium text-[#5B6B82]">item</span></p>
                                             </div>
-                                            <div className="rounded-xl border border-[#E3E8F0] bg-white px-3 py-2.5">
-                                                <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5B6474]">Total Kuantitas</p>
-                                                <p className="mt-1 text-lg font-semibold tabular-nums leading-none text-[#111827]">{formatQty(selectedLocation.total_qty)}</p>
+                                            <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5">
+                                                <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5B6B82]">Total Kuantitas</p>
+                                                <p className="mt-1 text-lg font-semibold tabular-nums leading-none text-[#0F172A]">{formatQty(selectedLocation.total_qty)}</p>
                                             </div>
-                                            <div className="rounded-xl border border-[#E3E8F0] bg-white px-3 py-2.5">
-                                                <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5B6474]">Nilai Stok</p>
-                                                <p className="mt-1 truncate text-[15px] font-semibold tabular-nums leading-tight text-[#111827]">{formatRupiah(selectedLocation.total_value)}</p>
+                                            <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5">
+                                                <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5B6B82]">Nilai Stok</p>
+                                                <p className="mt-1 truncate text-[15px] font-semibold tabular-nums leading-tight text-[#0F172A]">{formatRupiah(selectedLocation.total_value)}</p>
                                             </div>
                                         </div>
                                     </div>
                                 ) : (
-                                    <div className="flex h-full min-h-[170px] items-center justify-center rounded-2xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] px-4 text-center text-sm text-[#5B6474]">
+                                    <div className="flex h-full min-h-[170px] items-center justify-center rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-4 text-center text-sm text-[#5B6B82]">
                                         {locationType === 'vessel' ? 'Belum ada data kapal untuk dipilih.' : 'Data gudang belum tersedia.'}
                                     </div>
                                 )}
@@ -591,10 +592,10 @@ export default function InventoryIndex({
                         <div className="overflow-x-auto">
                             <Table
                                 columns={[
-                                    { title: 'Item', key: 'item', render: (_: any, r: any) => <div><p className="font-semibold text-[#111827]">{r.name}</p><p className="font-mono text-[11px] text-[#5B6474]">{r.sku} · {r.unit}</p></div> },
+                                    { title: 'Item', key: 'item', render: (_: any, r: any) => <div><p className="font-semibold text-[#0F172A]">{r.name}</p><p className="font-mono text-[11px] text-[#5B6B82]">{r.sku} · {r.unit}</p></div> },
                                     { title: 'Kategori', dataIndex: 'category', key: 'category', render: (v: string) => <Badge tone="neutral">{CAT_LABELS[v] ?? v}</Badge> },
-                                    { title: 'Qty', dataIndex: 'qty', key: 'qty', align: 'right' as const, render: (v: number, r: any) => <span className={classNames('font-semibold tabular-nums', v <= r.min_stock && v > 0 ? 'text-[#B45309]' : v <= 0 ? 'text-[#5B6474]' : 'text-[#111827]')}>{formatQty(v, r.unit)}</span> },
-                                    { title: 'Min Stok', dataIndex: 'min_stock', key: 'min_stock', align: 'right' as const, render: (v: number, r: any) => <span className="tabular-nums text-[#5B6474]">{formatQty(v, r.unit)}</span> },
+                                    { title: 'Qty', dataIndex: 'qty', key: 'qty', align: 'right' as const, render: (v: number, r: any) => <span className={classNames('font-semibold tabular-nums', v <= r.min_stock && v > 0 ? 'text-[#B45309]' : v <= 0 ? 'text-[#5B6B82]' : 'text-[#0F172A]')}>{formatQty(v, r.unit)}</span> },
+                                    { title: 'Min Stok', dataIndex: 'min_stock', key: 'min_stock', align: 'right' as const, render: (v: number, r: any) => <span className="tabular-nums text-[#5B6B82]">{formatQty(v, r.unit)}</span> },
                                     { title: 'Harga Satuan', dataIndex: 'unit_price', key: 'unit_price', align: 'right' as const, render: (v: number) => <span className="tabular-nums">{formatRupiah(v)}</span> },
                                     { title: 'Nilai', dataIndex: 'nilai', key: 'nilai', align: 'right' as const, render: (v: number) => <span className="font-semibold tabular-nums">{formatRupiah(v)}</span> },
                                     { title: 'Status', key: 'status', render: (_: any, r: any) => r.qty <= 0 ? <Badge tone="neutral">Kosong</Badge> : r.qty <= r.min_stock ? <Badge tone="warning">Menipis</Badge> : <Badge tone="success">Aman</Badge> },
@@ -612,33 +613,36 @@ export default function InventoryIndex({
 
             {activeTab === 'pergerakan' && (
                 <div className="mt-4 space-y-4">
-                    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E3E8F0] bg-white p-4">
-                        <Input
-                            value={movementSearch}
-                            onChange={(e) => setMovementSearch(e.target.value)}
-                            placeholder="Cari item, catatan, atau petugas…"
-                            allowClear
-                            style={{ maxWidth: 320 }}
-                        />
+                    <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                        <div className="w-full sm:w-80">
+                            <Input
+                                value={movementSearch}
+                                onChange={(e) => setMovementSearch(e.target.value)}
+                                placeholder="Cari item, catatan, atau petugas…"
+                                prefix={<Search size={15} className="text-[#8796AA]" />}
+                                allowClear
+                                aria-label="Cari pergerakan stok"
+                            />
+                        </div>
                         <AntSelect
                             value={movementTypeFilter}
                             onChange={setMovementTypeFilter}
-                            style={{ width: 160 }}
+                            className="w-full sm:w-[180px]"
                             options={['Semua', 'masuk', 'keluar', 'transfer', 'penyesuaian'].map((v) => ({ value: v, label: v === 'Semua' ? 'Semua Jenis' : v }))}
                         />
-                        <span className="ms-auto font-mono text-xs text-[#5B6474]">{filteredMovements.length} pergerakan</span>
+                        <span className="ms-auto text-xs text-[#5B6B82]">{filteredMovements.length} pergerakan</span>
                     </div>
-                    <div className="overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white">
+                    <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white">
                         <Table
                             columns={[
                                 { title: 'Tanggal', dataIndex: 'movement_date', key: 'movement_date', render: (v: string) => <span className="whitespace-nowrap">{formatDate(v)}</span> },
-                                { title: 'Item', key: 'item', render: (_: any, r: any) => <div><p className="font-semibold text-[#111827]">{r.item_name}</p><p className="font-mono text-[11px] text-[#5B6474]">{r.item_sku}</p></div> },
+                                { title: 'Item', key: 'item', render: (_: any, r: any) => <div><p className="font-semibold text-[#0F172A]">{r.item_name}</p><p className="font-mono text-[11px] text-[#5B6B82]">{r.item_sku}</p></div> },
                                 { title: 'Jenis', dataIndex: 'type', key: 'type', render: (v: string) => <Badge tone={TYPE_TONES[v] ?? 'neutral'}>{v}</Badge> },
                                 { title: 'Qty', dataIndex: 'qty', key: 'qty', align: 'right' as const, render: (v: number, r: any) => <span className="font-mono font-semibold tabular-nums">{formatQty(v)} {r.item_unit}</span> },
-                                { title: 'Asal → Tujuan', key: 'route', render: (_: any, r: any) => <span className="text-xs text-[#5B6474]">{r.from_location ?? '-'} → {r.to_location ?? '-'}</span> },
-                                { title: 'Ref', dataIndex: 'ref_type', key: 'ref_type', render: (v: string) => <span className="text-xs text-[#5B6474]">{v ?? '-'}</span> },
-                                { title: 'Petugas', dataIndex: 'user_name', key: 'user_name', render: (v: string) => <span className="text-xs text-[#5B6474]">{v ?? '-'}</span> },
-                                { title: 'Catatan', dataIndex: 'notes', key: 'notes', render: (v: string) => <span className="text-xs text-[#5B6474]">{v ?? '-'}</span> },
+                                { title: 'Asal → Tujuan', key: 'route', render: (_: any, r: any) => <span className="text-xs text-[#5B6B82]">{r.from_location ?? '-'} → {r.to_location ?? '-'}</span> },
+                                { title: 'Ref', dataIndex: 'ref_type', key: 'ref_type', render: (v: string) => <span className="text-xs text-[#5B6B82]">{v ?? '-'}</span> },
+                                { title: 'Petugas', dataIndex: 'user_name', key: 'user_name', render: (v: string) => <span className="text-xs text-[#5B6B82]">{v ?? '-'}</span> },
+                                { title: 'Catatan', dataIndex: 'notes', key: 'notes', render: (v: string) => <span className="text-xs text-[#5B6B82]">{v ?? '-'}</span> },
                             ]}
                             dataSource={filteredMovements}
                             rowKey="id"
@@ -658,13 +662,13 @@ export default function InventoryIndex({
                 <form id="item-form" onSubmit={submitItem} className="p-4 sm:p-6">
                     <FormErrors errors={itemForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">SKU *</label><Input value={itemForm.data.sku} onChange={(e) => itemForm.setData('sku', e.target.value)} /></div>
-                        <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Nama *</label><Input value={itemForm.data.name} onChange={(e) => itemForm.setData('name', e.target.value)} /></div>
-                        <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Kategori</label><AntSelect className="w-full" value={itemForm.data.category} onChange={(v) => itemForm.setData('category', v)} options={Object.entries(CAT_LABELS).map(([k, v]) => ({ value: k, label: v }))} /></div>
-                        <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Satuan</label><Input value={itemForm.data.unit} onChange={(e) => itemForm.setData('unit', e.target.value)} /></div>
-                        <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Harga Satuan</label><PriceInput value={itemForm.data.unit_price} onChange={(e) => itemForm.setData('unit_price', e.target.value)} className="block w-full" /></div>
-                        <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Stok Minimum</label><Input type="number" value={itemForm.data.min_stock} onChange={(e) => itemForm.setData('min_stock', e.target.value)} /></div>
-                        <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Stok Awal (kantor)</label><Input type="number" value={itemForm.data.stok_awal} onChange={(e) => itemForm.setData('stok_awal', e.target.value)} /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">SKU *</label><Input value={itemForm.data.sku} onChange={(e) => itemForm.setData('sku', e.target.value)} /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Nama *</label><Input value={itemForm.data.name} onChange={(e) => itemForm.setData('name', e.target.value)} /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kategori</label><AntSelect className="w-full" value={itemForm.data.category} onChange={(v) => itemForm.setData('category', v)} options={Object.entries(CAT_LABELS).map(([k, v]) => ({ value: k, label: v }))} /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Satuan</label><Input value={itemForm.data.unit} onChange={(e) => itemForm.setData('unit', e.target.value)} /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Harga Satuan</label><PriceInput value={itemForm.data.unit_price} onChange={(e) => itemForm.setData('unit_price', e.target.value)} className="block w-full" /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Stok Minimum</label><Input type="number" value={itemForm.data.min_stock} onChange={(e) => itemForm.setData('min_stock', e.target.value)} /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Stok Awal (kantor)</label><Input type="number" value={itemForm.data.stok_awal} onChange={(e) => itemForm.setData('stok_awal', e.target.value)} /></div>
                         <div className="flex flex-col justify-end gap-2 pb-1">
                             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={itemForm.data.is_consumable} onChange={(e) => itemForm.setData('is_consumable', e.target.checked)} /> Habis pakai</label>
                             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={itemForm.data.is_perishable} onChange={(e) => itemForm.setData('is_perishable', e.target.checked)} /> Ada masa berlaku (batch)</label>
@@ -680,22 +684,22 @@ export default function InventoryIndex({
                 <form id="edit-item-form" onSubmit={submitEditItem} className="p-4 sm:p-6">
                     <FormErrors errors={editItemForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">SKU *</label><Input value={editItemForm.data.sku} onChange={(e) => editItemForm.setData('sku', e.target.value)} /></div>
-                        <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Nama *</label><Input value={editItemForm.data.name} onChange={(e) => editItemForm.setData('name', e.target.value)} /></div>
-                        <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Kategori</label><AntSelect className="w-full" value={editItemForm.data.category} onChange={(v) => editItemForm.setData('category', v)} options={Object.entries(CAT_LABELS).map(([k, v]) => ({ value: k, label: v }))} /></div>
-                        <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Satuan</label><Input value={editItemForm.data.unit} onChange={(e) => editItemForm.setData('unit', e.target.value)} /></div>
-                        <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Harga Satuan</label><PriceInput value={editItemForm.data.unit_price} onChange={(e) => editItemForm.setData('unit_price', e.target.value)} className="block w-full" /></div>
-                        <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Stok Minimum</label><Input type="number" value={editItemForm.data.min_stock} onChange={(e) => editItemForm.setData('min_stock', e.target.value)} /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">SKU *</label><Input value={editItemForm.data.sku} onChange={(e) => editItemForm.setData('sku', e.target.value)} /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Nama *</label><Input value={editItemForm.data.name} onChange={(e) => editItemForm.setData('name', e.target.value)} /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kategori</label><AntSelect className="w-full" value={editItemForm.data.category} onChange={(v) => editItemForm.setData('category', v)} options={Object.entries(CAT_LABELS).map(([k, v]) => ({ value: k, label: v }))} /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Satuan</label><Input value={editItemForm.data.unit} onChange={(e) => editItemForm.setData('unit', e.target.value)} /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Harga Satuan</label><PriceInput value={editItemForm.data.unit_price} onChange={(e) => editItemForm.setData('unit_price', e.target.value)} className="block w-full" /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Stok Minimum</label><Input type="number" value={editItemForm.data.min_stock} onChange={(e) => editItemForm.setData('min_stock', e.target.value)} /></div>
                         <div className="flex flex-col justify-end gap-2 pb-1 sm:col-span-2">
                             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editItemForm.data.is_consumable} onChange={(e) => editItemForm.setData('is_consumable', e.target.checked)} /> Habis pakai</label>
                             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editItemForm.data.is_perishable} onChange={(e) => editItemForm.setData('is_perishable', e.target.checked)} /> Ada masa berlaku (batch)</label>
                         </div>
                         {editItemForm.data.is_perishable && (
-                            <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-3 sm:col-span-2">
+                            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 sm:col-span-2">
                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                     <div>
-                                        <p className="text-sm font-semibold text-[#111827]">Masa Berlaku (Batch)</p>
-                                        <p className="mt-0.5 text-xs text-[#5B6474]">
+                                        <p className="text-sm font-semibold text-[#0F172A]">Masa Berlaku (Batch)</p>
+                                        <p className="mt-0.5 text-xs text-[#5B6B82]">
                                             {(editItem?.batches ?? []).length === 0
                                                 ? 'Belum ada batch. Tambahkan batch untuk mengisi tanggal kedaluwarsa.'
                                                 : `Kedaluwarsa terdekat: ${editItem?.nearest_expiry ? formatDate(editItem.nearest_expiry) : '-'} · ${(editItem?.batches ?? []).length} batch`}
@@ -730,12 +734,12 @@ export default function InventoryIndex({
                                             const days = daysUntil(batch.expires_at);
                                             const expired = Boolean(batch.is_expired) || (days !== null && days < 0);
                                             return (
-                                                <div key={batch.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E3E8F0] bg-white px-3 py-2">
+                                                <div key={batch.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2">
                                                     <div className="min-w-0">
-                                                        <p className="text-xs font-semibold text-[#111827]">
+                                                        <p className="text-xs font-semibold text-[#0F172A]">
                                                             Batch {batch.batch_no} · {formatQty(batch.qty, editItem?.unit)}
                                                         </p>
-                                                        <p className="mt-0.5 text-[11px] text-[#5B6474]">
+                                                        <p className="mt-0.5 text-[11px] text-[#5B6B82]">
                                                             {batch.location} · {batch.expires_at ? `Kedaluwarsa ${formatDate(batch.expires_at)}` : 'Tanpa tanggal kedaluwarsa'}
                                                         </p>
                                                     </div>
@@ -783,13 +787,13 @@ export default function InventoryIndex({
                 <form id="batch-form" onSubmit={submitBatch} className="p-4 sm:p-6">
                     <FormErrors errors={batchForm.errors} />
                     <div className="space-y-4">
-                        <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Item *</label><AntSelect className="w-full" value={batchForm.data.item_id || undefined} onChange={(v) => batchForm.setData('item_id', v)} placeholder="Pilih item" showSearch optionFilterProp="label" options={items.map((i: any) => ({ value: String(i.id), label: `${i.sku} · ${i.name}` }))} /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Item *</label><AntSelect className="w-full" value={batchForm.data.item_id || undefined} onChange={(v) => batchForm.setData('item_id', v)} placeholder="Pilih item" showSearch optionFilterProp="label" options={items.map((i: any) => ({ value: String(i.id), label: `${i.sku} · ${i.name}` }))} /></div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Lokasi</label><AntSelect className="w-full" value={batchForm.data.location_type} onChange={(v) => batchForm.setData('location_type', v)} options={[{ value: 'kantor', label: 'Kantor' }, { value: 'kapal', label: 'Kapal' }]} /></div>
-                            {batchForm.data.location_type === 'kapal' && <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Kapal *</label><AntSelect className="w-full" value={batchForm.data.vessel_id || undefined} onChange={(v) => batchForm.setData('vessel_id', v)} placeholder="Pilih kapal" showSearch optionFilterProp="label" options={vessels.map((v) => ({ value: String(v.id), label: v.vessel_name }))} /></div>}
-                            <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">No. Batch *</label><Input value={batchForm.data.batch_no} onChange={(e) => batchForm.setData('batch_no', e.target.value)} /></div>
-                            <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Qty *</label><Input type="number" value={batchForm.data.qty} onChange={(e) => batchForm.setData('qty', e.target.value)} /></div>
-                            <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Kadaluarsa</label><Input type="date" value={batchForm.data.expires_at} onChange={(e) => batchForm.setData('expires_at', e.target.value)} /></div>
+                            <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Lokasi</label><AntSelect className="w-full" value={batchForm.data.location_type} onChange={(v) => batchForm.setData('location_type', v)} options={[{ value: 'kantor', label: 'Kantor' }, { value: 'kapal', label: 'Kapal' }]} /></div>
+                            {batchForm.data.location_type === 'kapal' && <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kapal *</label><AntSelect className="w-full" value={batchForm.data.vessel_id || undefined} onChange={(v) => batchForm.setData('vessel_id', v)} placeholder="Pilih kapal" showSearch optionFilterProp="label" options={vessels.map((v) => ({ value: String(v.id), label: v.vessel_name }))} /></div>}
+                            <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">No. Batch *</label><Input value={batchForm.data.batch_no} onChange={(e) => batchForm.setData('batch_no', e.target.value)} /></div>
+                            <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Qty *</label><Input type="number" value={batchForm.data.qty} onChange={(e) => batchForm.setData('qty', e.target.value)} /></div>
+                            <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kadaluarsa</label><Input type="date" value={batchForm.data.expires_at} onChange={(e) => batchForm.setData('expires_at', e.target.value)} /></div>
                         </div>
                     </div>
                 </form>
@@ -800,9 +804,9 @@ export default function InventoryIndex({
             >
                 <form id="edit-batch-form" onSubmit={submitEditBatch} className="space-y-4 p-4 sm:p-6">
                     <FormErrors errors={editBatchForm.errors} />
-                    <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">No. Batch *</label><Input value={editBatchForm.data.batch_no} onChange={(e) => editBatchForm.setData('batch_no', e.target.value)} /></div>
-                    <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Qty *</label><Input type="number" value={editBatchForm.data.qty} onChange={(e) => editBatchForm.setData('qty', e.target.value)} /></div>
-                    <div><label className="mb-1 block text-xs font-medium text-[#5B6474]">Kadaluarsa</label><Input type="date" value={editBatchForm.data.expires_at} onChange={(e) => editBatchForm.setData('expires_at', e.target.value)} /></div>
+                    <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">No. Batch *</label><Input value={editBatchForm.data.batch_no} onChange={(e) => editBatchForm.setData('batch_no', e.target.value)} /></div>
+                    <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Qty *</label><Input type="number" value={editBatchForm.data.qty} onChange={(e) => editBatchForm.setData('qty', e.target.value)} /></div>
+                    <div><label className="mb-1 block text-xs font-medium text-[#5B6B82]">Kadaluarsa</label><Input type="date" value={editBatchForm.data.expires_at} onChange={(e) => editBatchForm.setData('expires_at', e.target.value)} /></div>
                 </form>
             </Modal>
 

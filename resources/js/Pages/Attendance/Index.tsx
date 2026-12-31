@@ -2,11 +2,13 @@ import Badge, { type BadgeTone } from '@/Components/ui/Badge';
 import Card from '@/Components/ui/Card';
 import ConfirmModal from '@/Components/ui/ConfirmModal';
 import EmptyState from '@/Components/ui/EmptyState';
+import FilterPanel, { FilterField } from '@/Components/ui/FilterPanel';
 import PageHeader from '@/Components/ui/PageHeader';
 import FormErrors from '@/Components/FormErrors';
 import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
+import TabNav from '@/Components/ui/TabNav';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatDate, formatNumber } from '@/lib/format';
 import { type PageProps } from '@/types';
@@ -28,6 +30,7 @@ import {
     Search,
     Settings,
     Trash2,
+    TrendingUp,
     Upload,
     UserCheck,
     UserCog,
@@ -179,6 +182,7 @@ export default function AttendanceIndex({
     const [view, setView] = useState<'rekap' | 'log_mesin' | 'mesin' | 'users' | 'catat'>(
         ['rekap', 'log_mesin', 'mesin', 'users'].includes(initialView) ? (initialView as 'rekap' | 'log_mesin' | 'mesin' | 'users') : 'rekap',
     );
+    const [rekapMode, setRekapMode] = useState<'bulanan' | 'harian' | 'tahunan'>('bulanan');
     const [registerOpen, setRegisterOpen] = useState(false);
     const [registered, setRegistered] = useState<{ device_id: string; kind: string; api_key?: string | null } | null>(registeredDevice);
     const [importMessage, setImportMessage] = useState('');
@@ -246,7 +250,8 @@ export default function AttendanceIndex({
     const changeMonth = (value: string) => {
         if (!value) return;
         setMonthValue(value);
-        router.get('/absensi', { month: value, date: dateValue, shift: shiftValue, year: String(value).slice(0, 4) }, { preserveState: true, preserveScroll: true, replace: true });
+        // Matriks bulanan mengikuti periode yang sama agar tidak ada dua pilihan bulan terpisah.
+        router.get('/absensi', { month: value, date: dateValue, shift: shiftValue, year: String(value).slice(0, 4), matrix_month: value }, { preserveState: true, preserveScroll: true, replace: true });
     };
 
     const changeDate = (value: string) => {
@@ -559,13 +564,13 @@ export default function AttendanceIndex({
         {
             title: 'Karyawan', key: 'name',
             sorter: (a: Row, b: Row) => String(a.name ?? '').localeCompare(String(b.name ?? '')),
-            render: (_: any, r: Row) => <span className="font-medium text-[#111827]">{r.name}</span>,
+            render: (_: any, r: Row) => <span className="font-medium text-[#0F172A]">{r.name}</span>,
         },
         { title: 'H', dataIndex: 'hadir', key: 'hadir', align: 'center' as const, sorter: (a: Row, b: Row) => Number(a.hadir ?? 0) - Number(b.hadir ?? 0), render: (v: number) => <span className="font-semibold tabular-nums text-[#15803D]">{v}</span> },
         { title: 'I', dataIndex: 'izin', key: 'izin', align: 'center' as const, sorter: (a: Row, b: Row) => Number(a.izin ?? 0) - Number(b.izin ?? 0) },
         { title: 'S', dataIndex: 'sakit', key: 'sakit', align: 'center' as const, sorter: (a: Row, b: Row) => Number(a.sakit ?? 0) - Number(b.sakit ?? 0) },
         { title: 'C', dataIndex: 'cuti', key: 'cuti', align: 'center' as const, sorter: (a: Row, b: Row) => Number(a.cuti ?? 0) - Number(b.cuti ?? 0) },
-        { title: 'A', dataIndex: 'alpa', key: 'alpa', align: 'center' as const, sorter: (a: Row, b: Row) => Number(a.alpa ?? 0) - Number(b.alpa ?? 0), render: (v: number) => <span className="text-[#BA0C2F]">{v}</span> },
+        { title: 'A', dataIndex: 'alpa', key: 'alpa', align: 'center' as const, sorter: (a: Row, b: Row) => Number(a.alpa ?? 0) - Number(b.alpa ?? 0), render: (v: number) => <span className="text-[#1D4E9E]">{v}</span> },
         {
             title: 'Lembur', key: 'overtime', align: 'right' as const,
             sorter: (a: Row, b: Row) => Number(a.overtime ?? 0) - Number(b.overtime ?? 0),
@@ -595,7 +600,7 @@ export default function AttendanceIndex({
 
     const recordColumns: any[] = [
         { title: 'Tanggal', dataIndex: 'date', key: 'date', render: (v: string) => formatDate(v) },
-        { title: 'Karyawan', key: 'emp', render: (_: any, r: Row) => <div><p className="font-medium text-[#111827]">{r.employee_name}</p><p className="text-xs text-[#5B6474]">{r.category}</p></div> },
+        { title: 'Karyawan', key: 'emp', render: (_: any, r: Row) => <div><p className="font-medium text-[#0F172A]">{r.employee_name}</p><p className="text-xs text-[#5B6B82]">{r.category}</p></div> },
         { title: 'Shift', dataIndex: 'shift', key: 'shift' },
         { title: 'Status', dataIndex: 'status', key: 'status', render: (v: string) => <Badge tone={STATUS_TONES[v] ?? 'neutral'}>{v}</Badge> },
         { title: 'Jam', key: 'time', render: (_: any, r: Row) => <span className="font-mono text-xs">{r.check_in || r.check_out ? `${r.check_in || '-'} - ${r.check_out || '-'}` : '-'}</span> },
@@ -639,7 +644,7 @@ export default function AttendanceIndex({
             <Head title="Absensi" />
             <div className="space-y-4">
                 <PageHeader
-                    eyebrow="People & Attendance"
+                    eyebrow="SDM & Kehadiran"
                     title="Absensi"
                     description="Pencatatan harian per shift dan rekap bulanan"
                     actions={
@@ -658,76 +663,112 @@ export default function AttendanceIndex({
                     }
                 />
 
-                <Card noPadding>
-                    <div className="border-b border-[#E3E8F0] px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                            {canManage && (
-                                <>
-                                    <Button icon={<Upload size={14} />} onClick={() => csvInputRef.current?.click()}>Impor CSV absensi</Button>
-                                    <input
-                                        ref={csvInputRef}
-                                        type="file"
-                                        accept=".csv,text/csv"
-                                        className="hidden"
-                                        aria-label="Impor CSV absensi"
-                                        onChange={(e) => {
-                                            const file = e.target.files?.[0];
-                                            if (file) handleCsvFile(file);
-                                            e.target.value = '';
-                                        }}
-                                    />
-                                    <Button icon={<Cpu size={14} />} onClick={() => { deviceForm.setData({ device_type: 'api', device_id: '' }); deviceForm.clearErrors(); setRegisterOpen(true); }}>Daftarkan alat</Button>
-                                </>
-                            )}
-                            <span className="text-xs text-[#5B6474]">CSV: employeeNo,timestamp,type (in/out)</span>
-                            {importMessage && <span className="text-xs font-medium text-[#B45309]">{importMessage}</span>}
-                        </div>
-                    </div>
+                <TabNav
+                    tabs={[
+                        { key: 'rekap', label: 'Rekap Kehadiran', icon: CalendarCheck },
+                        { key: 'log_mesin', label: 'Log Absen Mesin', icon: FileClock },
+                        { key: 'mesin', label: 'Perangkat Mesin', icon: Cpu },
+                        { key: 'users', label: 'Pengaturan Pengguna', icon: UserCog },
+                    ]}
+                    active={view}
+                    onChange={(key) => setView(key as typeof view)}
+                />
 
-                    <div className="flex flex-wrap items-center gap-2 border-b border-[#E3E8F0] px-4 py-3">
-                        {([
-                            { key: 'rekap', label: 'Rekap', icon: CalendarCheck },
-                            { key: 'log_mesin', label: 'Log Absen Mesin', icon: FileClock },
-                            { key: 'mesin', label: 'Detail Mesin', icon: Cpu },
-                            { key: 'users', label: 'User Settings', icon: UserCog },
-                        ] as const).map((t) => {
-                            const Icon = t.icon;
-                            return (
-                                <button
-                                    key={t.key}
-                                    type="button"
-                                    onClick={() => setView(t.key)}
-                                    className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${view === t.key ? 'bg-[#111827] text-white' : 'bg-[#F5F7FA] text-[#5B6474] hover:text-[#111827]'}`}
-                                >
-                                    <Icon size={14} /> {t.label}
-                                </button>
-                            );
-                        })}
-                        {view === 'rekap' && (
-                            <div className="ml-auto flex flex-wrap items-center gap-2">
-                                <Input type="month" className="w-40" value={monthValue} onChange={(e) => changeMonth(e.target.value)} />
-                            </div>
+                {view === 'log_mesin' && (
+                    <div className="-mt-2 mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3">
+                        {canManage && (
+                            <>
+                                <Button icon={<Upload size={14} />} onClick={() => csvInputRef.current?.click()}>Impor CSV absensi</Button>
+                                <input
+                                    ref={csvInputRef}
+                                    type="file"
+                                    accept=".csv,text/csv"
+                                    className="hidden"
+                                    aria-label="Impor CSV absensi"
+                                    onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        if (file) handleCsvFile(file);
+                                        e.target.value = '';
+                                    }}
+                                />
+                            </>
                         )}
+                        <span className="text-xs text-[#5B6B82]">Format CSV: employeeNo, timestamp, type (in/out)</span>
+                        {importMessage && <span className="text-xs font-medium text-[#B45309]">{importMessage}</span>}
                     </div>
+                )}
 
+                {view === 'rekap' && (
+                    <div className="space-y-4">
+                        <FilterPanel
+                            title="Filter Rekap Kehadiran"
+                            hint="Pilih jenis rekap, lalu atur periode atau tanggalnya"
+                        >
+                            <div className="flex flex-wrap items-end justify-between gap-3">
+                                <FilterField label="Jenis rekap">
+                                    <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F3F6FA] p-1" role="tablist" aria-label="Jenis rekap kehadiran">
+                                        {([
+                                            { key: 'bulanan', label: 'Rekap Bulanan', icon: CalendarCheck },
+                                            { key: 'harian', label: 'Rekap Harian', icon: Clock },
+                                            { key: 'tahunan', label: 'Rekap Tahunan', icon: TrendingUp },
+                                        ] as const).map((m) => {
+                                            const Icon = m.icon;
+                                            const active = rekapMode === m.key;
+                                            return (
+                                                <button
+                                                    key={m.key}
+                                                    type="button"
+                                                    role="tab"
+                                                    aria-selected={active}
+                                                    onClick={() => setRekapMode(m.key)}
+                                                    className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold transition-colors ${
+                                                        active ? 'bg-white text-primary shadow-[0_1px_3px_rgba(15,23,42,0.12)]' : 'text-[#5B6B82] hover:text-[#0F172A]'
+                                                    }`}
+                                                >
+                                                    <Icon size={15} aria-hidden="true" /> {m.label}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </FilterField>
+                                {rekapMode === 'bulanan' && (
+                                    <FilterField label="Periode">
+                                        <Input type="month" className="w-44" value={monthValue} onChange={(e) => changeMonth(e.target.value)} aria-label="Periode bulan rekap" />
+                                    </FilterField>
+                                )}
+                                {rekapMode === 'tahunan' && (
+                                    <FilterField label="Tahun">
+                                        <AntSelect
+                                            className="w-28"
+                                            value={year}
+                                            onChange={changeYear}
+                                            options={(years ?? []).map((y: number) => ({ value: y, label: String(y) }))}
+                                        />
+                                    </FilterField>
+                                )}
+                                {rekapMode === 'harian' && (
+                                    <p className="pb-2.5 text-xs text-[#5B6B82]">Data harian diperbarui otomatis setiap 5 detik.</p>
+                                )}
+                            </div>
+                        </FilterPanel>
 
-                    {view === 'rekap' && (
-                        <div className="space-y-6 p-4">
-                            <div className="rounded-xl border border-[#E3E8F0] bg-white p-5">
+                        {rekapMode === 'tahunan' && (
+                        <div className="space-y-4">
+                            <div className="rounded-xl border border-[#E2E8F0] bg-white p-5">
                                 <div>
-                                    <h3 className="text-sm font-semibold text-[#111827]">Tren Kehadiran (12 bulan)</h3>
-                                    <p className="text-xs text-[#5B6474]">Tingkat kehadiran per bulan dari baris absensi nyata, bukan angka hardcode</p>
+                                    <h3 className="text-sm font-semibold text-[#0F172A]">Tren Kehadiran (12 bulan)</h3>
+                                    <p className="text-xs text-[#5B6B82]">Tingkat kehadiran per bulan dari data absensi aktual, bukan angka tetap</p>
                                 </div>
                                 <div className="relative mt-3 h-64">
                                     <ResponsiveContainer width="100%" height="100%">
                                         <AreaChart data={trendData} margin={{ top: 5, right: 8, left: -18, bottom: 0 }}>
                                             <defs>
                                                 <linearGradient id="attGrad" x1="0" y1="0" x2="0" y2="1">
-                                                    <stop offset="0%" stopColor="#00205B" stopOpacity={0.3} />
-                                                    <stop offset="100%" stopColor="#00205B" stopOpacity={0.02} />
+                                                    <stop offset="0%" stopColor="#0B223D" stopOpacity={0.3} />
+                                                    <stop offset="100%" stopColor="#0B223D" stopOpacity={0.02} />
                                                 </linearGradient>
                                             </defs>
-                                            <CartesianGrid strokeDasharray="3 3" stroke="#E3E8F0" />
+                                            <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                                             <XAxis dataKey="month" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
                                             <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
                                             <Tooltip
@@ -738,32 +779,24 @@ export default function AttendanceIndex({
                                                     return notes > 0 ? `${label} - ${formatNumber(notes)} catatan` : String(label);
                                                 }}
                                             />
-                                            <Area type="monotone" dataKey="tingkat" stroke="#BA0C2F" strokeWidth={2.5} fill="url(#attGrad)" connectNulls dot={{ r: 3 }} />
+                                            <Area type="monotone" dataKey="tingkat" stroke="#1D4E9E" strokeWidth={2.5} fill="url(#attGrad)" connectNulls dot={{ r: 3 }} />
                                         </AreaChart>
                                     </ResponsiveContainer>
                                     {!hasTrend && (
                                         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                                            <p className="rounded-lg bg-white/90 px-3 py-1.5 text-xs text-[#5B6474]">Belum ada data kehadiran untuk grafik tren 12 bulan.</p>
+                                            <p className="rounded-lg bg-white/90 px-3 py-1.5 text-xs text-[#5B6B82]">Belum ada data kehadiran untuk grafik tren 12 bulan.</p>
                                         </div>
                                     )}
                                 </div>
                             </div>
 
-                            <section aria-labelledby="rk-year">
-                                <h3 id="rk-year" className="mb-3 text-base font-semibold text-[#111827]">1. Rekap Tahunan</h3>
-                                <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-                                    <p className="text-xs text-[#5B6474]">Jumlah hari hadir per karyawan per bulan, ditambah total izin, sakit, cuti, dan alpa setahun.</p>
-                                    <AntSelect
-                                        className="w-28"
-                                        value={year}
-                                        onChange={changeYear}
-                                        options={(years ?? []).map((y: number) => ({ value: y, label: String(y) }))}
-                                    />
-                                </div>
+                            <section aria-labelledby="rk-year" className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
+                                <h3 id="rk-year" className="text-base font-semibold text-[#0F172A]">Rekap Tahunan {year}</h3>
+                                <p className="mb-3 mt-0.5 text-xs text-[#5B6B82]">Jumlah hari hadir per karyawan per bulan, ditambah total izin, sakit, cuti, dan alpa setahun.</p>
                                 {hasAnnual ? (
-                                    <div className="overflow-x-auto rounded-xl border border-[#E3E8F0]">
+                                    <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
                                         <table className="w-full min-w-[860px] text-sm">
-                                            <thead className="bg-[#F5F7FA] text-xs uppercase tracking-wide text-[#5B6474]">
+                                            <thead className="bg-[#F3F6FA] text-xs uppercase tracking-wide text-[#5B6B82]">
                                                 <tr>
                                                     <th className="px-3 py-2 text-left">Karyawan</th>
                                                     {MONTH_NAMES.map((m) => <th key={m} className="px-2 py-2 text-center">{m}</th>)}
@@ -771,15 +804,15 @@ export default function AttendanceIndex({
                                                     <th className="px-3 py-2 text-center">I / S / C / A</th>
                                                 </tr>
                                             </thead>
-                                            <tbody className="divide-y divide-[#E3E8F0]">
+                                            <tbody className="divide-y divide-[#E2E8F0]">
                                                 {(annualRecap ?? []).map((r: Row) => (
                                                     <tr key={r.id}>
-                                                        <td className="px-3 py-2 font-medium text-[#111827]">{r.name}</td>
+                                                        <td className="px-3 py-2 font-medium text-[#0F172A]">{r.name}</td>
                                                         {(r.per_month ?? []).map((v: number, i: number) => (
-                                                            <td key={i} className={`px-2 py-2 text-center tabular-nums ${v ? 'text-[#111827]' : 'text-[#C4CBD6]'}`}>{v || '-'}</td>
+                                                            <td key={i} className={`px-2 py-2 text-center tabular-nums ${v ? 'text-[#0F172A]' : 'text-[#C4CBD6]'}`}>{v || '-'}</td>
                                                         ))}
                                                         <td className="px-3 py-2 text-center font-semibold tabular-nums text-[#15803D]">{r.hadir}</td>
-                                                        <td className="px-3 py-2 text-center text-xs tabular-nums text-[#5B6474]">{(r.other ?? []).join(' / ')}</td>
+                                                        <td className="px-3 py-2 text-center text-xs tabular-nums text-[#5B6B82]">{(r.other ?? []).join(' / ')}</td>
                                                     </tr>
                                                 ))}
                                             </tbody>
@@ -789,13 +822,16 @@ export default function AttendanceIndex({
                                     <EmptyState icon={CalendarCheck} title="Belum ada data absensi di tahun ini." description="Data absensi tahun ini belum tercatat." />
                                 )}
                             </section>
+                        </div>
+                        )}
 
-                            <section aria-labelledby="rk-month" className="border-t border-[#E3E8F0] pt-6">
-                                <h3 id="rk-month" className="mb-3 text-base font-semibold text-[#111827]">2. Rekap Bulanan</h3>
+                        {rekapMode === 'bulanan' && (
+                        <div className="space-y-4">
+                            <section aria-labelledby="rk-month" className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
                                 <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                                     <div>
-                                        <h3 className="text-[15px] font-semibold text-[#111827]">Rekap absensi</h3>
-                                        <p className="text-xs text-[#5B6474]">Ringkasan kehadiran per karyawan bulan {month}. Absensi yang tidak tercatat mesin bisa ditambahkan manual per karyawan.</p>
+                                        <h3 id="rk-month" className="text-base font-semibold text-[#0F172A]">Rekap Bulanan {month}</h3>
+                                        <p className="mt-0.5 text-xs text-[#5B6B82]">Ringkasan kehadiran per karyawan bulan {month}. Absensi yang tidak tercatat mesin bisa ditambahkan manual per karyawan.</p>
                                     </div>
                                     {canManage && (
                                         <Button onClick={openAdd} icon={<Plus size={14} />}>Tambah absensi harian</Button>
@@ -803,61 +839,46 @@ export default function AttendanceIndex({
                                 </div>
 
                                 <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                                    <div className="rounded-xl border border-[#E3E8F0] bg-white p-4">
-                                        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5B6474]">Tingkat Kehadiran</p>
-                                        <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#111827]">{formatNumber(Number(stats.month_rate ?? 0), 1)}%</p>
-                                        <p className="mt-1 text-xs text-[#5B6474]">Bulan {month}</p>
+                                    <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
+                                        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5B6B82]">Tingkat Kehadiran</p>
+                                        <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#0F172A]">{formatNumber(Number(stats.month_rate ?? 0), 1)}%</p>
+                                        <p className="mt-1 text-xs text-[#5B6B82]">Bulan {month}</p>
                                     </div>
-                                    <div className="rounded-xl border border-[#E3E8F0] bg-white p-4">
-                                        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5B6474]">Total Hadir</p>
-                                        <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#111827]">{formatNumber(stats.month_hadir ?? 0)}</p>
-                                        <p className="mt-1 text-xs text-[#5B6474]">{formatNumber(stats.month_records ?? 0)} catatan</p>
+                                    <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
+                                        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5B6B82]">Total Hadir</p>
+                                        <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#0F172A]">{formatNumber(stats.month_hadir ?? 0)}</p>
+                                        <p className="mt-1 text-xs text-[#5B6B82]">{formatNumber(stats.month_records ?? 0)} catatan</p>
                                     </div>
-                                    <div className="rounded-xl border border-[#E3E8F0] bg-white p-4">
-                                        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5B6474]">Keterlambatan</p>
-                                        <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#111827]">{formatNumber(stats.month_late ?? 0)}</p>
-                                        <p className="mt-1 text-xs text-[#5B6474]">Masuk setelah {workHours?.start ?? '08:00'}</p>
+                                    <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
+                                        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5B6B82]">Keterlambatan</p>
+                                        <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#0F172A]">{formatNumber(stats.month_late ?? 0)}</p>
+                                        <p className="mt-1 text-xs text-[#5B6B82]">Masuk setelah {workHours?.start ?? '08:00'}</p>
                                     </div>
-                                    <div className="rounded-xl border border-[#E3E8F0] bg-white p-4">
-                                        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5B6474]">Total Lembur</p>
-                                        <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#111827]">{formatNumber(stats.overtime_hours ?? 0, 1)} jam</p>
-                                        <p className="mt-1 text-xs text-[#5B6474]">Hanya yang Disetujui masuk payroll</p>
+                                    <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
+                                        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5B6B82]">Total Lembur</p>
+                                        <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#0F172A]">{formatNumber(stats.overtime_hours ?? 0, 1)} jam</p>
+                                        <p className="mt-1 text-xs text-[#5B6B82]">Hanya yang Disetujui masuk payroll</p>
                                     </div>
                                 </div>
 
                                 <div className="mb-4 space-y-2">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <label className="flex items-center gap-2 text-xs text-[#5B6474]">
-                                            Bulan
-                                            <AntSelect
-                                                className="w-36"
-                                                value={matrixFilter.month}
-                                                onChange={(m) => changeMatrix(Number(m), matrixFilter.year)}
-                                                options={MONTH_NAMES.map((label, idx) => ({ value: idx + 1, label }))}
-                                            />
-                                        </label>
-                                        <label className="flex items-center gap-2 text-xs text-[#5B6474]">
-                                            Tahun
-                                            <AntSelect
-                                                className="w-24"
-                                                value={matrixFilter.year}
-                                                onChange={(y) => changeMatrix(matrixFilter.month, Number(y))}
-                                                options={[matrixFilter.year - 1, matrixFilter.year, matrixFilter.year + 1].map((y) => ({ value: y, label: String(y) }))}
-                                            />
-                                        </label>
-                                        <a href={`/absensi/export-matrix?month=${matrixKey}`} className="ml-auto">
-                                            <Button icon={<Download size={14} />}>Export Excel</Button>
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <p className="text-xs font-semibold text-[#0B223D]">
+                                            Matriks kehadiran harian <span className="font-normal text-[#5B6B82]">· {matrix?.month ?? matrixKey}</span>
+                                        </p>
+                                        <a href={`/absensi/export-matrix?month=${matrixKey}`}>
+                                            <Button icon={<Download size={14} />}>Ekspor Excel</Button>
                                         </a>
                                     </div>
-                                    <p className="text-xs text-[#5B6474]">
+                                    <p className="text-xs text-[#5B6B82]">
                                         Jam standar {formatNumber(matrixRules?.work_hours ?? 8, 0)} jam/hari · lembur otomatis maks {formatNumber(matrixRules?.max_daily ?? 4, 0)} jam/hari dan {formatNumber(matrixRules?.max_weekly ?? 18, 0)} jam/minggu · H hadir · I izin · S sakit · C cuti · A alpa · angka kecil = jam lembur
                                     </p>
                                     {(matrix?.rows ?? []).some((r: Row) => Object.keys(r.by_date ?? {}).length > 0) ? (
-                                        <div className="overflow-x-auto rounded-xl border border-[#E3E8F0]">
+                                        <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
                                             <table className="w-full border-collapse text-xs">
-                                                <thead className="sticky top-0 z-20 bg-[#F5F7FA]">
-                                                    <tr className="text-[#5B6474]">
-                                                        <th className="sticky left-0 z-30 min-w-44 bg-[#F5F7FA] px-3 py-2 text-left font-medium">Karyawan</th>
+                                                <thead className="sticky top-0 z-20 bg-[#F3F6FA]">
+                                                    <tr className="text-[#5B6B82]">
+                                                        <th className="sticky left-0 z-30 min-w-44 bg-[#F3F6FA] px-3 py-2 text-left font-medium">Karyawan</th>
                                                         {(matrix?.days ?? []).map((d) => (
                                                             <th key={d.date} className="w-8 px-0.5 py-2 text-center font-medium tabular-nums">{d.day}</th>
                                                         ))}
@@ -867,16 +888,16 @@ export default function AttendanceIndex({
                                                         <th className="px-2 py-2 text-right font-medium">Lembur (jam)</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody className="divide-y divide-[#E3E8F0]">
+                                                <tbody className="divide-y divide-[#E2E8F0]">
                                                     {(matrix?.rows ?? []).map((r: Row) => (
                                                         <tr key={r.key}>
                                                             <td className="sticky left-0 z-10 bg-white px-3 py-1.5">
-                                                                <p className="font-medium text-[#111827]">{r.name}</p>
+                                                                <p className="font-medium text-[#0F172A]">{r.name}</p>
                                                             </td>
                                                             {(matrix?.days ?? []).map((d) => {
                                                                 const cell = r.by_date?.[d.date];
                                                                 const code = cell ? ({ Hadir: 'H', Izin: 'I', Sakit: 'S', Cuti: 'C', Alpa: 'A' } as Record<string, string>)[cell.status] ?? '?' : '';
-                                                                const tone = code === 'H' ? 'bg-[#E7F6EE] text-[#15803D]' : code === 'I' || code === 'S' ? 'bg-[#FEF7EC] text-[#B45309]' : code === 'C' ? 'bg-[#EEF3FA] text-[#00205B]' : code === 'A' ? 'bg-[#FBEAEE] text-[#BA0C2F]' : 'bg-[#F5F7FA] text-[#5B6474]';
+                                                                const tone = code === 'H' ? 'bg-[#E7F6EE] text-[#15803D]' : code === 'I' || code === 'S' ? 'bg-[#FEF7EC] text-[#B45309]' : code === 'C' ? 'bg-[#EEF3FA] text-[#0B223D]' : code === 'A' ? 'bg-[#EEF4FC] text-[#1D4E9E]' : 'bg-[#F3F6FA] text-[#5B6B82]';
                                                                 const ot = Number(cell?.overtime ?? 0);
                                                                 return (
                                                                     <td key={d.date} className="px-0.5 py-1 text-center align-top">
@@ -885,14 +906,14 @@ export default function AttendanceIndex({
                                                                                 {code}
                                                                             </span>
                                                                         )}
-                                                                        {ot > 0 && <span className="block text-[9px] font-semibold leading-none text-[#00205B]">+{ot}</span>}
+                                                                        {ot > 0 && <span className="block text-[9px] font-semibold leading-none text-[#0B223D]">+{ot}</span>}
                                                                     </td>
                                                                 );
                                                             })}
                                                             <td className="px-2 py-1.5 text-right tabular-nums">{r.present}</td>
                                                             <td className="px-2 py-1.5 text-right tabular-nums">{r.absent}</td>
                                                             <td className="px-2 py-1.5 text-right tabular-nums">{r.hours}</td>
-                                                            <td className="px-2 py-1.5 text-right font-semibold tabular-nums text-[#00205B]">{r.overtime}</td>
+                                                            <td className="px-2 py-1.5 text-right font-semibold tabular-nums text-[#0B223D]">{r.overtime}</td>
                                                         </tr>
                                                     ))}
                                                 </tbody>
@@ -903,18 +924,15 @@ export default function AttendanceIndex({
                                     )}
                                 </div>
 
-                                <div className="mb-3 flex flex-wrap items-center gap-2">
-                                    <label className="flex items-center gap-2 text-xs text-[#5B6474]">
-                                        Bulan
-                                        <Input type="month" className="w-40" value={monthValue} onChange={(e) => changeMonth(e.target.value)} />
-                                    </label>
+                                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                    <h4 className="text-sm font-semibold text-[#0F172A]">Rekap per karyawan</h4>
                                     <Input
                                         prefix={<Search size={14} className="text-[#9AA3B2]" />}
                                         allowClear
                                         value={searchRecap}
                                         onChange={(e) => setSearchRecap(e.target.value)}
-                                        placeholder="Cari rekap..."
-                                        className="ml-auto w-full max-w-xs"
+                                        placeholder="Cari nama atau jabatan..."
+                                        className="w-full max-w-xs"
                                     />
                                 </div>
                                 <div className="overflow-x-auto">
@@ -934,8 +952,8 @@ export default function AttendanceIndex({
                                     />
                                 </div>
 
-                                <h3 className="mb-2 mt-5 text-sm font-semibold text-[#111827]">Rincian catatan bulan berjalan</h3>
-                                <div className="mb-2 flex justify-end">
+                                <div className="mb-2 mt-6 flex flex-wrap items-center justify-between gap-2">
+                                    <h4 className="text-sm font-semibold text-[#0F172A]">Rincian catatan bulan berjalan</h4>
                                     <Input
                                         prefix={<Search size={14} className="text-[#9AA3B2]" />}
                                         allowClear
@@ -953,14 +971,18 @@ export default function AttendanceIndex({
                                     </div>
                                 )}
                             </section>
+                        </div>
+                        )}
 
-                            <section aria-labelledby="rk-day" className="border-t border-[#E3E8F0] pt-6">
-                                <h3 id="rk-day" className="mb-3 text-base font-semibold text-[#111827]">3. Rekap Harian</h3>
+                        {rekapMode === 'harian' && (
+                        <div className="space-y-4">
+                            <section aria-labelledby="rk-day" className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
+                                <h3 id="rk-day" className="text-base font-semibold text-[#0F172A]">Rekap Harian</h3>
                                 <div className="space-y-3">
                                     <div className="flex flex-wrap items-start justify-between gap-2">
                                         <div>
-                                            <h3 className="text-[15px] font-semibold text-[#111827]">Kehadiran per hari</h3>
-                                            <p className="text-xs text-[#5B6474]">
+                                            <h3 className="text-[15px] font-semibold text-[#0F172A]">Kehadiran per hari</h3>
+                                            <p className="text-xs text-[#5B6B82]">
                                                 Scan pertama = masuk, scan terakhir = pulang. Lama di kantor = pulang dikurangi masuk, dikurangi waktu keluar di tengah hari. Jam kerja {workHours?.start ?? '08:00'}-{workHours?.end ?? '17:00'}. Diperbarui tiap 5 detik.
                                             </p>
                                         </div>
@@ -971,7 +993,7 @@ export default function AttendanceIndex({
                                         )}
                                     </div>
                                     <div className="flex flex-wrap items-end gap-2">
-                                        <div className="flex flex-col text-xs text-[#5B6474]">
+                                        <div className="flex flex-col text-xs text-[#5B6B82]">
                                             <span>Tanggal</span>
                                             <div className="mt-1 flex flex-wrap items-center gap-1">
                                                 <Button icon={<ChevronLeft size={14} />} onClick={() => moveDate(-1)} aria-label="Hari sebelumnya" />
@@ -992,21 +1014,21 @@ export default function AttendanceIndex({
                                         <Button icon={<RefreshCw size={14} />} onClick={() => router.reload()}>Muat ulang</Button>
                                     </div>
                                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                        <div className="rounded-xl border border-[#E3E8F0] bg-white px-3 py-2">
-                                            <p className="text-xs text-[#5B6474]">Hadir (scan mesin)</p>
-                                            <p className="text-lg font-semibold tabular-nums text-[#111827]">{dailySummary.present}</p>
+                                        <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2">
+                                            <p className="text-xs text-[#5B6B82]">Hadir (scan mesin)</p>
+                                            <p className="text-lg font-semibold tabular-nums text-[#0F172A]">{dailySummary.present}</p>
                                         </div>
-                                        <div className="rounded-xl border border-[#E3E8F0] bg-white px-3 py-2">
-                                            <p className="text-xs text-[#5B6474]">Telat</p>
-                                            <p className="text-lg font-semibold tabular-nums text-[#111827]">{dailySummary.late}</p>
+                                        <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2">
+                                            <p className="text-xs text-[#5B6B82]">Telat</p>
+                                            <p className="text-lg font-semibold tabular-nums text-[#0F172A]">{dailySummary.late}</p>
                                         </div>
-                                        <div className="rounded-xl border border-[#E3E8F0] bg-white px-3 py-2">
-                                            <p className="text-xs text-[#5B6474]">{dateValue === today ? 'Masih di kantor' : 'Tidak scan pulang'}</p>
-                                            <p className="text-lg font-semibold tabular-nums text-[#111827]">{dateValue === today ? dailySummary.inOffice : dailySummary.noOut}</p>
+                                        <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2">
+                                            <p className="text-xs text-[#5B6B82]">{dateValue === today ? 'Masih di kantor' : 'Tidak scan pulang'}</p>
+                                            <p className="text-lg font-semibold tabular-nums text-[#0F172A]">{dateValue === today ? dailySummary.inOffice : dailySummary.noOut}</p>
                                         </div>
-                                        <div className="rounded-xl border border-[#E3E8F0] bg-white px-3 py-2">
-                                            <p className="text-xs text-[#5B6474]">Rata-rata di kantor</p>
-                                            <p className="text-lg font-semibold tabular-nums text-[#111827]">{dailySummary.avg !== null ? formatDuration(dailySummary.avg) : '-'}</p>
+                                        <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2">
+                                            <p className="text-xs text-[#5B6B82]">Rata-rata di kantor</p>
+                                            <p className="text-lg font-semibold tabular-nums text-[#0F172A]">{dailySummary.avg !== null ? formatDuration(dailySummary.avg) : '-'}</p>
                                         </div>
                                     </div>
                                     {filteredDaily.length === 0 ? (
@@ -1014,11 +1036,11 @@ export default function AttendanceIndex({
                                     ) : (
                                         <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
                                             {(filteredDaily as Row[]).map((r) => (
-                                                <div key={r.employee_key ?? r.id} className="rounded-xl border border-[#E3E8F0] bg-white p-4 text-sm">
+                                                <div key={r.employee_key ?? r.id} className="rounded-xl border border-[#E2E8F0] bg-white p-4 text-sm">
                                                     <div className="flex items-start justify-between gap-2">
                                                         <div className="min-w-0">
-                                                            <p className="truncate font-medium text-[#111827]">{r.employee_name}</p>
-                                                            <p className="text-xs text-[#5B6474]">{r.category} · {r.role}</p>
+                                                            <p className="truncate font-medium text-[#0F172A]">{r.employee_name}</p>
+                                                            <p className="text-xs text-[#5B6B82]">{r.category} · {r.role}</p>
                                                         </div>
                                                         <div className="flex flex-wrap justify-end gap-1">
                                                             {r.status !== 'Hadir' && <Badge tone={STATUS_TONES[r.status] ?? 'neutral'}>{r.status}</Badge>}
@@ -1029,16 +1051,16 @@ export default function AttendanceIndex({
                                                         </div>
                                                     </div>
                                                     <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-5">
-                                                        <div><p className="text-[11px] uppercase tracking-wide text-[#5B6474]">Masuk</p><p className="font-mono text-sm font-medium text-[#111827]">{r.check_in || '-'}</p></div>
-                                                        <div><p className="text-[11px] uppercase tracking-wide text-[#5B6474]">Pulang</p><p className="font-mono text-sm font-medium text-[#111827]">{r.check_out || ((r.flags ?? []).includes('in_office') ? 'Belum' : '-')}</p></div>
-                                                        <div><p className="text-[11px] uppercase tracking-wide text-[#5B6474]">Lama di kantor</p><p className="text-sm font-medium text-[#111827]">{r.net_min !== null && r.net_min !== undefined ? formatDuration(r.net_min) : ((r.flags ?? []).includes('in_office') ? 'Berjalan' : '-')}</p></div>
-                                                        <div><p className="text-[11px] uppercase tracking-wide text-[#5B6474]">Keluar di tengah hari</p><p className="text-sm font-medium text-[#111827]">{Number(r.break_min ?? 0) > 0 ? formatDuration(r.break_min) : '-'}</p></div>
-                                                        <div><p className="text-[11px] uppercase tracking-wide text-[#5B6474]">Jumlah scan</p><p className="text-sm font-medium text-[#111827]">{Number(r.scan_count ?? 0)}</p></div>
+                                                        <div><p className="text-[11px] uppercase tracking-wide text-[#5B6B82]">Masuk</p><p className="font-mono text-sm font-medium text-[#0F172A]">{r.check_in || '-'}</p></div>
+                                                        <div><p className="text-[11px] uppercase tracking-wide text-[#5B6B82]">Pulang</p><p className="font-mono text-sm font-medium text-[#0F172A]">{r.check_out || ((r.flags ?? []).includes('in_office') ? 'Belum' : '-')}</p></div>
+                                                        <div><p className="text-[11px] uppercase tracking-wide text-[#5B6B82]">Lama di kantor</p><p className="text-sm font-medium text-[#0F172A]">{r.net_min !== null && r.net_min !== undefined ? formatDuration(r.net_min) : ((r.flags ?? []).includes('in_office') ? 'Berjalan' : '-')}</p></div>
+                                                        <div><p className="text-[11px] uppercase tracking-wide text-[#5B6B82]">Keluar di tengah hari</p><p className="text-sm font-medium text-[#0F172A]">{Number(r.break_min ?? 0) > 0 ? formatDuration(r.break_min) : '-'}</p></div>
+                                                        <div><p className="text-[11px] uppercase tracking-wide text-[#5B6B82]">Jumlah scan</p><p className="text-sm font-medium text-[#0F172A]">{Number(r.scan_count ?? 0)}</p></div>
                                                     </div>
                                                     {(r.taps ?? []).length > 0 && (
-                                                        <p className="mt-2 text-xs text-[#5B6474]"><span className="font-medium">Jam scan:</span> {(r.taps as string[]).join(' · ')}</p>
+                                                        <p className="mt-2 text-xs text-[#5B6B82]"><span className="font-medium">Jam scan:</span> {(r.taps as string[]).join(' · ')}</p>
                                                     )}
-                                                    {r.notes && <p className="mt-1 text-xs text-[#5B6474]">{r.notes}</p>}
+                                                    {r.notes && <p className="mt-1 text-xs text-[#5B6B82]">{r.notes}</p>}
                                                 </div>
                                             ))}
                                         </div>
@@ -1046,21 +1068,23 @@ export default function AttendanceIndex({
                                 </div>
                             </section>
                         </div>
-                    )}
+                        )}
+                    </div>
+                )}
 
                     {view === 'catat' && (
                         <div className="space-y-4 p-4">
-                            <div className="flex flex-wrap items-end gap-3 rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] p-4">
+                            <div className="flex flex-wrap items-end gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal *</label>
                                     <Input type="date" className="w-40" value={dateValue} max={today} onChange={(e) => changeDate(e.target.value)} />
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Shift *</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Shift *</label>
                                     <AntSelect className="w-32" value={shiftValue} onChange={changeShift} options={(shifts ?? []).map((s: string) => ({ value: s, label: s }))} />
                                 </div>
                                 <div className="min-w-[200px] flex-1">
-                                    <label className="mb-1 block text-xs font-medium text-[#5B6474]">Cari Pekerja</label>
+                                    <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Cari Pekerja</label>
                                     <Input prefix={<Search size={14} className="text-[#9AA3B2]" />} allowClear value={searchCatat} onChange={(e) => setSearchCatat(e.target.value)} placeholder="Nama / kategori / jabatan" />
                                 </div>
                                 {canManage && (
@@ -1070,12 +1094,12 @@ export default function AttendanceIndex({
                                     </div>
                                 )}
                             </div>
-                            <p className="text-xs text-[#5B6474]">
+                            <p className="text-xs text-[#5B6B82]">
                                 Default jam masuk mengikuti shift: Pagi 08:00 · Siang 14:00 · Malam 20:00. Lembur hanya dihitung untuk status Hadir dan perlu disetujui sebelum masuk Payroll. Menyimpan baris yang sudah ada akan memperbarui record tanggal & shift tersebut.
                             </p>
                             <div className="overflow-x-auto">
                                 <table className="w-full min-w-[980px] text-sm">
-                                    <thead className="bg-[#F5F7FA] text-xs uppercase tracking-wide text-[#5B6474]">
+                                    <thead className="bg-[#F3F6FA] text-xs uppercase tracking-wide text-[#5B6B82]">
                                         <tr>
                                             <th className="px-3 py-2 text-left">Pekerja</th>
                                             <th className="px-2 py-2 text-left">Status</th>
@@ -1087,15 +1111,15 @@ export default function AttendanceIndex({
                                             <th className="px-3 py-2 text-right">Aksi</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-[#E3E8F0]">
+                                    <tbody className="divide-y divide-[#E2E8F0]">
                                         {filteredGrid.map((emp) => {
                                             const v = gridValue(emp.key);
                                             const existing = existingForGrid[emp.key];
                                             return (
                                                 <tr key={emp.key} className="hover:bg-[#F8FAFC]">
                                                     <td className="px-3 py-2">
-                                                        <p className="font-medium text-[#111827]">{emp.name}</p>
-                                                        <p className="text-xs text-[#5B6474]">{emp.category} · {emp.employment_type} · {emp.role}</p>
+                                                        <p className="font-medium text-[#0F172A]">{emp.name}</p>
+                                                        <p className="text-xs text-[#5B6B82]">{emp.category} · {emp.employment_type} · {emp.role}</p>
                                                     </td>
                                                     <td className="px-2 py-2">
                                                         <AntSelect
@@ -1166,7 +1190,6 @@ export default function AttendanceIndex({
                             canManage={canManage}
                         />
                     )}
-                </Card>
             </div>
 
             <Modal
@@ -1185,7 +1208,7 @@ export default function AttendanceIndex({
                 <form id="device-form" onSubmit={submitDevice} className="space-y-4 p-4 sm:p-6">
                     <FormErrors errors={deviceForm.errors} />
                     <div>
-                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jenis alat</label>
+                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jenis alat</label>
                         <AntSelect
                             className="w-full"
                             value={deviceForm.data.device_type}
@@ -1198,14 +1221,14 @@ export default function AttendanceIndex({
                         />
                     </div>
                     <div>
-                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">ID alat *</label>
+                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">ID alat *</label>
                         <Input
                             className="font-mono"
                             value={deviceForm.data.device_id}
                             onChange={(e) => deviceForm.setData('device_id', e.target.value)}
                             placeholder={deviceForm.data.device_type === 'fk' ? 'C2657C94531E0837' : deviceForm.data.device_type === 'adms' ? '66208026030016' : 'gudang-01'}
                         />
-                        <p className="mt-1 text-[11px] text-[#5B6474]">
+                        <p className="mt-1 text-[11px] text-[#5B6B82]">
                             {deviceForm.data.device_type === 'fk'
                                 ? 'Isi "No Mesin" dari menu Informasi di mesin, bukan Serial Number.'
                                 : deviceForm.data.device_type === 'adms'
@@ -1214,25 +1237,25 @@ export default function AttendanceIndex({
                         </p>
                     </div>
                     <div className="rounded-xl bg-[#F8FAFC] p-4">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">
                             {deviceForm.data.device_type === 'api' ? 'Cara mengirim data' : 'Isi di menu komunikasi mesin'}
                         </p>
                         {deviceForm.data.device_type === 'api' ? (
                             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-                                <dt className="text-[#5B6474]">Endpoint</dt>
-                                <dd className="break-all font-mono text-xs text-[#111827]">POST /api/attendance/ingest</dd>
-                                <dt className="text-[#5B6474]">Header</dt>
-                                <dd className="font-mono text-xs text-[#111827]">x-device-key</dd>
+                                <dt className="text-[#5B6B82]">Endpoint</dt>
+                                <dd className="break-all font-mono text-xs text-[#0F172A]">POST /api/attendance/ingest</dd>
+                                <dt className="text-[#5B6B82]">Header</dt>
+                                <dd className="font-mono text-xs text-[#0F172A]">x-device-key</dd>
                             </dl>
                         ) : (
                             <>
                                 <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-                                    <dt className="text-[#5B6474]">Server IP</dt>
-                                    <dd className="break-all font-mono text-[#111827]">{typeof window !== 'undefined' ? window.location.hostname : 'server'}</dd>
-                                    <dt className="text-[#5B6474]">Port server</dt>
-                                    <dd className="font-mono text-[#111827]">8013</dd>
+                                    <dt className="text-[#5B6B82]">Server IP</dt>
+                                    <dd className="break-all font-mono text-[#0F172A]">{typeof window !== 'undefined' ? window.location.hostname : 'server'}</dd>
+                                    <dt className="text-[#5B6B82]">Port server</dt>
+                                    <dd className="font-mono text-[#0F172A]">8013</dd>
                                 </dl>
-                                <p className="mt-2 text-xs text-[#5B6474]">Bila mesin hanya menerima angka IP, isi alamat IP server aplikasi ini. Pastikan PIN tiap user di mesin sama dengan NIK karyawan.</p>
+                                <p className="mt-2 text-xs text-[#5B6B82]">Bila mesin hanya menerima angka IP, isi alamat IP server aplikasi ini. Pastikan PIN tiap user di mesin sama dengan NIK karyawan.</p>
                             </>
                         )}
                     </div>
@@ -1252,7 +1275,7 @@ export default function AttendanceIndex({
                         {registered.kind === 'api' ? (
                             <>
                                 <div className="flex items-start gap-2 rounded-xl bg-[#F8FAFC] p-3">
-                                    <p className="min-w-0 flex-1 break-all font-mono text-xs text-[#111827]">{registered.api_key}</p>
+                                    <p className="min-w-0 flex-1 break-all font-mono text-xs text-[#0F172A]">{registered.api_key}</p>
                                     <Button
                                         size="small"
                                         onClick={() => {
@@ -1262,7 +1285,7 @@ export default function AttendanceIndex({
                                         Salin
                                     </Button>
                                 </div>
-                                <p className="text-xs text-[#5B6474]">POST /api/attendance/ingest - header <span className="font-mono">x-device-key</span></p>
+                                <p className="text-xs text-[#5B6B82]">POST /api/attendance/ingest - header <span className="font-mono">x-device-key</span></p>
                             </>
                         ) : (
                             <ol className="space-y-3">
@@ -1271,12 +1294,12 @@ export default function AttendanceIndex({
                                     'Pastikan PIN tiap user di mesin sama dengan NIK karyawan di sistem.',
                                     'Lakukan satu kali scan, lalu cek baris hari ini di tabel absensi atau tab Log Absen Mesin.',
                                 ].map((step, idx) => (
-                                    <li key={idx} className="flex gap-3 text-[#111827]">
-                                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F5F7FA] text-xs font-semibold text-[#111827]">{idx + 1}</span>
+                                    <li key={idx} className="flex gap-3 text-[#0F172A]">
+                                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F3F6FA] text-xs font-semibold text-[#0F172A]">{idx + 1}</span>
                                         <span className="pt-0.5">{step}</span>
                                     </li>
                                 ))}
-                                <li className="pt-1 text-xs text-[#5B6474]">Mesin ini tidak memakai API key.</li>
+                                <li className="pt-1 text-xs text-[#5B6B82]">Mesin ini tidak memakai API key.</li>
                             </ol>
                         )}
                     </div>
@@ -1301,7 +1324,7 @@ export default function AttendanceIndex({
                 <form id="attendance-form" onSubmit={submitForm} className="space-y-4 p-4 sm:p-6">
                     <FormErrors errors={form.errors} />
                     <div>
-                        <label className="mb-1 block text-xs font-medium text-[#5B6474]">Karyawan *</label>
+                        <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Karyawan *</label>
                         <AntSelect
                             className="w-full"
                             showSearch
@@ -1314,11 +1337,11 @@ export default function AttendanceIndex({
                     </div>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Tanggal *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal *</label>
                             <Input type="date" max={today} value={form.data.date} onChange={(e) => form.setData('date', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Status *</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Status *</label>
                             <AntSelect
                                 className="w-full"
                                 value={form.data.status}
@@ -1340,16 +1363,16 @@ export default function AttendanceIndex({
                     {form.data.status === 'Hadir' && (
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jam masuk *</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jam masuk *</label>
                                 <Input type="time" required value={form.data.check_in} onChange={(e) => form.setData('check_in', e.target.value)} />
                             </div>
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jam pulang</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jam pulang</label>
                                 <Input type="time" value={form.data.check_out} onChange={(e) => form.setData('check_out', e.target.value)} />
-                                <p className="mt-1 text-[11px] text-[#5B6474]">Lebih kecil dari jam masuk = pulang lewat tengah malam.</p>
+                                <p className="mt-1 text-[11px] text-[#5B6B82]">Lebih kecil dari jam masuk = pulang lewat tengah malam.</p>
                             </div>
                             <div>
-                                <label className="mb-1 block text-xs font-medium text-[#5B6474]">Lembur (jam)</label>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Lembur (jam)</label>
                                 <Input type="number" min="0" max="12" step="0.5" value={form.data.overtime} onChange={(e) => form.setData('overtime', e.target.value)} />
                             </div>
                         </div>
@@ -1379,15 +1402,15 @@ export default function AttendanceIndex({
                     <FormErrors errors={workForm.errors} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jam masuk</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jam masuk</label>
                             <Input type="time" value={workForm.data.start} onChange={(e) => workForm.setData('start', e.target.value)} />
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-[#5B6474]">Jam pulang</label>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jam pulang</label>
                             <Input type="time" value={workForm.data.end} onChange={(e) => workForm.setData('end', e.target.value)} />
                         </div>
                     </div>
-                    <div className="rounded-xl bg-[#F5F7FA] p-3 text-xs text-[#5B6474]">
+                    <div className="rounded-xl bg-[#F3F6FA] p-3 text-xs text-[#5B6B82]">
                         <Clock size={13} className="mr-1 inline" /> Jam standar {workHours?.work_hours ?? 8} jam/hari - lembur otomatis maks {formatNumber(workHours?.max_daily ?? 4, 1)} jam/hari dan {formatNumber(workHours?.max_weekly ?? 18, 1)} jam/minggu. Upah sejam = gaji pokok / {workHours?.overtime_div ?? 173} di modul Payroll.
                     </div>
                 </form>

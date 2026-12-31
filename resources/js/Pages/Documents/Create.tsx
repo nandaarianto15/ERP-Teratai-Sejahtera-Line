@@ -280,21 +280,21 @@ export default function DocumentsCreate({
             <Head title="Unggah Dokumen" />
 
             <div
-                className="mb-6 overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white shadow-[0_1px_3px_rgba(17,24,39,0.04),0_8px_24px_-8px_rgba(17,24,39,0.06)]"
+                className="mb-6 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04),0_8px_24px_-8px_rgba(15,23,42,0.06)]"
             >
                 <div className="grid gap-6 p-6 lg:p-7 xl:grid-cols-[minmax(0,1fr)_370px] xl:items-center">
                     <div className="min-w-0">
                         <Link
                             href="/dokumen"
-                            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#5B6474] transition-colors hover:text-[#BA0C2F]"
+                            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#5B6B82] transition-colors hover:text-[#1D4E9E]"
                         >
                             <ArrowLeft size={13} />
                             Register Dokumen
                         </Link>
-                        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl">
+                        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-[#0F172A] sm:text-3xl">
                             Unggah Dokumen.
                         </h1>
-                        <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#5B6474]">
+                        <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#5B6B82]">
                             Lampirkan berkas dan lengkapi metadatanya. Dokumen langsung masuk ke
                             register dengan pengingat masa berlaku otomatis.
                         </p>
@@ -306,9 +306,9 @@ export default function DocumentsCreate({
                             ].map(({ icon: Icon, label }) => (
                                 <span
                                     key={label}
-                                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E3E8F0] bg-[#F5F7FA] px-3 py-1 text-[11px] font-medium text-[#5B6474]"
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F3F6FA] px-3 py-1 text-[11px] font-medium text-[#5B6B82]"
                                 >
-                                    <Icon size={12} style={{ color: '#00205B' }} />
+                                    <Icon size={12} style={{ color: '#0B223D' }} />
                                     {label}
                                 </span>
                             ))}
@@ -317,17 +317,17 @@ export default function DocumentsCreate({
 
                     <div className="min-w-0">
                         {!data.file ? (
-                            <label className="group flex cursor-pointer flex-col items-center rounded-xl border border-dashed border-[#E3E8F0] bg-[#F5F7FA] px-6 py-7 text-center transition-colors hover:border-[#BA0C2F]/40">
+                            <label className="group flex cursor-pointer flex-col items-center rounded-xl border border-dashed border-[#E2E8F0] bg-[#F3F6FA] px-6 py-7 text-center transition-colors hover:border-[#1D4E9E]/40">
                                 <span className="pointer-events-none flex flex-col items-center gap-2.5">
                                     <span
-                                        className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#E3E8F0] bg-white text-[#00205B]"
+                                        className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#0B223D]"
                                     >
                                         <FileUp size={20} />
                                     </span>
-                                    <span className="text-sm font-semibold text-[#111827]">
+                                    <span className="text-sm font-semibold text-[#0F172A]">
                                         Seret berkas ke sini
                                     </span>
-                                    <span className="text-xs text-[#5B6474]">
+                                    <span className="text-xs text-[#5B6B82]">
                                         atau klik untuk memilih dari komputer
                                     </span>
                                 </span>
@@ -341,19 +341,19 @@ export default function DocumentsCreate({
                             </label>
                         ) : (
                             <div
-                                className="rounded-xl border border-[#E3E8F0] bg-[#F5F7FA] p-4"
+                                className="rounded-xl border border-[#E2E8F0] bg-[#F3F6FA] p-4"
                             >
                                 <div className="flex items-center gap-3.5">
                                     <span
-                                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#00205B]/10 text-[#00205B]"
+                                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0B223D]/10 text-[#0B223D]"
                                     >
                                         <IkonJenis size={20} />
                                     </span>
                                     <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm font-semibold text-[#111827]" title={fileName}>
+                                        <p className="truncate text-sm font-semibold text-[#0F172A]" title={fileName}>
                                             {fileName}
                                         </p>
-                                        <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#5B6474]">
+                                        <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#5B6B82]">
                                             {labelJenis} · {formatUkuran(data.file.size)}
                                         </p>
                                     </div>
@@ -361,7 +361,7 @@ export default function DocumentsCreate({
                                 </div>
 
                                 {previewUrl && ['jpg', 'jpeg', 'png'].includes(ekstensiBerkas) && (
-                                    <div className="mt-3.5 overflow-hidden rounded-lg border border-[#E3E8F0] bg-white">
+                                    <div className="mt-3.5 overflow-hidden rounded-lg border border-[#E2E8F0] bg-white">
                                         <img
                                             src={previewUrl}
                                             alt={`Pratinjau gambar ${fileName}`}
@@ -371,7 +371,7 @@ export default function DocumentsCreate({
                                 )}
 
                                 <div
-                                    className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[#E3E8F0] pt-3.5"
+                                    className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-3.5"
                                 >
                                     <Button
                                         size="small"
@@ -389,7 +389,7 @@ export default function DocumentsCreate({
                                         type="text"
                                         onClick={buangBerkas}
                                         icon={<X size={13} />}
-                                        className="text-[#5B6474]"
+                                        className="text-[#5B6B82]"
                                     >
                                         Buang
                                     </Button>
@@ -409,7 +409,7 @@ export default function DocumentsCreate({
                         {errors.file && (
                             <div
                                 role="alert"
-                                className="mt-3 flex items-start gap-2 rounded-lg border border-[#BA0C2F]/30 bg-[#BA0C2F]/5 px-3 py-2 text-xs leading-relaxed text-[#BA0C2F]"
+                                className="mt-3 flex items-start gap-2 rounded-lg border border-[#1D4E9E]/30 bg-[#1D4E9E]/5 px-3 py-2 text-xs leading-relaxed text-[#1D4E9E]"
                             >
                                 <AlertTriangle size={13} className="mt-0.5 shrink-0" />
                                 {errors.file}
@@ -424,14 +424,14 @@ export default function DocumentsCreate({
                     <Card title="Kepemilikan & Tautan" description="Siapa pemilik dokumen dan perjalanan yang memakainya.">
                         <div className="space-y-5">
                             <div>
-                                <label className="block text-xs font-medium text-[#5B6474]">
-                                    Dokumen Milik <span className="text-[#BA0C2F]">*</span>
+                                <label className="block text-xs font-medium text-[#5B6B82]">
+                                    Dokumen Milik <span className="text-[#1D4E9E]">*</span>
                                 </label>
                                 <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     {[
                                         {
                                             value: 'vessel',
-                                            label: 'Vessel',
+                                            label: 'Kapal',
                                             desc: 'Dokumen milik armada (kelompok B, C, D)',
                                             icon: Ship,
                                         },
@@ -458,43 +458,43 @@ export default function DocumentsCreate({
                                                 }
                                                 className="flex items-center gap-3 rounded-xl border p-3.5 text-left transition-colors"
                                                 style={{
-                                                    borderColor: aktif ? 'rgba(186,12,47,0.6)' : '#E3E8F0',
-                                                    background: aktif ? 'rgba(186,12,47,0.06)' : '#fff',
+                                                    borderColor: aktif ? 'rgba(29,78,158,0.6)' : '#E2E8F0',
+                                                    background: aktif ? 'rgba(29,78,158,0.06)' : '#fff',
                                                 }}
                                             >
                                                 <span
                                                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors"
                                                     style={{
-                                                        background: aktif ? '#BA0C2F' : '#F5F7FA',
-                                                        color: aktif ? '#fff' : '#5B6474',
+                                                        background: aktif ? '#1D4E9E' : '#F3F6FA',
+                                                        color: aktif ? '#fff' : '#5B6B82',
                                                     }}
                                                 >
                                                     <Ikon size={18} />
                                                 </span>
                                                 <span className="min-w-0 flex-1">
-                                                    <span className="block text-sm font-semibold text-[#111827]">
+                                                    <span className="block text-sm font-semibold text-[#0F172A]">
                                                         {label}
                                                     </span>
-                                                    <span className="mt-0.5 block text-[11px] leading-snug text-[#5B6474]">
+                                                    <span className="mt-0.5 block text-[11px] leading-snug text-[#5B6B82]">
                                                         {desc}
                                                     </span>
                                                 </span>
                                                 {aktif && (
-                                                    <CheckCircle2 size={16} className="shrink-0" style={{ color: '#BA0C2F' }} />
+                                                    <CheckCircle2 size={16} className="shrink-0" style={{ color: '#1D4E9E' }} />
                                                 )}
                                             </button>
                                         );
                                     })}
                                 </div>
                                 {errors.owner_type && (
-                                    <p className="mt-1.5 text-xs font-medium text-[#BA0C2F]">{errors.owner_type}</p>
+                                    <p className="mt-1.5 text-xs font-medium text-[#C0262D]">{errors.owner_type}</p>
                                 )}
                             </div>
 
                             {data.owner_type === 'vessel' ? (
                                 <div className="max-w-xl">
-                                    <label className="block text-xs font-medium text-[#5B6474]">
-                                        Vessel <span className="text-[#BA0C2F]">*</span>
+                                    <label className="block text-xs font-medium text-[#5B6B82]">
+                                        Kapal <span className="text-[#1D4E9E]">*</span>
                                     </label>
                                     <Select
                                         value={data.owner_id ? String(data.owner_id) : ''}
@@ -506,9 +506,9 @@ export default function DocumentsCreate({
                                             })
                                         }
                                         style={{ width: '100%', marginTop: 4 }}
-                                        placeholder="Pilih vessel…"
+                                        placeholder="Pilih kapal…"
                                         options={[
-                                            { value: '', label: 'Pilih vessel…' },
+                                            { value: '', label: 'Pilih kapal…' },
                                             ...vessels.map((v) => ({
                                                 value: String(v.id),
                                                 label: v.vessel_name,
@@ -516,17 +516,17 @@ export default function DocumentsCreate({
                                         ]}
                                     />
                                     {errors.owner_id && (
-                                        <p className="mt-1.5 text-xs font-medium text-[#BA0C2F]">{errors.owner_id}</p>
+                                        <p className="mt-1.5 text-xs font-medium text-[#C0262D]">{errors.owner_id}</p>
                                     )}
                                     {selectedVessel && (
                                         <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                                            <Tag style={{ borderColor: '#E3E8F0', background: '#F5F7FA', color: '#5B6474', fontSize: 11 }}>
+                                            <Tag style={{ borderColor: '#E2E8F0', background: '#F3F6FA', color: '#5B6B82', fontSize: 11 }}>
                                                 {selectedVessel.vessel_type}
                                             </Tag>
-                                            <Tag style={{ borderColor: '#E3E8F0', background: '#F5F7FA', color: '#5B6474', fontSize: 11 }}>
+                                            <Tag style={{ borderColor: '#E2E8F0', background: '#F3F6FA', color: '#5B6B82', fontSize: 11 }}>
                                                 {selectedVessel.navigation_type}
                                             </Tag>
-                                            <span className="inline-flex items-center gap-1.5 text-xs text-[#5B6474]">
+                                            <span className="inline-flex items-center gap-1.5 text-xs text-[#5B6B82]">
                                                 <ShieldCheck size={13} style={{ color: '#15803D' }} />
                                                 {requirementChoices.length} requirement cocok untuk kapal ini
                                             </span>
@@ -536,10 +536,10 @@ export default function DocumentsCreate({
                             ) : (
                                 <div
                                     className="flex max-w-xl items-start gap-2.5 rounded-xl border p-3.5"
-                                    style={{ borderColor: '#E3E8F0', background: '#F5F7FA' }}
+                                    style={{ borderColor: '#E2E8F0', background: '#F3F6FA' }}
                                 >
-                                    <Info size={15} className="mt-0.5 shrink-0" style={{ color: '#00205B' }} />
-                                    <p className="text-xs leading-relaxed text-[#5B6474]">
+                                    <Info size={15} className="mt-0.5 shrink-0" style={{ color: '#0B223D' }} />
+                                    <p className="text-xs leading-relaxed text-[#5B6B82]">
                                         Dokumen perusahaan memakai requirement dan kategori kelompok A:
                                         akta, izin usaha, dan dokumen legalitas lainnya.
                                     </p>
@@ -548,7 +548,7 @@ export default function DocumentsCreate({
 
                             <Row gutter={16}>
                                 <Col span={12}>
-                                    <label className="block text-xs font-medium text-[#5B6474]">
+                                    <label className="block text-xs font-medium text-[#5B6B82]">
                                         Tertaut Perjalanan (opsional)
                                     </label>
                                     <Select
@@ -564,7 +564,7 @@ export default function DocumentsCreate({
                                             })),
                                         ]}
                                     />
-                                    <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-[#5B6474]">
+                                    <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-[#5B6B82]">
                                         <Info size={12} className="mt-0.5 shrink-0" />
                                         Saat perjalanan dipilih, pemilik kapal ditetapkan otomatis dari perjalanan tersebut.
                                     </p>
@@ -572,14 +572,14 @@ export default function DocumentsCreate({
                                 <Col span={12}>
                                     <div
                                         className="rounded-xl border p-3.5"
-                                        style={{ borderColor: '#E3E8F0', background: '#F5F7FA' }}
+                                        style={{ borderColor: '#E2E8F0', background: '#F3F6FA' }}
                                     >
                                         <div className="flex w-full items-center gap-3.5">
                                             <span className="min-w-0 flex-1">
-                                                <span className="block text-sm font-medium text-[#111827]">
+                                                <span className="block text-sm font-medium text-[#0F172A]">
                                                     Nomor arsip otomatis
                                                 </span>
-                                                <span className="mt-0.5 block text-xs leading-relaxed text-[#5B6474]">
+                                                <span className="mt-0.5 block text-xs leading-relaxed text-[#5B6B82]">
                                                     Format ARS/…/tahun/urut, diterbitkan sistem saat dokumen disimpan.
                                                 </span>
                                             </span>
@@ -597,8 +597,8 @@ export default function DocumentsCreate({
                     <Card title="Identitas & Keterangan" description="Metadata yang membuat dokumen mudah ditemukan kembali di register.">
                         <Row gutter={[20, 16]}>
                             <Col span={24}>
-                                <label className="block text-xs font-medium text-[#5B6474]">
-                                    Nama Dokumen <span className="text-[#BA0C2F]">*</span>
+                                <label className="block text-xs font-medium text-[#5B6B82]">
+                                    Nama Dokumen <span className="text-[#1D4E9E]">*</span>
                                 </label>
                                 <Input
                                     value={data.document_name}
@@ -607,11 +607,11 @@ export default function DocumentsCreate({
                                     className="mt-1"
                                 />
                                 {errors.document_name && (
-                                    <p className="mt-1.5 text-xs font-medium text-[#BA0C2F]">{errors.document_name}</p>
+                                    <p className="mt-1.5 text-xs font-medium text-[#C0262D]">{errors.document_name}</p>
                                 )}
                             </Col>
                             <Col span={12}>
-                                <label className="block text-xs font-medium text-[#5B6474]">
+                                <label className="block text-xs font-medium text-[#5B6B82]">
                                     Dipenuhi Requirement (indikator kelengkapan)
                                 </label>
                                 <Select
@@ -629,8 +629,8 @@ export default function DocumentsCreate({
                                 />
                             </Col>
                             <Col span={12}>
-                                <label className="block text-xs font-medium text-[#5B6474]">
-                                    Kategori <span className="text-[#BA0C2F]">*</span>
+                                <label className="block text-xs font-medium text-[#5B6B82]">
+                                    Kategori <span className="text-[#1D4E9E]">*</span>
                                 </label>
                                 <Select
                                     value={data.category_id ? String(data.category_id) : ''}
@@ -646,17 +646,17 @@ export default function DocumentsCreate({
                                     ]}
                                 />
                                 {errors.category_id && (
-                                    <p className="mt-1.5 text-xs font-medium text-[#BA0C2F]">{errors.category_id}</p>
+                                    <p className="mt-1.5 text-xs font-medium text-[#C0262D]">{errors.category_id}</p>
                                 )}
                                 {kategoriOtomatis && (
-                                    <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-[#5B6474]">
-                                        <Sparkles size={12} style={{ color: '#00205B' }} />
+                                    <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-[#5B6B82]">
+                                        <Sparkles size={12} style={{ color: '#0B223D' }} />
                                         Terisi otomatis dari requirement terpilih
                                     </p>
                                 )}
                             </Col>
                             <Col span={12}>
-                                <label className="block text-xs font-medium text-[#5B6474]">Nomor Dokumen</label>
+                                <label className="block text-xs font-medium text-[#5B6B82]">Nomor Dokumen</label>
                                 <Input
                                     value={data.document_number}
                                     onChange={(e) => setData('document_number', e.target.value)}
@@ -664,7 +664,7 @@ export default function DocumentsCreate({
                                 />
                             </Col>
                             <Col span={12}>
-                                <label className="block text-xs font-medium text-[#5B6474]">Tanggal Terbit</label>
+                                <label className="block text-xs font-medium text-[#5B6B82]">Tanggal Terbit</label>
                                 <Input
                                     type="date"
                                     value={data.issue_date}
@@ -673,7 +673,7 @@ export default function DocumentsCreate({
                                 />
                             </Col>
                             <Col span={12}>
-                                <label className="block text-xs font-medium text-[#5B6474]">Penanggung Jawab</label>
+                                <label className="block text-xs font-medium text-[#5B6B82]">Penanggung Jawab</label>
                                 <Input
                                     value={data.responsible_person}
                                     onChange={(e) => setData('responsible_person', e.target.value)}
@@ -681,7 +681,7 @@ export default function DocumentsCreate({
                                 />
                             </Col>
                             <Col span={12}>
-                                <label className="block text-xs font-medium text-[#5B6474]">Lokasi Arsip</label>
+                                <label className="block text-xs font-medium text-[#5B6B82]">Lokasi Arsip</label>
                                 <Input
                                     value={data.archive_location}
                                     onChange={(e) => setData('archive_location', e.target.value)}
@@ -690,7 +690,7 @@ export default function DocumentsCreate({
                                 />
                             </Col>
                             <Col span={24}>
-                                <label className="block text-xs font-medium text-[#5B6474]">Catatan</label>
+                                <label className="block text-xs font-medium text-[#5B6B82]">Catatan</label>
                                 <Input.TextArea
                                     rows={3}
                                     value={data.notes}
@@ -704,13 +704,13 @@ export default function DocumentsCreate({
 
                     <Card title="Masa Berlaku & Endorsement" description="Atur pengingat kedaluwarsa dan siklus perpanjangan endorsement.">
                         <div className="space-y-4">
-                            <div className="rounded-xl border p-4" style={{ borderColor: '#E3E8F0', background: '#F5F7FA' }}>
+                            <div className="rounded-xl border p-4" style={{ borderColor: '#E2E8F0', background: '#F3F6FA' }}>
                                 <div className="flex w-full items-center gap-3.5">
                                     <span className="min-w-0 flex-1">
-                                        <span className="block text-sm font-medium text-[#111827]">
+                                        <span className="block text-sm font-medium text-[#0F172A]">
                                             Dokumen ini punya masa berlaku
                                         </span>
-                                        <span className="mt-0.5 block text-xs leading-relaxed text-[#5B6474]">
+                                        <span className="mt-0.5 block text-xs leading-relaxed text-[#5B6B82]">
                                             Tanpa masa berlaku, sistem tidak membuat pengingat kedaluwarsa.
                                         </span>
                                     </span>
@@ -727,8 +727,8 @@ export default function DocumentsCreate({
                                 </div>
                                 {data.has_expiry && (
                                     <div className="mt-4 max-w-xs">
-                                        <label className="block text-xs font-medium text-[#5B6474]">
-                                            Berlaku s/d <span className="text-[#BA0C2F]">*</span>
+                                        <label className="block text-xs font-medium text-[#5B6B82]">
+                                            Berlaku s/d <span className="text-[#1D4E9E]">*</span>
                                         </label>
                                         <Input
                                             type="date"
@@ -737,13 +737,13 @@ export default function DocumentsCreate({
                                             className="mt-1"
                                         />
                                         {errors.expiry_date && (
-                                            <p className="mt-1.5 text-xs font-medium text-[#BA0C2F]">{errors.expiry_date}</p>
+                                            <p className="mt-1.5 text-xs font-medium text-[#C0262D]">{errors.expiry_date}</p>
                                         )}
                                         {sisaHari != null && (
                                             <p
                                                 className="mt-2 flex items-center gap-1.5 text-xs font-medium"
                                                 style={{
-                                                    color: sisaHari < 0 ? '#BA0C2F' : sisaHari <= 30 ? '#B45309' : '#15803D',
+                                                    color: sisaHari < 0 ? '#1D4E9E' : sisaHari <= 30 ? '#B45309' : '#15803D',
                                                 }}
                                             >
                                                 <CalendarClock size={13} />
@@ -761,10 +761,10 @@ export default function DocumentsCreate({
                             <div className="rounded-xl border p-4" style={{ borderColor: 'rgba(180,83,9,0.3)', background: 'rgba(180,83,9,0.05)' }}>
                                 <div className="flex w-full items-center gap-3.5">
                                     <span className="min-w-0 flex-1">
-                                        <span className="block text-sm font-medium text-[#111827]">
+                                        <span className="block text-sm font-medium text-[#0F172A]">
                                             Punya siklus endorsement
                                         </span>
-                                        <span className="mt-0.5 block text-xs leading-relaxed text-[#5B6474]">
+                                        <span className="mt-0.5 block text-xs leading-relaxed text-[#5B6B82]">
                                             Untuk Surat Laut dan Sertifikat Klasifikasi yang diperpanjang berkala.
                                         </span>
                                     </span>
@@ -776,7 +776,7 @@ export default function DocumentsCreate({
                                 {data.has_endorsement && (
                                     <Row gutter={16} className="mt-4 max-w-xl">
                                         <Col span={12}>
-                                            <label className="block text-xs font-medium text-[#5B6474]">Endorsement Terakhir</label>
+                                            <label className="block text-xs font-medium text-[#5B6B82]">Endorsement Terakhir</label>
                                             <Input
                                                 type="date"
                                                 value={data.endorsement_last_date}
@@ -785,8 +785,8 @@ export default function DocumentsCreate({
                                             />
                                         </Col>
                                         <Col span={12}>
-                                            <label className="block text-xs font-medium text-[#5B6474]">
-                                                Endorsement Berikutnya <span className="text-[#BA0C2F]">*</span>
+                                            <label className="block text-xs font-medium text-[#5B6B82]">
+                                                Endorsement Berikutnya <span className="text-[#1D4E9E]">*</span>
                                             </label>
                                             <Input
                                                 type="date"
@@ -801,17 +801,17 @@ export default function DocumentsCreate({
                         </div>
                     </Card>
 
-                    <div className="flex flex-col gap-4 rounded-2xl border border-[#E3E8F0] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-col gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">
                             {data.file ? (
-                                <p className="flex items-center gap-2 text-xs text-[#5B6474]">
+                                <p className="flex items-center gap-2 text-xs text-[#5B6B82]">
                                     <CheckCircle2 size={14} className="shrink-0" style={{ color: '#15803D' }} />
                                     <span className="truncate">
                                         Berkas terlampir · {fileName} · {formatUkuran(data.file.size)}
                                     </span>
                                 </p>
                             ) : (
-                                <p className="flex items-center gap-2 text-xs text-[#5B6474]">
+                                <p className="flex items-center gap-2 text-xs text-[#5B6B82]">
                                     <Info size={14} className="shrink-0" />
                                     Lampirkan berkas pada panel merah di atas untuk mengaktifkan tombol unggah.
                                 </p>
@@ -840,30 +840,30 @@ export default function DocumentsCreate({
                     </div>
                 </div>
 
-                <div className="min-w-0 space-y-5 xl:sticky xl:top-6">
-                    <Card title="Pratinjau Register" actions={<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6474]">Langsung</span>}>
-                        <div className="rounded-xl border border-[#E3E8F0] bg-[#F5F7FA] p-4">
+                <div className="min-w-0 space-y-5 xl:sticky xl:top-[-18px] xl:max-h-[calc(100dvh-88px)] xl:self-start xl:overflow-y-auto xl:pe-1 xl:[scrollbar-width:thin]">
+                    <Card title="Pratinjau Register" actions={<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6B82]">Langsung</span>}>
+                        <div className="rounded-xl border border-[#E2E8F0] bg-[#F3F6FA] p-4">
                             <div className="flex items-start gap-3">
                                 <span
                                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white"
-                                    style={{ background: '#BA0C2F', boxShadow: '0 10px 22px -12px rgba(186,12,47,0.55)' }}
+                                    style={{ background: '#1D4E9E', boxShadow: '0 10px 22px -12px rgba(29,78,158,0.55)' }}
                                 >
                                     <IkonJenis size={18} />
                                 </span>
                                 <div className="min-w-0 flex-1">
-                                    <p className="break-words text-sm font-semibold text-[#111827]">
+                                    <p className="break-words text-sm font-semibold text-[#0F172A]">
                                         {data.document_name.trim() || (
-                                            <span className="text-[#5B6474]">Nama dokumen menyusul</span>
+                                            <span className="text-[#5B6B82]">Nama dokumen menyusul</span>
                                         )}
                                     </p>
-                                    <p className="mt-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#5B6474]">
+                                    <p className="mt-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#5B6B82]">
                                         {kategoriTerpilih
                                             ? `${kategoriTerpilih.code} · ${kategoriTerpilih.name}`
                                             : 'Tanpa kategori'}
                                     </p>
                                 </div>
                             </div>
-                            <div className="mt-3.5 space-y-2.5 border-t border-[#E3E8F0] pt-3.5">
+                            <div className="mt-3.5 space-y-2.5 border-t border-[#E2E8F0] pt-3.5">
                                 {[
                                     {
                                         icon: data.owner_type === 'company' ? Building2 : Ship,
@@ -871,7 +871,7 @@ export default function DocumentsCreate({
                                         value:
                                             data.owner_type === 'company'
                                                 ? 'Perusahaan'
-                                                : selectedVessel?.vessel_name ?? 'Vessel belum dipilih',
+                                                : selectedVessel?.vessel_name ?? 'Kapal belum dipilih',
                                     },
                                     {
                                         icon: Route,
@@ -887,22 +887,22 @@ export default function DocumentsCreate({
                                     },
                                 ].map(({ icon: Icon, label, value }) => (
                                     <div key={label} className="flex items-center justify-between gap-3">
-                                        <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-[#5B6474]">
+                                        <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-[#5B6B82]">
                                             <Icon size={12} />
                                             {label}
                                         </span>
-                                        <span className="min-w-0 truncate text-xs font-medium text-[#111827]">{value}</span>
+                                        <span className="min-w-0 truncate text-xs font-medium text-[#0F172A]">{value}</span>
                                     </div>
                                 ))}
                                 <div className="flex items-center justify-between gap-3">
-                                    <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-[#5B6474]">
+                                    <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-[#5B6B82]">
                                         <CalendarClock size={12} />
                                         Masa Berlaku
                                     </span>
                                     <span className="flex min-w-0 flex-col items-end gap-1">
                                         <Badge tone={badgeBerlaku.tone}>{badgeBerlaku.isi}</Badge>
                                         {data.has_expiry && data.expiry_date && (
-                                            <span className="font-mono text-[10px] tabular-nums text-[#5B6474]">
+                                            <span className="font-mono text-[10px] tabular-nums text-[#5B6B82]">
                                                 {tglPendek(data.expiry_date)}
                                             </span>
                                         )}
@@ -910,11 +910,11 @@ export default function DocumentsCreate({
                                 </div>
                                 {data.has_endorsement && (
                                     <div className="flex items-center justify-between gap-3">
-                                        <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-[#5B6474]">
+                                        <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-[#5B6B82]">
                                             <Stamp size={12} />
                                             Endorsement
                                         </span>
-                                        <span className="min-w-0 truncate text-xs font-medium text-[#111827]">
+                                        <span className="min-w-0 truncate text-xs font-medium text-[#0F172A]">
                                             {data.endorsement_next_date
                                                 ? `Berikutnya ${tglPendek(data.endorsement_next_date)}`
                                                 : 'Belum dijadwalkan'}
@@ -922,11 +922,11 @@ export default function DocumentsCreate({
                                     </div>
                                 )}
                                 <div className="flex items-center justify-between gap-3">
-                                    <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-[#5B6474]">
+                                    <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-[#5B6B82]">
                                         <Paperclip size={12} />
                                         Berkas
                                     </span>
-                                    <span className="min-w-0 truncate text-xs font-medium text-[#111827]">
+                                    <span className="min-w-0 truncate text-xs font-medium text-[#0F172A]">
                                         {data.file
                                             ? `${fileName} · ${formatUkuran(data.file.size)}`
                                             : 'Belum ada'}
@@ -934,7 +934,7 @@ export default function DocumentsCreate({
                                 </div>
                             </div>
                         </div>
-                        <p className="mt-3 text-[11px] leading-relaxed text-[#5B6474]">
+                        <p className="mt-3 text-[11px] leading-relaxed text-[#5B6B82]">
                             Kartu ini mengikuti isian secara langsung. Status verifikasi baru ditetapkan setelah dokumen diunggah.
                         </p>
                     </Card>
@@ -942,7 +942,7 @@ export default function DocumentsCreate({
                     <Card
                         title="Kelengkapan Isian"
                         actions={
-                            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6474]">
+                            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6B82]">
                                 {jumlahSiap} dari {kebutuhan.length}
                             </span>
                         }
@@ -950,8 +950,8 @@ export default function DocumentsCreate({
                         <Progress
                             percent={pctSiap}
                             showInfo={false}
-                            strokeColor={{ from: '#BA0C2F', to: '#00205B' }}
-                            trailColor="#E3E8F0"
+                            strokeColor={{ from: '#1D4E9E', to: '#0B223D' }}
+                            railColor="#E2E8F0"
                         />
                         <ul className="mt-4 space-y-2.5">
                             {kebutuhan.map((k) => (
@@ -961,7 +961,7 @@ export default function DocumentsCreate({
                                     ) : (
                                         <Circle size={15} className="shrink-0" style={{ color: 'rgba(91,100,116,0.5)' }} />
                                     )}
-                                    <span className={`text-sm ${k.siap ? 'text-[#111827]' : 'text-[#5B6474]'}`}>
+                                    <span className={`text-sm ${k.siap ? 'text-[#0F172A]' : 'text-[#5B6B82]'}`}>
                                         {k.label}
                                     </span>
                                 </li>
@@ -969,7 +969,7 @@ export default function DocumentsCreate({
                         </ul>
                         {berkasKelewatBesar ? (
                             <p
-                                className="mt-4 flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold text-[#111827]"
+                                className="mt-4 flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold text-[#0F172A]"
                                 style={{ borderColor: 'rgba(180,83,9,0.4)', background: 'rgba(180,83,9,0.08)' }}
                             >
                                 <AlertTriangle size={14} style={{ color: '#B45309' }} />
@@ -977,8 +977,8 @@ export default function DocumentsCreate({
                             </p>
                         ) : siapSemua ? (
                             <p
-                                className="mt-4 flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold text-[#111827]"
-                                style={{ borderColor: 'rgba(0,32,91,0.4)', background: 'rgba(0,32,91,0.08)' }}
+                                className="mt-4 flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold text-[#0F172A]"
+                                style={{ borderColor: 'rgba(11,34,61,0.4)', background: 'rgba(11,34,61,0.08)' }}
                             >
                                 <CheckCircle2 size={14} style={{ color: '#B45309' }} />
                                 Semua isian pokok lengkap, siap diunggah.

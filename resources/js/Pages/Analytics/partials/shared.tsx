@@ -6,8 +6,8 @@ import { type ReactNode } from 'react';
 export type Row = Record<string, any>;
 
 export const VIZ = {
-    primary: '#BA0C2F',
-    navy: '#00205B',
+    primary: '#1D4E9E',
+    navy: '#0B223D',
     teal: '#0F766E',
     green: '#15803D',
     amber: '#B45309',
@@ -18,8 +18,8 @@ export const VIZ = {
 };
 
 export const PIE_COLORS = [
-    '#BA0C2F',
-    '#00205B',
+    '#1D4E9E',
+    '#0B223D',
     '#0F766E',
     '#B45309',
     '#6D28D9',
@@ -32,7 +32,7 @@ export const PIE_COLORS = [
 
 export const VOYAGE_STATUS_COLORS: Record<string, string> = {
     draft: '#64748B',
-    planned: '#00205B',
+    planned: '#0B223D',
     document_preparation: '#0369A1',
     internal_review: '#6D28D9',
     awaiting_external_approval: '#B45309',
@@ -43,7 +43,7 @@ export const VOYAGE_STATUS_COLORS: Record<string, string> = {
     voyage_closure: '#4F46E5',
     completed: '#15803D',
     delayed: '#D97706',
-    cancelled: '#BA0C2F',
+    cancelled: '#1D4E9E',
 };
 
 /**
@@ -99,12 +99,12 @@ export function buildVoyageStatusSeries(rows: Row[], statusRows: Row[] = []): { 
 
 export const TOOLTIP_STYLE = {
     borderRadius: 12,
-    border: '1px solid #E3E8F0',
+    border: '1px solid #E2E8F0',
     fontSize: 12,
-    boxShadow: '0 12px 30px -18px rgba(17,24,39,0.35)',
+    boxShadow: '0 12px 30px -18px rgba(15,23,42,0.35)',
 };
 
-export const AXIS_TICK = { fontSize: 11, fill: '#5B6474' };
+export const AXIS_TICK = { fontSize: 11, fill: '#5B6B82' };
 
 export function compactRp(value: number): string {
     const n = Number(value ?? 0);
@@ -152,7 +152,7 @@ export function Panel({ className = '', children }: { className?: string; childr
     return (
         <section
             className={classNames(
-                'rounded-[20px] border border-[#E3E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(17,24,39,0.04),0_18px_40px_-34px_rgba(17,24,39,0.35)]',
+                'rounded-[20px] border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-34px_rgba(15,23,42,0.35)]',
                 className,
             )}
         >
@@ -178,8 +178,8 @@ export function ChartCard({
         <Panel className={className}>
             <div className="mb-4 flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                    <h3 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-[#111827]">{title}</h3>
-                    {hint && <p className="mt-0.5 text-[11px] leading-relaxed text-[#5B6474]">{hint}</p>}
+                    <h3 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-[#0F172A]">{title}</h3>
+                    {hint && <p className="mt-0.5 text-[11px] leading-relaxed text-[#5B6B82]">{hint}</p>}
                 </div>
                 {action && <div className="shrink-0">{action}</div>}
             </div>
@@ -204,7 +204,7 @@ export function ChartBox({
             {children}
             {empty && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                    <p className="rounded-xl border border-[#E3E8F0] bg-white/95 px-4 py-2 text-xs text-[#5B6474] shadow-sm">
+                    <p className="rounded-xl border border-[#E2E8F0] bg-white/95 px-4 py-2 text-xs text-[#5B6B82] shadow-sm">
                         {emptyText}
                     </p>
                 </div>
@@ -215,16 +215,16 @@ export function ChartBox({
 
 export function EmptyBox({ text }: { text: string }) {
     return (
-        <div className="flex h-[260px] items-center justify-center rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] text-xs text-[#5B6474]">
+        <div className="flex h-[260px] items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] text-xs text-[#5B6B82]">
             {text}
         </div>
     );
 }
 
 const KPI_TONES: Record<string, string> = {
-    neutral: '#111827',
-    primary: '#BA0C2F',
-    navy: '#00205B',
+    neutral: '#0F172A',
+    primary: '#1D4E9E',
+    navy: '#0B223D',
     success: '#15803D',
     warning: '#B45309',
     info: '#0369A1',
@@ -253,9 +253,9 @@ export function KpiCard({
     const good = deltaInvert ? !up : up;
 
     return (
-        <div className="rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <div className="flex items-start justify-between gap-2">
-                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#5B6474]">{label}</p>
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#5B6B82]">{label}</p>
                 {Icon && (
                     <span
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
@@ -268,12 +268,12 @@ export function KpiCard({
             <p className="mt-2 truncate text-[21px] font-semibold leading-none tabular-nums tracking-tight" style={{ color }}>
                 {value}
             </p>
-            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#5B6474]">
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#5B6B82]">
                 {hasDelta && (
                     <span
                         className={classNames(
                             'inline-flex items-center gap-0.5 font-semibold',
-                            good ? 'text-[#15803D]' : 'text-[#BA0C2F]',
+                            good ? 'text-[#15803D]' : 'text-[#1D4E9E]',
                         )}
                     >
                         {up ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
@@ -288,10 +288,10 @@ export function KpiCard({
 }
 
 export function MiniStat({ label, value, tone }: { label: string; value: ReactNode; tone?: 'danger' | 'success' | 'warning' }) {
-    const color = tone === 'danger' ? '#BA0C2F' : tone === 'success' ? '#15803D' : tone === 'warning' ? '#B45309' : '#111827';
+    const color = tone === 'danger' ? '#C0262D' : tone === 'success' ? '#15803D' : tone === 'warning' ? '#B45309' : '#0F172A';
     return (
-        <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFC] px-3 py-2.5">
-            <p className="truncate font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5B6474]">{label}</p>
+        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5">
+            <p className="truncate font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5B6B82]">{label}</p>
             <p className="mt-1 truncate text-sm font-semibold tabular-nums" style={{ color }}>
                 {value}
             </p>
@@ -308,7 +308,7 @@ const INSIGHT_ICON: Record<string, LucideIcon> = {
 
 const INSIGHT_COLOR: Record<string, { bg: string; border: string; color: string }> = {
     success: { bg: '#F0FDF4', border: '#BBF7D0', color: '#15803D' },
-    danger: { bg: '#FDF2F4', border: '#F5C2CC', color: '#BA0C2F' },
+    danger: { bg: '#FDF2F4', border: '#F5C2CC', color: '#C0262D' },
     warning: { bg: '#FFFBEB', border: '#FDE68A', color: '#B45309' },
     info: { bg: '#EFF6FF', border: '#BFDBFE', color: '#0369A1' },
 };
@@ -344,7 +344,7 @@ export function InsightCard({ insight }: { insight: Row }) {
                     {insight.metric ?? '-'}
                 </span>
             </div>
-            <p className="mt-2.5 text-[13px] font-semibold text-[#111827]">{insight.title ?? '-'}</p>
+            <p className="mt-2.5 text-[13px] font-semibold text-[#0F172A]">{insight.title ?? '-'}</p>
             <p className="mt-1 text-[11.5px] leading-relaxed text-[#4B5563]">{insight.detail ?? '-'}</p>
         </div>
     );
@@ -353,8 +353,8 @@ export function InsightCard({ insight }: { insight: Row }) {
 export function SectionLabel({ children, hint }: { children: ReactNode; hint?: string }) {
     return (
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-            <h2 className="text-base font-semibold tracking-tight text-[#111827]">{children}</h2>
-            {hint && <p className="text-xs text-[#5B6474]">{hint}</p>}
+            <h2 className="text-base font-semibold tracking-tight text-[#0F172A]">{children}</h2>
+            {hint && <p className="text-xs text-[#5B6B82]">{hint}</p>}
         </div>
     );
 }

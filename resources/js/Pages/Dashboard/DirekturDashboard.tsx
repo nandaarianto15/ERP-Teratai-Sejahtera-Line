@@ -56,14 +56,14 @@ export default function DirekturDashboard({ data, user }: { data: any; user: any
                 right={
                     <div className="flex flex-wrap items-center gap-2">
                         {data.unread_notifications > 0 && (
-                            <Link href="/notifikasi" className="inline-flex items-center gap-1.5 rounded-full border border-[#F3D2D9] bg-[#FDF1F3] px-3 py-1.5 text-xs font-semibold text-[#8E0924]">
+                            <Link href="/notifikasi" className="inline-flex items-center gap-1.5 rounded-full border border-[#C3D7F2] bg-[#EEF4FC] px-3 py-1.5 text-xs font-semibold text-[#173F82]">
                                 {data.unread_notifications} notifikasi baru
                             </Link>
                         )}
-                        <Link href="/keuangan" className="inline-flex items-center gap-1.5 rounded-lg bg-[#BA0C2F] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#8E0924]">
+                        <Link href="/keuangan" className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4E9E] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#173F82]">
                             <Landmark size={14} /> Buka Keuangan
                         </Link>
-                        <Link href="/persetujuan" className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] transition-colors hover:border-[#BA0C2F]/40">
+                        <Link href="/persetujuan" className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#1D4E9E]/40">
                             <ClipboardCheck size={14} /> Approvals
                         </Link>
                     </div>
@@ -74,7 +74,7 @@ export default function DirekturDashboard({ data, user }: { data: any; user: any
             <ExecutiveFinanceBlocks data={data} />
 
             {/* RINGKASAN OPERASIONAL */}
-            <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-6">
                 <StatCard label="Voyage Aktif" value={num(s.voyages_active)} sub={`${num(s.voyages_selesai)} voyage selesai`} icon={Ship} tone="navy" href="/perjalanan" />
                 <StatCard label="Menunggu Persetujuan" value={num(s.pending_approvals)} sub="Dokumen & voyage internal" icon={ClipboardCheck} tone={s.pending_approvals > 0 ? 'warning' : 'success'} href="/persetujuan" />
                 <StatCard label="Dokumen Perlu Perhatian" value={num((s.docs_expiring ?? 0) + (s.docs_expired ?? 0))} sub={`${num(s.docs_expiring)} segera · ${num(s.docs_expired)} kedaluwarsa`} icon={FileStack} tone={(s.docs_expired ?? 0) > 0 ? 'danger' : 'warning'} href="/dokumen" />
@@ -93,16 +93,16 @@ export default function DirekturDashboard({ data, user }: { data: any; user: any
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div>
                             <div className="mb-2 flex items-center justify-between">
-                                <h3 className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Dokumen</h3>
+                                <h3 className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Dokumen</h3>
                                 <StatusPill tone={(approvals.documents?.length ?? 0) > 0 ? 'warning' : 'success'}>{approvals.documents?.length ?? 0} menunggu</StatusPill>
                             </div>
                             {approvals.documents?.length ? (
                                 <ul className="max-h-[240px] space-y-2 overflow-y-auto pr-1 [scrollbar-width:thin]">
                                     {approvals.documents.map((d: any) => (
                                         <li key={d.id}>
-                                            <Link href={d.url} className="block rounded-xl border border-[#E3E8F0] p-3 transition-colors hover:border-[#BA0C2F]/35 hover:bg-[#FDF9FA]">
-                                                <p className="truncate text-[12.5px] font-semibold text-[#111827]">{d.name}</p>
-                                                <p className="mt-0.5 truncate text-[11px] text-[#5B6474]">{d.number || 'Tanpa nomor'} · {d.owner || '-'}</p>
+                                            <Link href={d.url} className="block rounded-xl border border-[#E2E8F0] p-3 transition-colors hover:border-[#1D4E9E]/35 hover:bg-[#F6F9FE]">
+                                                <p className="truncate text-[12.5px] font-semibold text-[#0F172A]">{d.name}</p>
+                                                <p className="mt-0.5 truncate text-[11px] text-[#5B6B82]">{d.number || 'Tanpa nomor'} · {d.owner || '-'}</p>
                                             </Link>
                                         </li>
                                     ))}
@@ -113,16 +113,16 @@ export default function DirekturDashboard({ data, user }: { data: any; user: any
                         </div>
                         <div>
                             <div className="mb-2 flex items-center justify-between">
-                                <h3 className="text-xs font-semibold uppercase tracking-wide text-[#5B6474]">Voyage</h3>
+                                <h3 className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Voyage</h3>
                                 <StatusPill tone={(approvals.voyages?.length ?? 0) > 0 ? 'warning' : 'success'}>{approvals.voyages?.length ?? 0} menunggu</StatusPill>
                             </div>
                             {approvals.voyages?.length ? (
                                 <ul className="max-h-[240px] space-y-2 overflow-y-auto pr-1 [scrollbar-width:thin]">
                                     {approvals.voyages.map((v: any) => (
                                         <li key={v.id}>
-                                            <Link href={v.url} className="block rounded-xl border border-[#E3E8F0] p-3 transition-colors hover:border-[#BA0C2F]/35 hover:bg-[#FDF9FA]">
-                                                <p className="truncate text-[12.5px] font-semibold text-[#111827]">{v.code} · {v.route}</p>
-                                                <p className="mt-0.5 truncate text-[11px] text-[#5B6474]">{v.vessel || '-'}</p>
+                                            <Link href={v.url} className="block rounded-xl border border-[#E2E8F0] p-3 transition-colors hover:border-[#1D4E9E]/35 hover:bg-[#F6F9FE]">
+                                                <p className="truncate text-[12.5px] font-semibold text-[#0F172A]">{v.code} · {v.route}</p>
+                                                <p className="mt-0.5 truncate text-[11px] text-[#5B6B82]">{v.vessel || '-'}</p>
                                             </Link>
                                         </li>
                                     ))}
@@ -137,19 +137,19 @@ export default function DirekturDashboard({ data, user }: { data: any; user: any
                 <Panel title="Kesiapan Armada" description="Kelengkapan dokumen & status operasional" action={<SeeAll href="/armada" />} className="h-full">
                     <div className="max-h-[340px] space-y-4 overflow-y-auto pr-1 [scrollbar-width:thin]">
                         {(data.vessels ?? []).map((v: any) => (
-                            <Link key={v.id} href={`/armada/${v.id}`} className="block rounded-xl border border-[#E3E8F0] p-3 transition-colors hover:border-[#BA0C2F]/35">
+                            <Link key={v.id} href={`/armada/${v.id}`} className="block rounded-xl border border-[#E2E8F0] p-3 transition-colors hover:border-[#1D4E9E]/35">
                                 <div className="flex items-start justify-between gap-2">
                                     <div className="min-w-0">
-                                        <p className="truncate text-[13px] font-semibold text-[#111827]">{v.name}</p>
-                                        <p className="text-[11px] text-[#5B6474] capitalize">{String(v.type).replace('_', ' ')} · {v.base || '-'}</p>
+                                        <p className="truncate text-[13px] font-semibold text-[#0F172A]">{v.name}</p>
+                                        <p className="text-[11px] text-[#5B6B82] capitalize">{String(v.type).replace('_', ' ')} · {v.base || '-'}</p>
                                     </div>
                                     <StatusPill tone={v.status === 'aktif' ? 'success' : 'warning'}>{v.status}</StatusPill>
                                 </div>
                                 <div className="mt-2.5 flex items-center gap-2">
                                     <ProgressBar value={v.doc_percent} tone={v.doc_percent >= 90 ? 'success' : v.doc_percent >= 70 ? 'warning' : 'danger'} />
-                                    <span className="w-10 shrink-0 text-right text-[11px] font-semibold tabular-nums text-[#111827]">{v.doc_percent}%</span>
+                                    <span className="w-10 shrink-0 text-right text-[11px] font-semibold tabular-nums text-[#0F172A]">{v.doc_percent}%</span>
                                 </div>
-                                <p className="mt-1.5 text-[10.5px] text-[#5B6474]">{v.doc_missing} dokumen belum lengkap</p>
+                                <p className="mt-1.5 text-[10.5px] text-[#5B6B82]">{v.doc_missing} dokumen belum lengkap</p>
                             </Link>
                         ))}
                         {(data.vessels ?? []).length === 0 && <EmptyLine>Belum ada armada.</EmptyLine>}
@@ -163,7 +163,7 @@ export default function DirekturDashboard({ data, user }: { data: any; user: any
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[620px] text-left">
                                 <thead>
-                                    <tr className="border-b border-[#E3E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6474]">
+                                    <tr className="border-b border-[#E2E8F0] font-mono text-[10px] uppercase tracking-[0.12em] text-[#5B6B82]">
                                         <th className="py-2 pr-3">Voyage</th>
                                         <th className="py-2 pr-3">Kapal & Rute</th>
                                         <th className="py-2 pr-3">Berangkat</th>
@@ -173,15 +173,15 @@ export default function DirekturDashboard({ data, user }: { data: any; user: any
                                 </thead>
                                 <tbody>
                                     {data.activeVoyages.map((v: any) => (
-                                        <tr key={v.id} className="border-b border-[#F1F4F8] text-[12px] text-[#111827]">
-                                            <td className="py-2.5 pr-3"><Link href={`/perjalanan/${v.id}`} className="font-mono font-semibold hover:text-[#BA0C2F]">{v.code}</Link></td>
-                                            <td className="py-2.5 pr-3"><p className="font-medium">{v.vessel ?? '-'}</p><p className="text-[11px] text-[#5B6474]">{v.route}</p></td>
-                                            <td className="py-2.5 pr-3 text-[#5B6474]">{shortDate(v.planned_departure)}</td>
+                                        <tr key={v.id} className="border-b border-[#EEF2F7] text-[12px] text-[#0F172A]">
+                                            <td className="py-2.5 pr-3"><Link href={`/perjalanan/${v.id}`} className="font-mono font-semibold hover:text-[#1D4E9E]">{v.code}</Link></td>
+                                            <td className="py-2.5 pr-3"><p className="font-medium">{v.vessel ?? '-'}</p><p className="text-[11px] text-[#5B6B82]">{v.route}</p></td>
+                                            <td className="py-2.5 pr-3 text-[#5B6B82]">{shortDate(v.planned_departure)}</td>
                                             <td className="py-2.5 pr-3"><StatusPill tone={TONE_BY_STATUS[v.status] ?? 'neutral'}>{VOYAGE_STATUS_LABELS[v.status] ?? v.status}</StatusPill></td>
                                             <td className="py-2.5">
                                                 <div className="flex items-center gap-2">
                                                     <ProgressBar value={v.checklist_percent} tone={v.checklist_percent >= 80 ? 'success' : 'warning'} />
-                                                    <span className="w-8 text-right text-[11px] font-semibold tabular-nums text-[#5B6474]">{v.checklist_percent}%</span>
+                                                    <span className="w-8 text-right text-[11px] font-semibold tabular-nums text-[#5B6B82]">{v.checklist_percent}%</span>
                                                 </div>
                                             </td>
                                         </tr>

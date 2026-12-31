@@ -16,7 +16,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
         <GuestLayout>
             <Head title="Verifikasi Email" />
 
-            <div className="mb-6 text-sm text-[#111827]/70">
+            <div className="mb-6 text-sm text-[#0F172A]/70">
                 Terima kasih telah mendaftar! Sebelum memulai, harap verifikasi alamat email Anda
                 dengan mengklik tautan yang baru saja kami kirim. Jika tidak menerima email, kami
                 akan dengan senang hati mengirimkan ulang.
@@ -25,7 +25,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
             {status === 'verification-link-sent' && (
                 <Alert
                     type="success"
-                    message="Tautan verifikasi baru telah dikirim ke email Anda."
+                    title="Tautan verifikasi baru telah dikirim ke email Anda."
                     showIcon
                     className="mb-6"
                 />
@@ -47,7 +47,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
                         href={route('logout')}
                         method="post"
                         as="button"
-                        className="text-sm text-[#111827]/70 underline hover:text-[#BA0C2F]"
+                        className="text-sm text-[#0F172A]/70 underline hover:text-[#1D4E9E]"
                     >
                         Keluar
                     </Link>

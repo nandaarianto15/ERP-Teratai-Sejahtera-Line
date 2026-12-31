@@ -1,3 +1,5 @@
+import { Link } from '@inertiajs/react';
+import { ArrowUpRight } from 'lucide-react';
 import { ReactNode } from 'react';
 
 export interface PageHeaderMetric {
@@ -5,17 +7,23 @@ export interface PageHeaderMetric {
     value: ReactNode;
     sub?: string;
     tone?: 'neutral' | 'primary' | 'navy' | 'success' | 'warning' | 'danger';
+    /** Bila diisi, kartu metrik menjadi tautan cepat ke halaman/tab terkait. */
+    href?: string;
 }
 
 const TONE: Record<string, string> = {
-    neutral: '#111827',
-    primary: '#BA0C2F',
-    navy: '#00205B',
+    neutral: '#0F172A',
+    primary: '#1D4E9E',
+    navy: '#0B223D',
     success: '#15803D',
     warning: '#B45309',
-    danger: '#BA0C2F',
+    danger: '#C0262D',
 };
 
+/**
+ * Header halaman standar: judul, deskripsi singkat, aksi utama di kanan,
+ * dan (opsional) deretan metrik ringkas di bawahnya.
+ */
 export default function PageHeader({
     title,
     description,
@@ -31,39 +39,73 @@ export default function PageHeader({
 }) {
     return (
         <div className="mb-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <div className="min-w-0">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                <div className="min-w-0 lg:flex-1">
                     {eyebrow && (
-                        <p className="mb-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#5B6474]">
+                        <p className="mb-1.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
+                            <span aria-hidden="true" className="h-1 w-4 rounded-full bg-accent" />
                             {eyebrow}
                         </p>
                     )}
-                    <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[#111827]">
+                    <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-ink sm:text-[28px]">
                         {title}
                     </h1>
                     {description && (
-                        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-[#5B6474]">{description}</p>
+                        <p className="mt-1.5 max-w-3xl text-[13.5px] leading-relaxed text-muted">
+                            {description}
+                        </p>
                     )}
                 </div>
-                {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+                {actions && (
+                    <div className="flex shrink-0 flex-wrap items-center gap-2 lg:max-w-[58%] lg:justify-end">
+                        {actions}
+                    </div>
+                )}
             </div>
 
             {metrics && metrics.length > 0 && (
-                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {metrics.map((m) => (
-                        <div key={m.label} className="rounded-xl border border-[#E3E8F0] bg-white px-4 py-3">
-                            <p className="truncate font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#5B6474]">
-                                {m.label}
-                            </p>
-                            <p
-                                className="mt-1 truncate text-xl font-semibold tabular-nums tracking-tight"
-                                style={{ color: TONE[m.tone ?? 'neutral'] }}
-                            >
-                                {m.value}
-                            </p>
-                            {m.sub && <p className="mt-0.5 truncate text-[11px] text-[#5B6474]">{m.sub}</p>}
-                        </div>
-                    ))}
+                <div className="mt-5 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+                    {metrics.map((m) => {
+                        const cardClass = `block min-w-0 rounded-xl border border-hairline bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]${
+                            m.href
+                                ? ' group transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30'
+                                : ''
+                        }`;
+                        const inner = (
+                            <>
+                                <div className="flex items-center justify-between gap-2">
+                                    <p className="truncate text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+                                        {m.label}
+                                    </p>
+                                    {m.href && (
+                                        <ArrowUpRight
+                                            size={14}
+                                            aria-hidden="true"
+                                            className="shrink-0 text-subtle transition-colors group-hover:text-primary"
+                                        />
+                                    )}
+                                </div>
+                                <p
+                                    className="tsl-num mt-1 truncate text-[22px] font-bold leading-tight tracking-tight"
+                                    style={{ color: TONE[m.tone ?? 'neutral'] }}
+                                >
+                                    {m.value}
+                                </p>
+                                {m.sub && (
+                                    <p className="mt-1 truncate text-[11.5px] text-muted">{m.sub}</p>
+                                )}
+                            </>
+                        );
+                        return m.href ? (
+                            <Link key={m.label} href={m.href} className={cardClass}>
+                                {inner}
+                            </Link>
+                        ) : (
+                            <div key={m.label} className={cardClass}>
+                                {inner}
+                            </div>
+                        );
+                    })}
                 </div>
             )}
         </div>

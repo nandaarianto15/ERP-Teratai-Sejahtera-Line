@@ -6,7 +6,7 @@ import 'leaflet/dist/leaflet.css';
 
 export type OperationsMapMode = 'preview' | 'picker';
 
-export function VesselPinIcon(color = '#BA0C2F') {
+export function VesselPinIcon(color = '#1D4E9E') {
     return divIcon({
         className: 'fleet-vessel-pin cursor-grab active:cursor-grabbing',
         html: `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 48 60" aria-hidden="true"><path d="M24 3 4 55 24 43 44 55Z" fill="${color}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>`,
@@ -78,7 +78,7 @@ export default function OperationsMapCanvas({
     if (!position && !isPicker) {
         return (
             <div
-                className={`flex items-center justify-center rounded-xl border border-dashed border-[#E3E8F0] bg-[#F8FAFC] text-xs text-[#5B6474] ${className}`}
+                className={`flex items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] text-xs text-[#5B6B82] ${className}`}
             >
                 {emptyLabel}
             </div>
@@ -86,11 +86,11 @@ export default function OperationsMapCanvas({
     }
 
     const markerPosition = position ?? fallback;
-    const pinColor = markerColor ?? (isPicker ? '#00205B' : '#BA0C2F');
+    const pinColor = markerColor ?? (isPicker ? '#0B223D' : '#1D4E9E');
 
     return (
         <div
-            className={`relative overflow-hidden rounded-xl border border-[#E3E8F0] ${className}`}
+            className={`relative overflow-hidden rounded-xl border border-[#E2E8F0] ${className}`}
             style={{ isolation: 'isolate' }}
         >
             <MapContainer
@@ -146,11 +146,11 @@ export default function OperationsMapCanvas({
                     {!isPicker && (vesselName || statusLabel) ? (
                         <Popup>
                             <div className="min-w-[170px] text-xs">
-                                {vesselName ? <strong className="text-[#111827]">{vesselName}</strong> : null}
-                                <p className="mt-0.5 text-[11px] text-[#5B6474]">
+                                {vesselName ? <strong className="text-[#0F172A]">{vesselName}</strong> : null}
+                                <p className="mt-0.5 text-[11px] text-[#5B6B82]">
                                     {statusLabel ?? 'Status perjalanan terkini'}
                                 </p>
-                                <p className="mt-1 font-mono text-[10px] text-[#5B6474]">
+                                <p className="mt-1 font-mono text-[10px] text-[#5B6B82]">
                                     {Number(markerPosition[0]).toFixed(5)}, {Number(markerPosition[1]).toFixed(5)}
                                 </p>
                             </div>
@@ -160,7 +160,7 @@ export default function OperationsMapCanvas({
             </MapContainer>
 
             <div className="absolute right-2 top-2 z-[500] flex flex-col items-end gap-1.5">
-                <div className="flex overflow-hidden rounded-lg border border-[#E3E8F0] bg-white/95 shadow-md">
+                <div className="flex overflow-hidden rounded-lg border border-[#E2E8F0] bg-white/95 shadow-md">
                     {[
                         { key: 'satellite' as const, label: 'Satelit' },
                         { key: 'street' as const, label: 'Peta' },
@@ -171,8 +171,8 @@ export default function OperationsMapCanvas({
                             onClick={() => setLayer(opt.key)}
                             className={`px-2 py-1 text-[10px] font-semibold transition-colors ${
                                 layer === opt.key
-                                    ? 'bg-[#BA0C2F] text-white'
-                                    : 'text-[#5B6474] hover:bg-[#F5F7FA]'
+                                    ? 'bg-[#1D4E9E] text-white'
+                                    : 'text-[#5B6B82] hover:bg-[#F3F6FA]'
                             }`}
                         >
                             {opt.label}
@@ -183,10 +183,10 @@ export default function OperationsMapCanvas({
                     <button
                         type="button"
                         onClick={() => setShowSeamarks((value) => !value)}
-                        className={`inline-flex items-center gap-1 rounded-lg border border-[#E3E8F0] px-2 py-1 text-[10px] font-semibold shadow-md transition-colors ${
+                        className={`inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] px-2 py-1 text-[10px] font-semibold shadow-md transition-colors ${
                             showSeamarks
-                                ? 'bg-[#00205B] text-white'
-                                : 'bg-white/95 text-[#5B6474] hover:bg-[#F5F7FA]'
+                                ? 'bg-[#0B223D] text-white'
+                                : 'bg-white/95 text-[#5B6B82] hover:bg-[#F3F6FA]'
                         }`}
                     >
                         <Layers size={11} />
@@ -196,7 +196,7 @@ export default function OperationsMapCanvas({
             </div>
 
             {isPicker && (
-                <div className="pointer-events-none absolute bottom-2 left-2 z-[500] inline-flex items-center gap-1 rounded-md bg-white/80 px-2 py-1 text-[10px] font-medium text-[#5B6474] backdrop-blur-sm">
+                <div className="pointer-events-none absolute bottom-2 left-2 z-[500] inline-flex items-center gap-1 rounded-md bg-white/80 px-2 py-1 text-[10px] font-medium text-[#5B6B82] backdrop-blur-sm">
                     <Info size={11} aria-hidden="true" />
                     <span>{hint}</span>
                 </div>

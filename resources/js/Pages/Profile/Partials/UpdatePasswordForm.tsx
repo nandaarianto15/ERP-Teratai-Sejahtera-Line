@@ -4,11 +4,11 @@ import { FormEventHandler, useRef } from 'react';
 import { Input } from 'antd';
 
 const FormLabel = ({ children }: { children: React.ReactNode }) => (
-    <label className="mb-1 block text-sm font-medium text-[#111827]">{children}</label>
+    <label className="mb-1 block text-sm font-medium text-[#0F172A]">{children}</label>
 );
 
 const FormError = ({ message }: { message?: string }) =>
-    message ? <div className="mt-1 text-xs text-[#BA0C2F]">{message}</div> : null;
+    message ? <div className="mt-1 text-xs text-[#1D4E9E]">{message}</div> : null;
 
 export default function UpdatePasswordForm({
     className = '',
@@ -54,7 +54,7 @@ export default function UpdatePasswordForm({
 
     return (
         <section className={className}>
-            <p className="text-sm leading-relaxed text-[#5B6474]">
+            <p className="text-sm leading-relaxed text-[#5B6B82]">
                 Gunakan kata sandi yang panjang dan unik untuk menjaga keamanan akun Anda.
             </p>
 

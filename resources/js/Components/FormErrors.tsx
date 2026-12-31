@@ -10,7 +10,7 @@ export default function FormErrors({ errors }: { errors: Record<string, string |
     return (
         <div
             role="alert"
-            className="mb-4 flex items-start gap-2.5 rounded-xl border border-[#BA0C2F]/25 bg-[#FBEAEE] px-3 py-2.5 text-sm text-[#8F1D1D]"
+            className="mb-4 flex items-start gap-2.5 rounded-xl border border-[#1D4E9E]/25 bg-[#EEF4FC] px-3 py-2.5 text-sm text-[#8F1D1D]"
         >
             <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
             <div className="min-w-0 space-y-0.5">
