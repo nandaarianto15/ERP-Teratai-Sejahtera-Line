@@ -45,6 +45,7 @@ class HandleInertiaRequests extends Middleware
                     'permissions' => $user->effectivePermissionCodes(),
                     'can_batch' => $user->canBatch(),
                     'must_change_password' => (bool) $user->must_change_password,
+                    'is_kapten_only' => $user->isKaptenOnly(),
                 ] : null,
             ],
             'impersonating' => $request->session()->has('dev_impersonator_id')

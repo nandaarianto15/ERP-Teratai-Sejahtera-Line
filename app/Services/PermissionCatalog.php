@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Cache;
 /**
  * Katalog izin kanonik (satu-satunya sumber daftar permission).
  *
- * Role perusahaan: direktur, administrator, hr, inventory, kepala_operasional, finance.
+ * Role perusahaan: direktur, administrator, hr, inventory, kepala_operasional, finance, kapten.
  * Role developer terpisah (tidak tampil di matriks RBAC, hak penuh saat DEV_MODE aktif).
  * Hak batch export/download HANYA milik developer (tidak pernah masuk default role perusahaan).
  *
@@ -55,6 +55,7 @@ class PermissionCatalog
             $menu('menu.approvals', 'Menu Approvals'),
             $menu('menu.finance', 'Menu Keuangan'),
             $menu('menu.inventory', 'Menu Inventory'),
+            $menu('menu.item_requests', 'Menu Permintaan Barang'),
             $menu('menu.bbm', 'Menu BBM'),
             $menu('menu.hr', 'Menu SDM & Karyawan'),
             $menu('menu.payroll', 'Menu Payroll'),
@@ -101,6 +102,13 @@ class PermissionCatalog
             // --- Inventaris ---
             ['inventory.view', 'Inventaris: lihat', 'inventory', 'view', 'Melihat stok & aset'],
             ['inventory.manage', 'Inventaris: kelola', 'inventory', 'manage', 'Katalog, stok opname, mutasi stok'],
+
+            // --- Permintaan Barang (PO kapal/awak) ---
+            ['item_requests.view', 'Permintaan Barang: lihat', 'item_requests', 'view', 'Melihat daftar permintaan barang (kapten hanya permintaan sendiri)'],
+            ['item_requests.create', 'Permintaan Barang: buat', 'item_requests', 'create', 'Mengajukan permintaan barang baru'],
+            ['item_requests.approve_atasan', 'Permintaan Barang: setujui', 'item_requests', 'special', 'Menyetujui / menolak permintaan barang (satu tahap persetujuan; Kepala Operasional)'],
+            ['item_requests.approve', 'Permintaan Barang: setujui', 'item_requests', 'special', 'Menyetujui / menolak permintaan barang (satu tahap persetujuan; Direktur/Administrator)'],
+            ['item_requests.fulfill', 'Permintaan Barang: tindak lanjut', 'item_requests', 'special', 'Memproses pemenuhan barang dari stok gudang (Inventory/Direktur/Administrator)'],
 
             // --- BBM (modul tersendiri) ---
             ['bbm.view', 'BBM: lihat', 'bbm', 'view', 'Melihat produk, stok, dan laporan transaksi BBM'],
@@ -201,10 +209,11 @@ class PermissionCatalog
 
             // Inventory: stok gudang & kapal, dokumen pengadaan, laporan inventory, serta modul BBM.
             'inventory' => [
-                'menu.dashboard', 'menu.fleet', 'menu.documents', 'menu.inventory', 'menu.bbm',
+                'menu.dashboard', 'menu.fleet', 'menu.documents', 'menu.inventory', 'menu.item_requests', 'menu.bbm',
                 'menu.analytics', 'menu.reports', 'menu.notifications',
                 'fleet.view',
                 'inventory.view', 'inventory.manage',
+                'item_requests.view', 'item_requests.fulfill',
                 'bbm.view', 'bbm.manage',
                 'documents.view', 'documents.upload', 'documents.update', 'documents.submit',
                 'reports.view', 'reports.export',
@@ -214,13 +223,14 @@ class PermissionCatalog
             // Kepala Operasional: armada, voyage, operasional pelayaran, monitoring inventory & BBM.
             'kepala_operasional' => [
                 'menu.dashboard', 'menu.fleet', 'menu.documents', 'menu.voyages',
-                'menu.operations', 'menu.inventory', 'menu.bbm', 'menu.analytics', 'menu.reports',
+                'menu.operations', 'menu.inventory', 'menu.item_requests', 'menu.bbm', 'menu.analytics', 'menu.reports',
                 'menu.notifications',
                 'fleet.view', 'fleet.create', 'fleet.update',
                 'documents.view', 'documents.upload', 'documents.update', 'documents.submit',
                 'voyages.view', 'voyages.create', 'voyages.update', 'voyages.transition',
                 'operations.manage',
                 'inventory.view', 'bbm.view',
+                'item_requests.view', 'item_requests.approve_atasan',
                 'reports.view', 'reports.export',
                 'hor.view',
                 'sync.offline', 'sync.conflicts',
@@ -235,6 +245,12 @@ class PermissionCatalog
                 'documents.view', 'documents.generate', 'documents.upload', 'documents.update', 'documents.submit',
                 'reports.view', 'reports.export',
                 'sync.offline', 'sync.conflicts',
+            ],
+
+            // Kapten / Awak Kapal: dashboard, notifikasi, perjalanan yang ditugaskan, & permintaan barang milik sendiri.
+            'kapten' => [
+                'menu.dashboard', 'menu.voyages', 'menu.item_requests', 'menu.notifications',
+                'voyages.view', 'item_requests.view', 'item_requests.create',
             ],
 
             // Developer tidak memakai pivot default: hak penuh + batch saat DEV_MODE aktif.

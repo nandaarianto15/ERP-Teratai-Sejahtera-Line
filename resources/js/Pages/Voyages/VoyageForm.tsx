@@ -37,6 +37,7 @@ const FormError = ({ message }: { message?: string }) =>
 export default function VoyageForm({
     vessels,
     customers,
+    kaptenList = [],
     voyage,
     isEdit = false,
 }: {
@@ -56,6 +57,7 @@ export default function VoyageForm({
         } | null;
     }>;
     customers: Array<{ id: number; name: string }>;
+    kaptenList?: Array<{ id: number; name: string }>;
     voyage?: Record<string, any>;
     isEdit?: boolean;
 }) {
@@ -72,6 +74,7 @@ export default function VoyageForm({
         customer_id: voyage?.customer_id ?? '',
         contract_no: voyage?.contract_no ?? '',
         person_in_charge: voyage?.person_in_charge ?? '',
+        kapten_id: String(voyage?.kapten_id ?? ''),
         notes: voyage?.notes ?? '',
         commodity_type: voyage?.commodity_type ?? '',
         commodity_is_custom:
@@ -153,7 +156,7 @@ export default function VoyageForm({
                         >
                             01
                         </span>
-                        Kapal & Kegiatan
+                        Vessel & Kegiatan
                     </span>
                 }
                 className="rounded-2xl border border-[#E2E8F0] shadow-sm"
@@ -165,7 +168,7 @@ export default function VoyageForm({
                     >
                         <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
                         <div className="min-w-0 space-y-1">
-                            <p className="font-semibold">Kapal masih digunakan dalam voyage aktif</p>
+                            <p className="font-semibold">Kapal masih digunakan dalam perjalanan aktif</p>
                             {assignmentConflicts.map((vessel) => (
                                 <p key={`${vessel.id}-${vessel.active_voyage?.id}`} className="leading-relaxed">
                                     <strong>{vessel.vessel_name}</strong> masih terpakai pada voyage{' '}
@@ -183,7 +186,7 @@ export default function VoyageForm({
                 )}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
-                        <FormLabel>Kapal *</FormLabel>
+                        <FormLabel>Vessel *</FormLabel>
                         <SearchableSelect
                             value={data.vessel_id}
                             required
@@ -192,7 +195,7 @@ export default function VoyageForm({
                                 ...vesselOptions.map((v) => ({
                                     value: String(v.id),
                                     label: `${v.vessel_name} (${v.vessel_type === 'lainnya' && v.vessel_type_custom ? v.vessel_type_custom : v.vessel_type.replaceAll('_', ' ')})${
-                                        isConflictVoyage(v) ? ` — sedang dipakai ${v.active_voyage?.voyage_code}` : ''
+                                        isConflictVoyage(v) ? ` - sedang dipakai ${v.active_voyage?.voyage_code}` : ''
                                     }`,
                                 })),
                             ]}
@@ -243,7 +246,7 @@ export default function VoyageForm({
                                         { value: '', label: 'Pilih tugboat' },
                                         ...tugOptions.map((v) => ({
                                             value: String(v.id),
-                                            label: `${v.vessel_name}${isConflictVoyage(v) ? ` — sedang dipakai ${v.active_voyage?.voyage_code}` : ''}`,
+                                            label: `${v.vessel_name}${isConflictVoyage(v) ? ` - sedang dipakai ${v.active_voyage?.voyage_code}` : ''}`,
                                         })),
                                     ]}
                                     onChange={(v) => setData('tugboat_id', v)}
@@ -258,7 +261,7 @@ export default function VoyageForm({
                                         { value: '', label: 'Pilih tongkang' },
                                         ...bargeOptions.map((v) => ({
                                             value: String(v.id),
-                                            label: `${v.vessel_name}${isConflictVoyage(v) ? ` — sedang dipakai ${v.active_voyage?.voyage_code}` : ''}`,
+                                            label: `${v.vessel_name}${isConflictVoyage(v) ? ` - sedang dipakai ${v.active_voyage?.voyage_code}` : ''}`,
                                         })),
                                     ]}
                                     onChange={(v) => setData('barge_id', v)}
@@ -494,6 +497,21 @@ export default function VoyageForm({
                         <FormError message={errors.person_in_charge} />
                     </div>
                     <div>
+                        <FormLabel>Kapten / Awak Kapal Ditugaskan</FormLabel>
+                        <SearchableSelect
+                            value={String(data.kapten_id ?? '')}
+                            options={[
+                                { value: '', label: 'Belum ditugaskan' },
+                                ...kaptenList.map((k) => ({ value: String(k.id), label: k.name })),
+                            ]}
+                            onChange={(value) => setData('kapten_id', value)}
+                        />
+                        <p className="mt-1 text-[11px] leading-snug text-[#5B6B82]">
+                            Kapten yang dipilih dapat melihat perjalanan ini di perangkat mobile/desktop serta memperbarui progres & checklist.
+                        </p>
+                        <FormError message={errors.kapten_id} />
+                    </div>
+                    <div>
                         <FormLabel>Customer</FormLabel>
                         <SearchableSelect
                             value={String(data.customer_id)}
@@ -560,7 +578,7 @@ export default function VoyageForm({
             </div>
             </div>
 
-            <div className="min-w-0 space-y-5 xl:sticky xl:top-[-18px] xl:max-h-[calc(100dvh-88px)] xl:self-start xl:overflow-y-auto xl:pe-1 xl:[scrollbar-width:thin]">
+            <div className="min-w-0 space-y-5 xl:sticky xl:top-6">
                 <Card
                     title="Pratinjau Perjalanan"
                     actions={<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5B6B82]">Langsung</span>}
@@ -619,7 +637,7 @@ export default function VoyageForm({
                         percent={Math.round((jumlahSiap / kelengkapan.length) * 100)}
                         showInfo={false}
                         strokeColor={{ from: '#1D4E9E', to: '#0B223D' }}
-                        railColor="#E2E8F0"
+                        trailColor="#E2E8F0"
                     />
                     <ul className="mt-4 space-y-2.5 text-sm">
                         {kelengkapan.map((item) => (

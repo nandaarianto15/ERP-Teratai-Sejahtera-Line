@@ -12,9 +12,11 @@ const EASE = 'cubic-bezier(0.22,1,0.36,1)';
 export default function Create({
     vessels,
     customers,
+    kaptenList = [],
 }: PageProps<{
     vessels: Array<{ id: number; vessel_name: string; vessel_type: string; navigation_type: string }>;
     customers: Array<{ id: number; name: string }>;
+    kaptenList?: Array<{ id: number; name: string }>;
 }>) {
     return (
         <AuthenticatedLayout>
@@ -75,7 +77,7 @@ export default function Create({
                 </div>
             </section>
 
-            <VoyageForm vessels={vessels} customers={customers} />
+            <VoyageForm vessels={vessels} customers={customers} kaptenList={kaptenList} />
         </AuthenticatedLayout>
     );
 }

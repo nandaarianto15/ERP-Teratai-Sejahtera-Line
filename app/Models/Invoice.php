@@ -9,6 +9,12 @@ class Invoice extends Model
 {
     use SoftDeletes;
 
+    public const RECEIVABLE_KEAGENAN = 'keagenan';
+
+    public const RECEIVABLE_SUPPLIER = 'supplier';
+
+    public const RECEIVABLE_CATEGORIES = [self::RECEIVABLE_KEAGENAN, self::RECEIVABLE_SUPPLIER];
+
     protected $guarded = [];
 
     protected $casts = [
@@ -30,6 +36,42 @@ class Invoice extends Model
         'tax_invoice_date' => 'date:Y-m-d',
         'paid_at' => 'date:Y-m-d',
     ];
+
+    /**
+     * Kategori piutang bawaan bila tidak dipilih pengguna:
+     * voyage beraktivitas keagenan/agency atau customer sektor pelayaran/keagenan
+     * masuk "keagenan"; selebihnya "supplier".
+     */
+    public static function defaultReceivableCategory(?int $customerId, ?int $voyageId = null): string
+    {
+        if ($voyageId) {
+            $activity = strtolower((string) Voyage::whereKey($voyageId)->value('activity_type'));
+            if (in_array($activity, ['keagenan', 'agency'], true)) {
+                return self::RECEIVABLE_KEAGENAN;
+            }
+        }
+
+        if ($customerId) {
+            $notes = strtolower((string) Customer::whereKey($customerId)->value('notes'));
+            if (str_contains($notes, 'pelayaran') || str_contains($notes, 'keagenan')) {
+                return self::RECEIVABLE_KEAGENAN;
+            }
+        }
+
+        return self::RECEIVABLE_SUPPLIER;
+    }
+
+    /**
+     * Pakai kategori yang dikirim bila valid; jika kosong/tidak valid pakai aturan bawaan.
+     */
+    public static function resolveReceivableCategory(?string $category, ?int $customerId, ?int $voyageId = null): string
+    {
+        if (in_array($category, self::RECEIVABLE_CATEGORIES, true)) {
+            return $category;
+        }
+
+        return self::defaultReceivableCategory($customerId, $voyageId);
+    }
 
     public function customer()
     {

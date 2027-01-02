@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Enums\RoleSlug;
+use App\Models\Crew;
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -10,8 +12,8 @@ use Illuminate\Support\Facades\Hash;
 /**
  * Provisioning akun & role awal Teratai Sejahtera Line.
  *
- * - 7 role: Direktur, Administrator, HR, Inventory, Kepala Operasional, Finance, Developer.
- * - 6 akun perusahaan (password awal default) + 1 akun Developer terpisah.
+ * - 8 role: Direktur, Administrator, HR, Inventory, Kepala Operasional, Finance, Kapten, Developer.
+ * - 7 akun perusahaan (password awal default) + 1 akun Developer terpisah.
  * - Semua password disimpan sebagai hash; tidak ada kewajiban ganti sandi saat login pertama.
  * - Tidak menulis file kredensial plaintext ke disk (aman untuk server produksi).
  */
@@ -31,6 +33,7 @@ class AccountProvisioningService
             RoleSlug::Inventory->value => 'Inventory',
             RoleSlug::KepalaOperasional->value => 'Kepala Operasional',
             RoleSlug::Finance->value => 'Finance',
+            RoleSlug::Kapten->value => 'Kapten / Awak Kapal',
             RoleSlug::Developer->value => 'Developer',
         ];
     }
@@ -47,6 +50,7 @@ class AccountProvisioningService
             ['key' => 'inventory', 'name' => 'Inventory', 'email' => 'inventory@tsl.com', 'role' => 'inventory', 'password' => self::DEFAULT_PASSWORD],
             ['key' => 'operasional', 'name' => 'Kepala Operasional', 'email' => 'operasional@tsl.com', 'role' => 'kepala_operasional', 'password' => self::DEFAULT_PASSWORD],
             ['key' => 'finance', 'name' => 'Finance', 'email' => 'finance@tsl.com', 'role' => 'finance', 'password' => self::DEFAULT_PASSWORD],
+            ['key' => 'kapten', 'name' => 'Kapten / Awak Kapal', 'email' => 'kapten@tsl.com', 'role' => 'kapten', 'password' => self::DEFAULT_PASSWORD],
             ['key' => 'developer', 'name' => 'Developer', 'email' => 'tsldev@tsl.com', 'role' => 'developer', 'password' => $devPassword],
         ];
     }
@@ -113,9 +117,51 @@ class AccountProvisioningService
             }
             $user->save();
             $user->roles()->sync([$role->id]);
+
+            // Kapten: tautkan ke crew nakhoda yang sudah ada (bila belum tertaut).
+            // Bila data crew belum ada, crew_id dibiarkan null dan pencocokan nama
+            // akun = nama crew dipakai sebagai fallback saat evaluasi penugasan.
+            if ($acc['role'] === RoleSlug::Kapten->value && ! $user->crew_id) {
+                $crew = self::resolveKaptenCrew();
+                if ($crew) {
+                    $user->forceFill(['crew_id' => $crew->id])->save();
+                }
+            }
+
             $users[$acc['key']] = $user->fresh('roles');
         }
 
+        // Kapten: beri akses menu Perjalanan (daftar/detail dibatasi policy hanya
+        // untuk voyage yang ditugaskan; tanpa izin buat/edit data penuh).
+        $kaptenRole = Role::where('slug', RoleSlug::Kapten->value)->first();
+        if ($kaptenRole && Permission::where('code', 'menu.voyages')->exists()) {
+            $codes = array_values(array_unique([
+                ...$kaptenRole->permissionCodes(),
+                'menu.voyages',
+                'voyages.view',
+            ]));
+            $kaptenRole->syncPermissionCodes($codes);
+        }
+
         return $users;
+    }
+
+    /** Crew nakhoda untuk akun kapten: utamakan "Capt. Bambang Setiawan", lalu nakhoda pertama. */
+    public static function resolveKaptenCrew(): ?Crew
+    {
+        try {
+            if (! Crew::query()->exists()) {
+                return null;
+            }
+
+            return Crew::query()
+                ->where('rank', 'nakhoda')
+                ->orderByRaw("CASE WHEN name = ? THEN 0 ELSE 1 END", ['Capt. Bambang Setiawan'])
+                ->orderBy('id')
+                ->first()
+                ?? Crew::query()->where('name', 'Capt. Bambang Setiawan')->first();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

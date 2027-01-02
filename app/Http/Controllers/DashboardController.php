@@ -25,6 +25,7 @@ use App\Models\InventoryBatch;
 use App\Models\InventoryItem;
 use App\Models\InventoryMovement;
 use App\Models\Invoice;
+use App\Models\ItemRequest;
 use App\Models\LeaveRequest;
 use App\Models\LoginHistory;
 use App\Models\Notification;
@@ -62,6 +63,7 @@ class DashboardController extends Controller
             'inventory' => $this->inventory(),
             'kepala_operasional' => $this->kepalaOperasional(),
             'finance' => $this->finance(),
+            'kapten' => $this->kapten(),
             'developer' => $this->developer(),
             default => [],
         };
@@ -79,7 +81,7 @@ class DashboardController extends Controller
     private function primaryRole($user): string
     {
         $roles = $user->roles->pluck('slug')->all();
-        foreach (['developer', 'direktur', 'administrator', 'kepala_operasional', 'finance', 'hr', 'inventory'] as $candidate) {
+        foreach (['developer', 'direktur', 'administrator', 'kepala_operasional', 'finance', 'hr', 'inventory', 'kapten'] as $candidate) {
             if (in_array($candidate, $roles, true)) {
                 if ($candidate === 'developer' && ! $user->isActiveDeveloper()) {
                     continue;
@@ -743,6 +745,104 @@ class DashboardController extends Controller
             'topPayables' => $topPayables,
             'recentInvoices' => $recentInvoices,
             'recentActivities' => $this->recentAudit(['invoice', 'bill', 'payment', 'bill_payment', 'journal_entry', 'cash_transaction', 'cash_account', 'purchase_order'], 8),
+        ];
+    }
+
+    // =====================================================================
+    // KAPTEN / AWAK KAPAL — ringkasan permintaan barang milik sendiri
+    // =====================================================================
+    private function kapten(): array
+    {
+        $user = request()->user();
+        $requests = ItemRequest::with(['vessel:id,vessel_name', 'items:id,item_request_id,item_name,qty,unit'])
+            ->where('requester_id', $user?->id)
+            ->orderByDesc('created_at')->orderByDesc('id');
+
+        $all = (clone $requests)->get();
+        $recent = $requests->limit(6)->get()->map(fn (ItemRequest $r) => [
+            'id' => $r->id,
+            'request_no' => $r->request_no,
+            'vessel_name' => $r->vessel?->vessel_name,
+            'needed_date' => $r->needed_date?->toDateString(),
+            'priority' => $r->priority,
+            'status' => ItemRequest::normalizeStatus($r->status),
+            'status_label' => ItemRequest::statusLabel($r->status),
+            'items_count' => $r->items->count(),
+            'items_summary' => $r->items->take(2)->pluck('item_name')->implode(', ').($r->items->count() > 2 ? ' +'.($r->items->count() - 2).' lainnya' : ''),
+            'created_at' => $r->created_at?->toDateTimeString(),
+        ])->values()->all();
+
+        $workflow = app(VoyageWorkflowService::class);
+
+        // Perjalanan kapal yang ditugaskan ke kapten ini (via kapten_id atau
+        // fallback ke penugasan awak pada kapal perjalanan).
+        $voyageRows = $user
+            ? Voyage::with(['vessel:id,vessel_name', 'checklists.requirement'])
+                ->visibleToKapten($user)
+                ->orderByRaw("CASE WHEN voyage_status IN ('completed','cancelled') THEN 1 ELSE 0 END")
+                ->orderByDesc('planned_departure')
+                ->orderByDesc('id')
+                ->limit(12)
+                ->get()
+            : collect();
+
+        $voyages = $voyageRows->map(function (Voyage $v) use ($workflow) {
+            $summary = $workflow->checklistSummary($v);
+            $done = (int) ($summary['applicable_done'] ?? 0);
+            $total = (int) ($summary['applicable_total'] ?? 0);
+
+            return [
+                'id' => $v->id,
+                'voyage_code' => $v->voyage_code,
+                'vessel_name' => $v->vessel?->vessel_name,
+                'origin' => $v->origin,
+                'destination' => $v->destination,
+                'voyage_status' => $v->voyage_status,
+                'status_label' => VoyageWorkflowService::statusLabel($v->voyage_status),
+                'planned_departure' => $v->planned_departure?->toDateTimeString(),
+                'actual_departure' => $v->actual_departure?->toDateTimeString(),
+                'checklist_done' => $done,
+                'checklist_total' => $total,
+                'checklist_percent' => $total > 0 ? (int) round(($done / $total) * 100) : 100,
+                'checklist_ready' => (bool) ($summary['completion_ready'] ?? false),
+                'is_active' => in_array($v->voyage_status, VoyageWorkflowService::ACTIVE_STATUSES, true),
+            ];
+        })->values()->all();
+
+        $activeVoyages = array_values(array_map(fn ($v) => [
+            ...$v,
+            'checklist_summary' => [
+                'applicable_done' => $v['checklist_done'],
+                'applicable_total' => $v['checklist_total'],
+            ],
+        ], array_filter($voyages, fn ($v) => $v['is_active'])));
+
+        return [
+            'stats' => [
+                'requests_total' => $all->count(),
+                'requests_pending' => $all->whereIn('status', ItemRequest::statusGroup(ItemRequest::STATUS_DIAJUKAN))->count(),
+                'requests_approved' => $all->whereIn('status', ItemRequest::statusGroup(ItemRequest::STATUS_DISETUJUI))->count(),
+                'requests_completed' => $all->whereIn('status', ItemRequest::statusGroup(ItemRequest::STATUS_SELESAI))->count(),
+                'requests_rejected' => $all->whereIn('status', ItemRequest::statusGroup(ItemRequest::STATUS_DITOLAK))->count(),
+                'voyages_total' => count($voyages),
+                'voyages_active' => count($activeVoyages),
+            ],
+            'requests' => $recent,
+            'voyages' => $voyages,
+            'activeVoyages' => $activeVoyages,
+            'activeVoyage' => $activeVoyages[0] ?? ($voyages[0] ?? null),
+            'recentActivities' => AuditLog::with('user:id,name')
+                ->where('entity_type', 'item_request')
+                ->whereIn('entity_id', $all->pluck('id')->all())
+                ->orderByDesc('timestamp')->orderByDesc('id')->limit(8)->get()
+                ->map(fn (AuditLog $a) => [
+                    'id' => $a->id,
+                    'user_name' => $a->user?->name ?? 'Sistem',
+                    'action' => $a->action,
+                    'entity_type' => $a->entity_type,
+                    'summary' => $a->change_summary,
+                    'timestamp' => $a->timestamp?->toDateTimeString(),
+                ])->values()->all(),
         ];
     }
 

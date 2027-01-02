@@ -6,6 +6,7 @@ use App\Enums\ApprovalStatus;
 use App\Enums\ChecklistCompletion;
 use App\Enums\ExternalApprovalStatus;
 use App\Enums\VoyageStatus;
+use App\Models\CrewAssignment;
 use App\Models\Customer;
 use App\Models\Document;
 use App\Models\Vessel;
@@ -17,6 +18,7 @@ use App\Services\DocumentCompletenessService;
 use App\Services\VoyageWorkflowService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Inertia\Inertia;
@@ -31,8 +33,11 @@ class VoyageController extends Controller
         $this->authorize('viewAny', Voyage::class);
 
         $group = $request->string('group')->toString() ?: 'semua';
+        $user = $request->user();
+        $isKaptenOnly = (bool) $user?->isKaptenOnly();
 
-        $query = Voyage::with('vessel')->orderByDesc('planned_departure');
+        $baseQuery = fn () => Voyage::query()->when($isKaptenOnly, fn ($q) => $q->visibleToKapten($user));
+        $query = $baseQuery()->with(['vessel', 'kapten'])->orderByDesc('planned_departure');
 
         match ($group) {
             'aktif' => $query->whereIn('voyage_status', VoyageWorkflowService::ACTIVE_STATUSES),
@@ -55,19 +60,37 @@ class VoyageController extends Controller
                 ->orWhere('destination', 'like', "%{$search}%"));
         }
 
+        $vesselsQuery = Vessel::orderBy('vessel_name');
+        if ($isKaptenOnly) {
+            // Kapal yang boleh dipilih kapten: kapal penugasan awak aktif + kapal utama
+            // perjalanan yang secara eksplisit ditugaskan kepadanya (kapten_id).
+            $vesselIds = CrewAssignment::query()
+                ->whereIn('crew_id', $user->kaptenCrewIds())
+                ->where('status', 'aktif')
+                ->pluck('vessel_id')
+                ->merge($baseQuery()->pluck('vessel_id'))
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+            $vesselsQuery->whereIn('id', $vesselIds === [] ? [-1] : $vesselIds);
+        }
+
         return Inertia::render('Voyages/Index', [
             'voyages' => $query->limit(100)->get()->map(fn ($v) => $this->mapVoyage($v)),
             'group' => $group,
             'filters' => $request->only(['status', 'vessel_id', 'search']),
-            'vessels' => Vessel::orderBy('vessel_name')->get(['id', 'vessel_name', 'vessel_type', 'vessel_type_custom']),
+            'vessels' => $vesselsQuery->get(['id', 'vessel_name', 'vessel_type', 'vessel_type_custom']),
             'statusCounts' => [
-                'aktif' => Voyage::whereIn('voyage_status', VoyageWorkflowService::ACTIVE_STATUSES)->count(),
-                'pending_review' => Voyage::whereIn('voyage_status', VoyageWorkflowService::DOCUMENT_STATUSES)->count(),
-                'completed' => Voyage::where('voyage_status', VoyageStatus::Completed->value)->count(),
-                'cancelled' => Voyage::where('voyage_status', VoyageStatus::Cancelled->value)->count(),
+                'aktif' => $baseQuery()->whereIn('voyage_status', VoyageWorkflowService::ACTIVE_STATUSES)->count(),
+                'pending_review' => $baseQuery()->whereIn('voyage_status', VoyageWorkflowService::DOCUMENT_STATUSES)->count(),
+                'completed' => $baseQuery()->where('voyage_status', VoyageStatus::Completed->value)->count(),
+                'cancelled' => $baseQuery()->where('voyage_status', VoyageStatus::Cancelled->value)->count(),
             ],
             'statusOptions' => $this->workflow->statusOptions(),
-            'canCreate' => auth()->user()?->can('create', Voyage::class),
+            'canCreate' => $user?->can('create', Voyage::class),
+            'isKapten' => $isKaptenOnly,
+            'isKaptenOnly' => $isKaptenOnly,
         ]);
     }
 
@@ -78,7 +101,22 @@ class VoyageController extends Controller
         return Inertia::render('Voyages/Create', [
             'vessels' => $this->vesselsForVoyageForm(),
             'customers' => Customer::orderBy('name')->get(['id', 'name']),
+            'kaptenList' => $this->kaptenList(),
         ]);
+    }
+
+    /**
+     * Daftar akun ber-role kapten untuk penugasan kapten pada formulir perjalanan.
+     *
+     * @return \Illuminate\Support\Collection<int, array{id:int,name:string}>
+     */
+    private function kaptenList()
+    {
+        return \App\Models\User::whereHas('roles', fn ($q) => $q->where('slug', 'kapten'))
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])
+            ->values();
     }
 
     /**
@@ -160,6 +198,7 @@ class VoyageController extends Controller
             'customer_id' => ['nullable', 'exists:customers,id'],
             'contract_no' => ['nullable', 'string', 'max:80'],
             'person_in_charge' => ['required', 'string', 'max:120'],
+            'kapten_id' => ['nullable', 'exists:users,id'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'commodity_type' => ['nullable', 'string', 'max:60'],
             'commodity_is_custom' => ['nullable', 'boolean'],
@@ -221,6 +260,7 @@ class VoyageController extends Controller
                 'standby_duration_minutes' => null,
                 'activity_type' => $data['activity_type'],
                 'person_in_charge' => $data['person_in_charge'],
+                'kapten_id' => $data['kapten_id'] ?? null,
                 'customer_id' => $data['customer_id'] ?? null,
                 'contract_no' => $data['contract_no'] ?? null,
                 'external_approval_status' => $externalStatus,
@@ -276,14 +316,27 @@ class VoyageController extends Controller
         $this->authorize('view', $voyage);
 
         $voyage->load([
-            'vessel', 'cargo', 'customer', 'relationships.tugboat', 'relationships.barge',
-            'checklists.requirement', 'events', 'invoices', 'bills',
+            'vessel', 'cargo', 'customer', 'kapten', 'relationships.tugboat', 'relationships.barge',
+            'checklists.requirement', 'events', 'invoices', 'bills', 'documents',
         ]);
 
         $this->workflow->refreshChecklistCompletion($voyage);
         $voyage->load('checklists.requirement');
+        $voyage->load('documents');
 
         $user = auth()->user();
+        $isKaptenOnly = (bool) $user?->isKaptenOnly();
+        $canEdit = (bool) $user?->can('update', $voyage);
+        $canReport = (bool) $user?->can('report', $voyage);
+        $canManageChecklist = (bool) $user?->can('manageChecklist', $voyage);
+        $voyageVesselIds = collect([$voyage->vessel_id])
+            ->merge($voyage->relationships->flatMap(fn ($r) => [$r->tugboat_id, $r->barge_id]))
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+        $linkedDocCodes = $voyage->documents->pluck('requirement_code')->filter()->unique()->values()->all();
 
         $completeness = app(DocumentCompletenessService::class)->forVoyage($voyage);
 
@@ -304,6 +357,9 @@ class VoyageController extends Controller
                 'voyage_status' => $voyage->voyage_status,
                 'status_label' => VoyageWorkflowService::statusLabel($voyage->voyage_status),
                 'standby_duration_minutes' => $voyage->standby_duration_minutes,
+                'vessel_filling_duration_minutes' => $voyage->vessel_filling_duration_minutes,
+                'vessel_filling_started_at' => $voyage->vessel_filling_started_at?->toDateTimeString(),
+                'checklist_summary' => $this->workflow->checklistSummary($voyage),
                 'vessel_last_lat' => $voyage->vessel?->last_lat,
                 'vessel_last_lng' => $voyage->vessel?->last_lng,
                 'vessel_last_position_at' => $voyage->vessel?->last_position_at?->toDateTimeString(),
@@ -322,6 +378,9 @@ class VoyageController extends Controller
                 'consignee' => $voyage->consignee ?? '',
                 'activity_type' => $voyage->activity_type,
                 'person_in_charge' => $voyage->person_in_charge,
+                'kapten_id' => $voyage->kapten_id,
+                'kapten_name' => $voyage->kapten?->name,
+                'is_kapten_assigned' => (bool) $user?->isKaptenOnly() && $voyage->isAssignedToKapten($user),
                 'customer_name' => $voyage->customer?->name,
                 'contract_no' => $voyage->contract_no,
                 'external_approval_status' => $voyage->external_approval_status,
@@ -355,8 +414,11 @@ class VoyageController extends Controller
                             'blockers' => $this->workflow->blockersFor($voyage, $target),
                             'is_backward' => VoyageWorkflowService::isBackwardTransition($voyage->voyage_status, $target),
                             'requires_standby' => $target === 'standby_bbm',
-                            'allows_reporting' => in_array($target, ['departed', 'in_transit', 'arrived'], true)
-                                || in_array($voyage->voyage_status, ['departed', 'in_transit', 'arrived'], true),
+                            'requires_location' => $target === 'standby_bbm',
+                            'requires_vessel_filling' => $target === 'filling_vessel',
+                            'requires_checklist' => in_array($target, ['ready_for_departure', 'completed'], true),
+                            'allows_reporting' => in_array($target, VoyageWorkflowService::REPORTING_STATUSES, true)
+                                || in_array($voyage->voyage_status, VoyageWorkflowService::REPORTING_STATUSES, true),
                             'preparation_checklist' => $this->workflow->preparationChecklist($voyage, $target),
                         ],
                     ])->all(),
@@ -400,15 +462,56 @@ class VoyageController extends Controller
                 'barge_name' => $r->barge?->vessel_name,
             ]),
             'cargo' => $voyage->cargo,
-            'checklists' => $voyage->checklists->map(fn ($c) => [
-                'id' => $c->id,
-                'code' => $c->requirement?->code,
-                'name' => $c->requirement?->name,
-                'group_code' => $c->requirement?->group_code,
-                'applicability' => $c->applicability,
-                'completion_status' => $c->completion_status,
-                'notes' => $c->notes,
-            ]),
+            'checklists' => $voyage->checklists->map(function ($c) use ($voyage, $linkedDocCodes) {
+                $requiresEvidence = $this->workflow->requiresEvidence($c->requirement?->code);
+                $evidenceExt = filled($c->evidence_path)
+                    ? strtolower((string) pathinfo($c->evidence_path, PATHINFO_EXTENSION))
+                    : null;
+                $evidenceIsPdf = $evidenceExt === 'pdf';
+
+                return [
+                    'id' => $c->id,
+                    'code' => $c->requirement?->code,
+                    'name' => $c->requirement?->name,
+                    'group_code' => $c->requirement?->group_code,
+                    'applicability' => $c->applicability,
+                    'completion_status' => $c->completion_status,
+                    'notes' => $c->notes,
+                    'requires_evidence' => $requiresEvidence,
+                    'has_evidence' => filled($c->evidence_path),
+                    'evidence_url' => filled($c->evidence_path)
+                        ? route('voyages.checklist.evidence.show', ['voyage' => $voyage->id, 'item' => $c->id])
+                        : null,
+                    'evidence_type' => filled($c->evidence_path) ? ($evidenceIsPdf ? 'pdf' : 'image') : null,
+                    'evidence_is_pdf' => $evidenceIsPdf,
+                    'evidence_original_name' => $c->evidence_original_name,
+                    'evidence_source' => $c->evidence_source,
+                    'evidence_lat' => $c->evidence_lat,
+                    'evidence_lng' => $c->evidence_lng,
+                    'evidence_captured_at' => $c->evidence_captured_at?->toDateTimeString(),
+                    'has_linked_document' => $c->requirement?->code
+                        ? in_array($c->requirement->code, $linkedDocCodes, true)
+                        : false,
+                ];
+            }),
+            'crew' => CrewAssignment::with(['crew', 'vessel'])
+                ->where('status', 'aktif')
+                ->whereIn('vessel_id', $voyageVesselIds === [] ? [-1] : $voyageVesselIds)
+                ->orderBy('vessel_id')
+                ->orderBy('id')
+                ->get()
+                ->filter(fn ($assignment) => $assignment->crew !== null)
+                ->map(fn ($assignment) => [
+                    'id' => $assignment->id,
+                    'crew_id' => $assignment->crew_id,
+                    'name' => $assignment->crew?->name,
+                    'role' => $assignment->role,
+                    'rank' => $assignment->crew?->rank,
+                    'vessel_id' => $assignment->vessel_id,
+                    'vessel_name' => $assignment->vessel?->vessel_name,
+                    'start_date' => $assignment->start_date?->toDateString(),
+                ])
+                ->values(),
             'completeness' => $completeness,
                         'linkableDocuments' => \App\Models\Document::where('is_archived', false)
                 ->where('verification_status', '!=', 'rejected')
@@ -484,15 +587,22 @@ class VoyageController extends Controller
                 'fp_number' => $i->fp_number,
             ]),
             'actions' => [
-                'can_update' => $user?->can('update', $voyage),
-                'can_transition' => $user && ($user->can('update', $voyage) || $user->can('approve', $voyage)),
+                // can_update: aksi progres/checklist (termasuk kapten pada perjalanan yang ditugaskan).
+                // can_edit: edit data penuh perjalanan (tidak pernah untuk kapten murni).
+                'can_update' => $canEdit || ($isKaptenOnly && ($canReport || $canManageChecklist)),
+                'can_edit' => $canEdit && ! $isKaptenOnly,
+                'is_kapten_only' => $isKaptenOnly,
+                'can_report' => $canReport,
+                'can_manage_checklist' => $canManageChecklist,
+                'can_transition' => $user && ($canReport || $user->can('approve', $voyage)),
                 'can_approve' => $user?->can('approve', $voyage)
                     && in_array($voyage->voyage_status, VoyageWorkflowService::DOCUMENT_STATUSES, true)
                     && ! $voyage->approvals()
                         ->where('approval_scope', 'internal')
                         ->where('approval_status', ApprovalStatus::Approved->value)
                         ->exists(),
-                'can_confirm_external' => $user?->can('update', $voyage)
+                'can_confirm_external' => $canEdit
+                    && ! $isKaptenOnly
                     && $voyage->voyage_status === 'document_voyage'
                     && $voyage->external_approval_status !== 'terkonfirmasi',
             ],
@@ -503,7 +613,7 @@ class VoyageController extends Controller
     {
         $user = $request->user();
         abort_unless(
-            $user && ($user->can('update', $voyage) || $user->can('approve', $voyage)),
+            $user && ($user->can('report', $voyage) || $user->can('approve', $voyage)),
             403,
         );
 
@@ -512,12 +622,17 @@ class VoyageController extends Controller
             'custom_status' => ['nullable', 'string', 'max:80'],
             'note' => ['nullable', 'string', 'max:1000'],
             'standby_duration_minutes' => ['nullable', 'integer', 'min:1', 'max:10080'],
+            'vessel_filling_duration_minutes' => ['nullable', 'integer', 'min:1', 'max:10080'],
             'lat' => ['nullable', 'numeric', 'between:-90,90'],
             'lng' => ['nullable', 'numeric', 'between:-180,180'],
+        ], [
+            'vessel_filling_duration_minutes.min' => 'Durasi pengisian vessel minimal 1 menit.',
+            'vessel_filling_duration_minutes.integer' => 'Durasi pengisian vessel harus berupa angka bulat (menit).',
         ]);
 
         $from = $voyage->voyage_status;
         $note = trim((string) ($data['note'] ?? ''));
+        $isBackward = false;
         try {
             if ($data['to'] === '__custom__') {
                 $customLabel = trim((string) ($data['custom_status'] ?? ''));
@@ -531,6 +646,7 @@ class VoyageController extends Controller
 
             $extra = [
                 'standby_duration_minutes' => $data['standby_duration_minutes'] ?? null,
+                'vessel_filling_duration_minutes' => $data['vessel_filling_duration_minutes'] ?? null,
                 'lat' => $data['lat'] ?? null,
                 'lng' => $data['lng'] ?? null,
                 'report_note' => $note,
@@ -542,7 +658,7 @@ class VoyageController extends Controller
                     $missing['standby_duration_minutes'] = 'Durasi standby wajib diisi (menit).';
                 }
                 if (! isset($data['lat']) || $data['lat'] === '' || ! isset($data['lng']) || $data['lng'] === '') {
-                    $missing['lat'] = 'Titik lokasi (latitude & longitude) wajib diisi saat standby di area BBM.';
+                    $missing['lat'] = 'Titik lokasi (latitude & longitude) wajib diisi saat standby di area pengisian BBM.';
                 }
                 if ($missing) {
                     throw ValidationException::withMessages($missing);
@@ -556,6 +672,12 @@ class VoyageController extends Controller
                 AuditService::log('voyage_reported', 'voyage', $voyage->id, null, ['note' => $note, 'lat' => $lat, 'lng' => $lng], "Reporting perjalanan {$voyage->voyage_code}");
 
                 return back()->with('success', 'Laporan & titik lokasi perjalanan diperbarui.');
+            }
+
+            if ($to === 'filling_vessel' && empty($data['vessel_filling_duration_minutes'])) {
+                throw ValidationException::withMessages([
+                    'vessel_filling_duration_minutes' => 'Durasi pengisian vessel wajib diisi (minimal 1 menit).',
+                ]);
             }
 
             $isBackward = VoyageWorkflowService::isBackwardTransition($from, $to);
@@ -638,7 +760,7 @@ class VoyageController extends Controller
 
     public function updateChecklistItem(Request $request, Voyage $voyage, int $itemId)
     {
-        $this->authorize('update', $voyage);
+        $this->authorize('manageChecklist', $voyage);
 
         $data = $request->validate([
             'completion_status' => ['required', 'in:terpenuhi,belum,tidak_berlaku'],
@@ -646,8 +768,7 @@ class VoyageController extends Controller
             'document_id' => ['nullable', 'exists:documents,id'],
         ]);
 
-        $item = $voyage->checklists()->findOrFail($itemId);
-        $item->update($data);
+        $item = $voyage->checklists()->with('requirement')->findOrFail($itemId);
 
         if (! empty($data['document_id'])) {
             $doc = Document::find($data['document_id']);
@@ -656,9 +777,210 @@ class VoyageController extends Controller
             }
         }
 
+        // Semua item: status Terpenuhi wajib memiliki bukti (foto/PDF yang diunggah
+        // atau dokumen dengan kode persyaratan yang sama yang sudah tertaut).
+        if ($data['completion_status'] === ChecklistCompletion::Terpenuhi->value) {
+            $hasLinkedDocument = $voyage->documents()
+                ->where('documents.requirement_code', $item->requirement?->code)
+                ->exists();
+            if (! $item->hasEvidence() && ! $hasLinkedDocument) {
+                $message = 'Unggah bukti checklist (foto JPG/PNG, foto kamera langsung, atau dokumen PDF maks 5 MB) terlebih dahulu sebelum menandai item ini Terpenuhi.';
+
+                throw ValidationException::withMessages(['completion_status' => $message]);
+            }
+        }
+
+        $item->update([
+            'completion_status' => $data['completion_status'],
+            'notes' => $data['notes'] ?? $item->notes,
+        ]);
+
         AuditService::log('checklist_updated', 'voyage', $voyage->id, null, $data, 'Checklist diperbarui', null, 'voyage', $voyage->id);
 
         return back()->with('success', 'Item checklist diperbarui.');
+    }
+
+    /**
+     * Simpan bukti item checklist:
+     * - gambar JPG/PNG (kamera langsung dengan cap waktu/GPS/kode voyage, atau unggahan galeri)
+     * - dokumen PDF (unggahan, maks 5 MB; disajikan sebagai unduhan, tanpa pratinjau di aplikasi)
+     * Item otomatis ditandai Terpenuhi setelah bukti tersimpan.
+     */
+    public function uploadChecklistEvidence(Request $request, Voyage $voyage, int $itemId)
+    {
+        $this->authorize('manageChecklist', $voyage);
+
+        $data = $request->validate([
+            'evidence' => ['required', 'file', 'max:5120'],
+            'source' => ['nullable', 'in:camera,upload'],
+            'lat' => ['nullable', 'numeric', 'between:-90,90'],
+            'lng' => ['nullable', 'numeric', 'between:-180,180'],
+            'captured_at' => ['nullable', 'date'],
+        ], [
+            'evidence.required' => 'Bukti checklist wajib dipilih atau diambil terlebih dahulu.',
+            'evidence.max' => 'Ukuran bukti checklist maksimal 5 MB.',
+            'evidence.file' => 'Berkas bukti checklist tidak valid.',
+            'source.in' => 'Sumber bukti harus kamera langsung atau unggahan.',
+        ]);
+
+        $item = $voyage->checklists()->with('requirement')->findOrFail($itemId);
+
+        $file = $request->file('evidence');
+        $source = $data['source'] ?? 'upload';
+
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'pdf'], true)) {
+            throw ValidationException::withMessages([
+                'evidence' => 'Format bukti checklist harus JPG, PNG, atau PDF.',
+            ]);
+        }
+        $isPdf = $ext === 'pdf';
+
+        $mime = (string) $file->getMimeType();
+        $mimeOk = match ($ext) {
+            'jpg', 'jpeg' => in_array($mime, ['image/jpeg', 'image/jpg'], true),
+            'png' => $mime === 'image/png',
+            'pdf' => $mime === 'application/pdf',
+            default => false,
+        };
+
+        // Verifikasi magic bytes agar isi berkas sesuai ekstensi (JPG/PNG/PDF).
+        $handle = @fopen($file->getRealPath(), 'rb');
+        $head = $handle ? (string) fread($handle, 8) : '';
+        if ($handle) {
+            fclose($handle);
+        }
+        $magicOk = match ($ext) {
+            'png' => str_starts_with($head, "\x89PNG\r\n\x1a\n"),
+            'jpg', 'jpeg' => str_starts_with($head, "\xFF\xD8\xFF"),
+            'pdf' => str_starts_with($head, '%PDF-'),
+            default => false,
+        };
+        if (! $mimeOk || ! $magicOk) {
+            throw ValidationException::withMessages([
+                'evidence' => 'Isi berkas tidak sesuai dengan format JPG/PNG/PDF yang valid.',
+            ]);
+        }
+        if ($file->getSize() > 5 * 1024 * 1024) {
+            throw ValidationException::withMessages([
+                'evidence' => 'Ukuran bukti checklist maksimal 5 MB.',
+            ]);
+        }
+
+        $oldPath = $item->evidence_path;
+        $path = $file->store('voyages/checklist-evidence/'.$voyage->id, 'local');
+        $capturedAt = ! empty($data['captured_at']) ? \Carbon\Carbon::parse($data['captured_at']) : now();
+        $lat = ! $isPdf && isset($data['lat']) && $data['lat'] !== null && $data['lat'] !== '' ? (float) $data['lat'] : null;
+        $lng = ! $isPdf && isset($data['lng']) && $data['lng'] !== null && $data['lng'] !== '' ? (float) $data['lng'] : null;
+        if ($isPdf) {
+            // Dokumen PDF selalu dianggap unggahan dokumen (bukan foto kamera).
+            $source = 'upload';
+        }
+
+        $item->update([
+            'evidence_path' => $path,
+            'evidence_source' => $source,
+            'evidence_lat' => $lat,
+            'evidence_lng' => $lng,
+            'evidence_captured_at' => $capturedAt,
+            'evidence_original_name' => $file->getClientOriginalName(),
+            'completion_status' => ChecklistCompletion::Terpenuhi->value,
+        ]);
+
+        if ($oldPath && $oldPath !== $path) {
+            try {
+                Storage::disk('local')->delete($oldPath);
+            } catch (\Throwable) {
+                // abaikan kegagalan hapus berkas lama
+            }
+        }
+
+        $sourceLabel = $isPdf ? 'unggahan dokumen PDF' : ($source === 'camera' ? 'kamera langsung' : 'unggahan galeri');
+        $coords = $lat !== null && $lng !== null
+            ? number_format($lat, 6, '.', '').', '.number_format($lng, 6, '.', '')
+            : '-';
+        $description = 'Bukti '.($item->requirement?->name ?? 'checklist').' diunggah ('.$sourceLabel.')'.($isPdf ? '' : ' | Titik: '.$coords);
+
+        $this->workflow->recordEvent($voyage, \App\Enums\VoyageEventType::Uploaded, $description, [
+            'checklist_item_id' => $item->id,
+            'requirement_code' => $item->requirement?->code,
+            'evidence_source' => $source,
+            'evidence_type' => $isPdf ? 'pdf' : 'image',
+            'lat' => $lat,
+            'lng' => $lng,
+            'captured_at' => $capturedAt->toDateTimeString(),
+            'user_name' => auth()->user()?->name ?? 'Sistem',
+        ]);
+
+        AuditService::log(
+            'checklist_evidence_uploaded',
+            'voyage',
+            $voyage->id,
+            null,
+            [
+                'checklist_item_id' => $item->id,
+                'source' => $source,
+                'evidence_type' => $isPdf ? 'pdf' : 'image',
+                'lat' => $lat,
+                'lng' => $lng,
+                'captured_at' => $capturedAt->toDateTimeString(),
+            ],
+            'Bukti checklist diunggah: '.($item->requirement?->name ?? 'checklist'),
+        );
+
+        return back()->with('success', 'Bukti checklist tersimpan dan item ditandai Terpenuhi.');
+    }
+
+    /**
+     * Sajikan bukti checklist:
+     * - gambar JPG/PNG: inline (pratinjau)
+     * - PDF: attachment/unduhan saja (tanpa pratinjau di aplikasi)
+     */
+    public function checklistEvidence(Request $request, Voyage $voyage, int $itemId)
+    {
+        $this->authorize('view', $voyage);
+
+        $item = $voyage->checklists()->findOrFail($itemId);
+        $path = $item->evidence_path;
+        if (! $path || ! Storage::disk('local')->exists($path)) {
+            abort(404, 'Bukti checklist belum diunggah atau berkas tidak ditemukan.');
+        }
+
+        $disk = Storage::disk('local');
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        if ($ext === 'pdf') {
+            $actualMime = $disk->mimeType($path);
+            abort_unless($actualMime === 'application/pdf', 404);
+            $name = $item->evidence_original_name
+                ?: 'bukti-'.$voyage->voyage_code.'-'.$item->id.'.pdf';
+            $name = trim((string) preg_replace('/[^A-Za-z0-9._-]+/', '-', $name), '-.') ?: 'bukti.pdf';
+            if (! str_ends_with(strtolower($name), '.pdf')) {
+                $name .= '.pdf';
+            }
+
+            return $disk->download($path, $name, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="'.$name.'"',
+                'X-Content-Type-Options' => 'nosniff',
+                'Cache-Control' => 'private, max-age=0, no-store',
+            ]);
+        }
+
+        abort_unless(in_array($ext, ['jpg', 'jpeg', 'png'], true), 404);
+
+        $actualMime = $disk->mimeType($path);
+        abort_unless(in_array($actualMime, ['image/jpeg', 'image/png'], true), 404);
+        $mime = $actualMime === 'image/png' ? 'image/png' : 'image/jpeg';
+
+        $name = 'bukti-'.$voyage->voyage_code.'-'.$item->id.'.'.$ext;
+
+        return $disk->response($path, $name, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline; filename="'.$name.'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=0, no-store',
+        ]);
     }
 
     public function linkDocument(Request $request, Voyage $voyage)
@@ -752,6 +1074,8 @@ class VoyageController extends Controller
             'actual_arrival' => $v->actual_arrival?->toDateTimeString(),
             'external_approval_status' => $v->external_approval_status,
             'person_in_charge' => $v->person_in_charge,
+            'kapten_id' => $v->kapten_id,
+            'kapten_name' => $v->kapten?->name,
         ];
     }
 
@@ -760,6 +1084,7 @@ class VoyageController extends Controller
     public function edit(Voyage $voyage)
     {
         $this->authorize('update', $voyage);
+        abort_if((bool) auth()->user()?->isKaptenOnly(), 403, 'Kapten hanya dapat memperbarui progres & checklist perjalanan.');
 
         return Inertia::render('Voyages/Edit', [
             'voyage' => [
@@ -777,6 +1102,7 @@ class VoyageController extends Controller
                 'customer_id' => (string) ($voyage->customer_id ?? ''),
                 'contract_no' => $voyage->contract_no,
                 'person_in_charge' => $voyage->person_in_charge,
+                'kapten_id' => (string) ($voyage->kapten_id ?? ''),
                 'notes' => $voyage->notes,
                 'commodity_type' => $voyage->cargo()->first()?->commodity_type ?? '',
                 'weight_ton' => (string) ($voyage->cargo()->first()?->weight_ton ?? ''),
@@ -786,6 +1112,7 @@ class VoyageController extends Controller
             ],
             'vessels' => $this->vesselsForVoyageForm($voyage->id),
             'customers' => Customer::orderBy('name')->get(['id', 'name']),
+            'kaptenList' => $this->kaptenList(),
             'isEdit' => true,
         ]);
     }
@@ -793,6 +1120,7 @@ class VoyageController extends Controller
     public function update(Request $request, Voyage $voyage)
     {
         $this->authorize('update', $voyage);
+        abort_if((bool) $request->user()?->isKaptenOnly(), 403, 'Kapten hanya dapat memperbarui progres & checklist perjalanan.');
 
         if (in_array($voyage->voyage_status, ['departed', 'in_transit', 'arrived', 'voyage_closure', 'completed', 'cancelled'], true)) {
             return back()->with('error', 'Perjalanan yang sudah berlayar/selesai tidak dapat diedit - gunakan catatan perjalanan.');
@@ -813,6 +1141,7 @@ class VoyageController extends Controller
             'customer_id' => ['nullable', 'exists:customers,id'],
             'contract_no' => ['nullable', 'string', 'max:80'],
             'person_in_charge' => ['required', 'string', 'max:120'],
+            'kapten_id' => ['nullable', 'exists:users,id'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'commodity_type' => ['nullable', 'string', 'max:60'],
             'commodity_is_custom' => ['nullable', 'boolean'],
@@ -840,7 +1169,7 @@ class VoyageController extends Controller
             $data['barge_id'] ?? null,
         ], $voyage->id);
 
-        $before = $voyage->only(['vessel_id', 'origin', 'destination', 'planned_departure', 'person_in_charge', 'contract_no']);
+        $before = $voyage->only(['vessel_id', 'origin', 'destination', 'planned_departure', 'person_in_charge', 'contract_no', 'kapten_id']);
 
         DB::transaction(function () use ($voyage, $data) {
             $vessel = Vessel::findOrFail($data['vessel_id']);
@@ -856,6 +1185,7 @@ class VoyageController extends Controller
                 'estimated_arrival' => $data['estimated_arrival'] ?? null,
                 'activity_type' => $data['activity_type'],
                 'person_in_charge' => $data['person_in_charge'],
+                'kapten_id' => $data['kapten_id'] ?? null,
                 'customer_id' => $data['customer_id'] ?? null,
                 'contract_no' => $data['contract_no'] ?? null,
                 'notes' => $data['notes'] ?? null,

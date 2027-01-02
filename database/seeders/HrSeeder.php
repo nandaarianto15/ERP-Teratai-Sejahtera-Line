@@ -10,6 +10,7 @@ use App\Models\CrewAssignment;
 use App\Models\CrewCertificate;
 use App\Models\CrewMovement;
 use App\Models\EmployeeAdvance;
+use App\Models\EmployeeLetter;
 use App\Models\HoursOfRestLog;
 use App\Models\LeaveRequest;
 use App\Models\OfficeEmployee;
@@ -298,5 +299,27 @@ class HrSeeder extends Seeder
             'status' => 'draft',
             'notes' => 'Permohonan sijil ON.',
         ]);
+
+        // Contoh surat SDM: Surat Keterangan Aktif (ABK) & Slip Gaji (karyawan kantor).
+        EmployeeLetter::updateOrCreate(
+            ['employee_type' => 'abk', 'employee_id' => $crews[0]->id, 'jenis' => 'Surat Keterangan Aktif'],
+            [
+                'doc_no' => '001/SDM-TSL/'.now()->year,
+                'tanggal' => now()->toDateString(),
+                'period' => null,
+                'isi' => 'Diterbitkan untuk keperluan administrasi perbankan.',
+                'created_by' => $hr->id,
+            ]
+        );
+        EmployeeLetter::updateOrCreate(
+            ['employee_type' => 'karyawan', 'employee_id' => $employees[0]->id, 'jenis' => 'Slip Gaji'],
+            [
+                'doc_no' => '002/SDM-TSL/'.now()->year,
+                'tanggal' => now()->toDateString(),
+                'period' => now()->format('Y-m'),
+                'isi' => 'Slip gaji bulanan.',
+                'created_by' => $hr->id,
+            ]
+        );
     }
 }

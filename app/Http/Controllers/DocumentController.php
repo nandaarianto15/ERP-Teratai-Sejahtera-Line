@@ -76,6 +76,12 @@ class DocumentController extends Controller
                 'expired' => $query->where('has_expiry', true)
                     ->whereNotNull('expiry_date')
                     ->whereDate('expiry_date', '<', now()->toDateString()),
+                'expiring_14' => $query->where('has_expiry', true)
+                    ->whereNotNull('expiry_date')
+                    ->whereBetween('expiry_date', [
+                        now()->toDateString(),
+                        now()->addDays(14)->toDateString(),
+                    ]),
                 'expiring_soon' => $query->where('has_expiry', true)
                     ->whereNotNull('expiry_date')
                     ->whereBetween('expiry_date', [

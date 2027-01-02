@@ -4,6 +4,8 @@ import ImpersonationBanner from '@/Components/dev/ImpersonationBanner';
 // [WATERMARK NONAKTIF] Aktifkan kembali watermark dengan menghapus komentar pada import ini
 // dan pada pemakaian <SecurityWatermark /> di bagian bawah file ini.
 // import SecurityWatermark from '@/Components/watermark/SecurityWatermark';
+import KaptenMobileShell from '@/Components/kapten-mobile/KaptenMobileShell';
+import { useKaptenMobile } from '@/Components/kapten-mobile/useIsMobile';
 import Sidebar from '@/Components/layout/Sidebar';
 import Topbar from '@/Components/layout/Topbar';
 import { ToastHost } from '@/Components/ui/Toast';
@@ -25,6 +27,7 @@ export default function AuthenticatedLayout({
     children: ReactNode;
 }) {
     const { flash } = usePage<PageProps>().props;
+    const isKaptenMobile = useKaptenMobile();
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
     // Sidebar dikontrol manual lewat tombol di header rail.
@@ -75,6 +78,12 @@ export default function AuthenticatedLayout({
             window.removeEventListener('hashchange', handleHighlight);
         };
     }, [currentUrl]);
+
+    // Kapten murni di layar mobile (< 1024px): kerangka mobile khusus dengan bottom bar floating.
+    // Desktop dan role lain tetap memakai Sidebar + Topbar seperti sebelumnya.
+    if (isKaptenMobile) {
+        return <KaptenMobileShell>{children}</KaptenMobileShell>;
+    }
 
     return (
         <div className="h-dvh overflow-hidden bg-appbg">

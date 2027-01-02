@@ -26,6 +26,7 @@ class VoyageSeeder extends Seeder
         $archive = app(DocumentArchiveService::class);
         $ops = $this->user('kepala_operasional');
         $direktur = $this->user('direktur');
+        $kaptenId = \App\Models\User::whereHas('roles', fn ($q) => $q->where('slug', 'kapten'))->orderBy('id')->value('id');
         $tug = $this->tug();
         $barge = $this->barge();
         Auth::login($ops);
@@ -54,7 +55,7 @@ class VoyageSeeder extends Seeder
             ['in_transit', 'Bontang', 'batu_bara', 1500, -2],
         ];
 
-        $flow = ['planned', 'standby_bbm', 'filling_bbm', 'to_vessel_point', 'filling_vessel', 'document_bbm', 'document_voyage', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'completed'];
+        $flow = ['planned', 'standby_bbm', 'filling_bbm', 'to_vessel_point', 'filling_vessel', 'document_bbm', 'document_voyage', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'to_unloading_point', 'anchored', 'completed'];
         $year = now()->year;
         $roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][(int) now()->format('n') - 1];
 
@@ -77,6 +78,7 @@ class VoyageSeeder extends Seeder
                 'voyage_status' => 'planned',
                 'activity_type' => 'towing',
                 'person_in_charge' => 'Andi Pratama (Operasional)',
+                'kapten_id' => $kaptenId,
                 'customer_id' => $customerId,
                 'contract_no' => 'KTR-TSL-'.str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT),
                 'external_approval_status' => 'tidak_diperlukan',
@@ -146,7 +148,9 @@ class VoyageSeeder extends Seeder
             }
             $workflow->refreshChecklistCompletion($voyage);
             if ($fullDocs) {
-                $voyage->checklists()->where('applicability', 'wajib')->update(['completion_status' => 'terpenuhi']);
+                // Termasuk item kondisional yang berlaku (mis. Surat Assist) dan bukti bongkar muat,
+                // agar blocker transisi Siap Berangkat / Selesai terpenuhi pada data contoh.
+                $voyage->checklists()->update(['completion_status' => 'terpenuhi']);
             }
 
             // Jalankan transisi sesuai target status baru.
@@ -162,6 +166,9 @@ class VoyageSeeder extends Seeder
                     $extra = [];
                     if ($step === 'standby_bbm') {
                         $extra = ['standby_duration_minutes' => 45, 'lat' => -0.502, 'lng' => 117.153];
+                    }
+                    if ($step === 'filling_vessel') {
+                        $extra = ['vessel_filling_duration_minutes' => 30];
                     }
                     if (in_array($step, ['departed', 'in_transit'], true)) {
                         $extra = ['lat' => -0.510 + ($i * 0.001), 'lng' => 117.160 + ($i * 0.001)];

@@ -39,7 +39,7 @@ class AnalyticsService
     /** Label status voyage harus sama dengan VOYAGE_STATUS_LABELS di Voyage Management. */
     private const VOYAGE_STATUS_LABELS = [
         'planned' => 'Direncanakan',
-        'standby_bbm' => 'Standby di Area BBM',
+        'standby_bbm' => 'Standby di Area Pengisian BBM',
         'filling_bbm' => 'Proses Pengisian BBM',
         'to_vessel_point' => 'Selesai Pengisian BBM / Menuju Titik Vessel',
         'filling_vessel' => 'Pengisian Vessel',
@@ -49,6 +49,8 @@ class AnalyticsService
         'departed' => 'Berangkat',
         'in_transit' => 'Dalam Pelayaran',
         'arrived' => 'Tiba',
+        'to_unloading_point' => 'Menuju Titik Bongkar/Muat',
+        'anchored' => 'Titik Berlabuh',
         'completed' => 'Selesai',
         'delayed' => 'Tertunda',
         'cancelled' => 'Dibatalkan',

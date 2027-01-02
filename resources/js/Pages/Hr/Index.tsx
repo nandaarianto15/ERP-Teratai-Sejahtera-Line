@@ -15,9 +15,10 @@ import { classNames, formatDate, formatRupiah } from '@/lib/format';
 import { type PageProps } from '@/types';
 import { useSync } from '@/lib/sync/SyncProvider';
 import { Head, router, useForm } from '@inertiajs/react';
-import { AlertTriangle, Briefcase, CalendarDays, CheckCircle2, ChevronDown, Clock, FileText, GraduationCap, Pencil, Plus, Printer, Search, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, Briefcase, CalendarDays, CheckCircle2, ChevronDown, Clock, ExternalLink, FileText, GraduationCap, Pencil, Plus, Printer, QrCode, RefreshCw, Search, ShieldCheck, Trash2, UserX, Users } from 'lucide-react';
 import { Button, Checkbox, Col, Divider, Form, Input, InputNumber, Row, Select as AntSelect, Table, Tag } from 'antd';
-import { FormEvent, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import { FormEvent, useEffect, useState } from 'react';
 
 const LEGACY_RANKS: [string, string][] = [
     ['nakhoda', 'Nakhoda'],
@@ -43,6 +44,326 @@ const CERT_TYPES: [string, string][] = [
     ['passport', 'Passpor'], ['lainnya', 'Lainnya'],
 ];
 
+/** Hitung usia dari birth_date (YYYY-MM-DD). */
+function hitungUsia(birthDate?: string | null): { usia: number } | null {
+    if (! birthDate) return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(birthDate));
+    if (! match) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (! year || ! month || ! day) return null;
+    const now = new Date();
+    let usia = now.getFullYear() - year;
+    const bulanIni = now.getMonth() + 1;
+    if (bulanIni < month || (bulanIni === month && now.getDate() < day)) usia -= 1;
+    if (usia < 0) return null;
+    return { usia };
+}
+
+/** Label ringkas usia; "-" bila tanggal lahir kosong. */
+function usiaLabel(birthDate?: string | null): string {
+    const info = hitungUsia(birthDate);
+    return info ? `Usia ${info.usia} th` : '-';
+}
+
+type RankOption = { value: string; label: string };
+
+/** Gabungkan jabatan bawaan dengan jabatan kustom (tanpa duplikat, case-insensitive). */
+function gabungJabatan(base: [string, string][], extra: [string, string][]): [string, string][] {
+    const list: [string, string][] = [...base];
+    const known = new Set<string>();
+    list.forEach(([value, label]) => {
+        known.add(value.trim().toLowerCase());
+        known.add(label.trim().toLowerCase());
+    });
+    for (const [rawValue, rawLabel] of extra) {
+        const value = rawValue.trim();
+        if (! value) continue;
+        const label = rawLabel.trim() || value;
+        const vKey = value.toLowerCase();
+        const lKey = label.toLowerCase();
+        if (known.has(vKey) || known.has(lKey)) continue;
+        list.push([value, label]);
+        known.add(vKey);
+        known.add(lKey);
+    }
+    return list;
+}
+
+/** Combobox creatable: pilih dari daftar atau tambah opsi baru langsung dari dropdown. */
+function CreatableSelect({
+    value,
+    options,
+    onChange,
+    onAdd,
+    placeholder = 'Pilih atau ketik',
+    addLabel = 'Tambah',
+    allowClear = false,
+}: {
+    value: string;
+    options: RankOption[];
+    onChange: (value: string) => void;
+    onAdd: (label: string) => void;
+    placeholder?: string;
+    addLabel?: string;
+    allowClear?: boolean;
+}) {
+    const [search, setSearch] = useState('');
+    const trimmed = search.trim();
+    const existing = trimmed
+        ? options.find((o) => o.value.toLowerCase() === trimmed.toLowerCase() || o.label.toLowerCase() === trimmed.toLowerCase())
+        : undefined;
+
+    const addOption = () => {
+        if (! trimmed) return;
+        if (existing) {
+            onChange(existing.value);
+        } else {
+            onAdd(trimmed);
+            onChange(trimmed);
+        }
+        setSearch('');
+    };
+
+    return (
+        <AntSelect
+            value={value || undefined}
+            onChange={(v) => { onChange(v ?? ''); setSearch(''); }}
+            onSelect={() => setSearch('')}
+            onBlur={() => setSearch('')}
+            onClear={() => setSearch('')}
+            allowClear={allowClear}
+            placeholder={placeholder}
+            style={{ width: '100%' }}
+            showSearch={{
+                searchValue: search,
+                onSearch: setSearch,
+                optionFilterProp: 'label',
+                filterOption: (input, option) => {
+                    const q = input.toLowerCase();
+                    return String(option?.label ?? '').toLowerCase().includes(q)
+                        || String(option?.value ?? '').toLowerCase().includes(q);
+                },
+            }}
+            options={options}
+            popupRender={(menu) => (
+                <>
+                    {menu}
+                    {trimmed.length > 0 && ! existing && (
+                        <div className="border-t border-[#E2E8F0] p-1">
+                            <button
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={addOption}
+                                className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-medium text-[#1D4E9E] hover:bg-[#EEF4FC]"
+                            >
+                                <Plus size={13} /> {`${addLabel} '${trimmed}'`}
+                            </button>
+                        </div>
+                    )}
+                </>
+            )}
+        />
+    );
+}
+
+/** Combobox jabatan ABK: pilih dari daftar atau tambah jabatan baru langsung dari dropdown. */
+function CreatableRankSelect(props: Omit<Parameters<typeof CreatableSelect>[0], 'addLabel'>) {
+    return <CreatableSelect {...props} addLabel="Tambah jabatan" placeholder={props.placeholder ?? 'Pilih atau ketik jabatan'} />;
+}
+
+/** Daftar bawaan jabatan karyawan kantor (opsi dari data karyawan & tambahan sesi ikut digabung). */
+const DEFAULT_POSITIONS = [
+    'Direktur', 'Manager', 'Supervisor', 'Staf', 'Admin', 'Kasir', 'Akuntan',
+    'HR Officer', 'Marketing', 'Operator', 'Satpam', 'OB',
+];
+
+/** Daftar bawaan departemen karyawan kantor. */
+const DEFAULT_DEPARTMENTS = [
+    'Direksi', 'Operasional', 'Keuangan', 'SDM & Umum', 'Pemasaran', 'IT', 'Gudang', 'Logistik', 'K3',
+];
+
+/** Gabungkan opsi teks (bawaan + data existing + tambahan sesi) tanpa duplikat case-insensitive. */
+function mergeTextOptions(defaults: string[], existing: unknown[], custom: string[], current?: unknown): RankOption[] {
+    const seen = new Set<string>();
+    const out: RankOption[] = [];
+    for (const raw of [...defaults, ...existing, ...custom, current]) {
+        const text = String(raw ?? '').trim();
+        if (! text) continue;
+        const key = text.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ value: text, label: text });
+    }
+    return out;
+}
+
+/** Baca opsi kustom yang tersimpan di sessionStorage (opsional, aman bila tidak tersedia). */
+function readSessionList(key: string): string[] {
+    try {
+        if (typeof window === 'undefined') return [];
+        const raw = window.sessionStorage.getItem(key);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+    } catch {
+        return [];
+    }
+}
+
+/** Simpan opsi kustom agar tetap muncul pada form berikutnya dalam sesi yang sama. */
+function writeSessionList(key: string, list: string[]) {
+    try {
+        if (typeof window === 'undefined') return;
+        window.sessionStorage.setItem(key, JSON.stringify(list));
+    } catch {
+        // abaikan bila storage tidak tersedia
+    }
+}
+
+interface LeaveQrInfo {
+    exists: boolean;
+    active: boolean;
+    url: string | null;
+    expires_at: string | null;
+    expires_at_label: string | null;
+    issued_by?: string | null;
+    revoked?: boolean;
+    valid_hours?: number;
+}
+
+/** Kartu QR pengajuan cuti: HR menerbitkan QR (berlaku 12 jam) untuk di-scan pekerja. */
+function LeaveQrCard({
+    leaveQr,
+    canManage,
+}: {
+    leaveQr?: LeaveQrInfo | null;
+    canManage: boolean;
+}) {
+    const [now, setNow] = useState<number>(() => Date.now());
+    const [processing, setProcessing] = useState(false);
+
+    useEffect(() => {
+        const timer = window.setInterval(() => setNow(Date.now()), 1000);
+        return () => window.clearInterval(timer);
+    }, []);
+
+    const expiresMs = leaveQr?.expires_at ? new Date(leaveQr.expires_at).getTime() : 0;
+    const remainingMs = leaveQr?.active && expiresMs > 0 ? Math.max(0, expiresMs - now) : 0;
+    const active = Boolean(leaveQr?.active) && remainingMs > 0;
+    const hours = Math.floor(remainingMs / 3600000);
+    const minutes = Math.floor((remainingMs % 3600000) / 60000);
+    const seconds = Math.floor((remainingMs % 60000) / 1000);
+    const countdown = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    const validHours = leaveQr?.valid_hours ?? 12;
+
+    const regenerate = () => {
+        if (processing) return;
+        setProcessing(true);
+        router.post(
+            '/sdm/cuti/qr',
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setProcessing(false),
+            },
+        );
+    };
+
+    return (
+        <Card
+            title={
+                <span className="inline-flex items-center gap-2">
+                    <QrCode size={15} className="text-[#1D4E9E]" />
+                    QR Pengajuan Cuti untuk Pekerja
+                </span>
+            }
+            description={`Terbitkan QR terlebih dahulu. Pekerja scan QR untuk membuka form pengajuan cuti/izin dari ponsel. QR hanya berlaku ${validHours} jam; jika hangus, HR harus generate ulang.`}
+        >
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+                <div className="space-y-3">
+                    {active ? (
+                        <div className="inline-flex items-center gap-2 rounded-full border border-[#C7E6D2] bg-[#EAF7EF] px-3 py-1.5 text-xs font-bold text-[#15803D]">
+                            <span className="h-2 w-2 rounded-full bg-[#15803D]" />
+                            QR Aktif · sisa {countdown}
+                        </div>
+                    ) : leaveQr?.exists ? (
+                        <div className="inline-flex items-center gap-2 rounded-full border border-[#F3C4C6] bg-[#FDECEC] px-3 py-1.5 text-xs font-bold text-[#C0262D]">
+                            <AlertTriangle size={13} />
+                            {leaveQr.revoked ? 'QR sudah diganti' : 'QR kedaluwarsa'} · perlu generate ulang
+                        </div>
+                    ) : (
+                        <div className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-[#F3F6FA] px-3 py-1.5 text-xs font-bold text-[#5B6B82]">
+                            <QrCode size={13} />
+                            Belum ada QR yang diterbitkan
+                        </div>
+                    )}
+
+                    <div className="space-y-1 text-xs leading-relaxed text-[#5B6B82]">
+                        {active ? (
+                            <>
+                                <p>
+                                    Berlaku sampai <strong className="text-[#0F172A]">{leaveQr?.expires_at_label ?? '-'}</strong>
+                                    {leaveQr?.issued_by ? ` · diterbitkan oleh ${leaveQr.issued_by}` : ''}
+                                </p>
+                                <p>Pekerja cukup scan QR dari kamera ponsel, isi form, lalu kirim. Pengajuan otomatis masuk daftar di bawah dengan status Diajukan.</p>
+                            </>
+                        ) : (
+                            <p>
+                                Klik tombol <strong className="text-[#0F172A]">Terbitkan QR</strong> untuk membuat QR baru yang berlaku {validHours} jam.
+                                {leaveQr?.exists ? ' QR lama tidak dapat dipakai lagi.' : ''}
+                            </p>
+                        )}
+                    </div>
+
+                    {canManage && (
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                                type="primary"
+                                icon={active ? <RefreshCw size={14} /> : <QrCode size={14} />}
+                                loading={processing}
+                                onClick={regenerate}
+                            >
+                                {active || leaveQr?.exists ? 'Generate Ulang QR' : 'Terbitkan QR'}
+                            </Button>
+                            {active && leaveQr?.url && (
+                                <a href={leaveQr.url} target="_blank" rel="noreferrer">
+                                    <Button icon={<ExternalLink size={14} />}>Buka Halaman Pengajuan</Button>
+                                </a>
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                <div className="flex justify-center lg:justify-end">
+                    {active && leaveQr?.url ? (
+                        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.35)]">
+                            <QRCodeSVG
+                                value={leaveQr.url}
+                                size={188}
+                                level="M"
+                                marginSize={2}
+                                fgColor="#0F172A"
+                                bgColor="#FFFFFF"
+                                title="QR Pengajuan Cuti"
+                            />
+                            <p className="mt-2 max-w-[188px] break-all text-center font-mono text-[9px] leading-snug text-[#8796AA]">
+                                {leaveQr.url.replace(/^https?:\/\//, '')}
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="flex h-[214px] w-[214px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-4 text-center">
+                            <QrCode size={44} className="text-[#C9D2DE]" />
+                            <p className="mt-2 text-xs font-semibold text-[#5B6B82]">QR belum aktif</p>
+                            <p className="mt-0.5 text-[11px] leading-snug text-[#8796AA]">Terbitkan QR untuk ditampilkan di sini.</p>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </Card>
+    );
+}
+
 export default function HrIndex({
     tab,
     crews,
@@ -57,11 +378,12 @@ export default function HrIndex({
     canHorManage,
     leaveRequests = [],
     leaveBalances = {},
+    leaveQr = null,
     leaveTypes = ['Tahunan', 'Sakit', 'Izin', 'Melahirkan', 'Cuti Besar', 'Unpaid'],
     cutiJatah = 12,
     trainings = [],
     letters = [],
-    letterTypes = ['Kontrak Baru', 'Perpanjang Kontrak', 'SP 1', 'SP 2', 'SP 3', 'Pemutusan Hubungan Kerja (PHK)', 'Surat Pengalaman Kerja', 'Surat Keterangan Bekerja', 'Mutasi'],
+    letterTypes = ['Kontrak Baru', 'Perpanjang Kontrak', 'SP 1', 'SP 2', 'SP 3', 'Pemutusan Hubungan Kerja (PHK)', 'Surat Pengalaman Kerja', 'Surat Keterangan Bekerja', 'Mutasi', 'Surat Keterangan Aktif', 'Slip Gaji'],
     canManage = false,
     sdmStats,
 }: PageProps<{
@@ -69,6 +391,8 @@ export default function HrIndex({
     sdmStats?: {
         crew_active: number;
         office_active: number;
+        crew_inactive?: number;
+        office_inactive?: number;
         hor_logs_count: number;
         hor_non_compliant: number;
     };
@@ -84,6 +408,7 @@ export default function HrIndex({
     canHorManage?: boolean;
     leaveRequests?: Array<Record<string, any>>;
     leaveBalances?: Record<string, { jatah: number; terpakai: number; sisa: number }>;
+    leaveQr?: LeaveQrInfo | null;
     leaveTypes?: string[];
     cutiJatah?: number;
     trainings?: Array<Record<string, any>>;
@@ -93,6 +418,9 @@ export default function HrIndex({
 }>) {
     const RANKS: [string, string][] = (rankList ?? LEGACY_RANKS.map(([value, label]) => ({ value, label })))
         .map((r: any) => [String(r.value ?? r[0]), String(r.label ?? r[1])]);
+    const [customRanks, setCustomRanks] = useState<[string, string][]>([]);
+    const [customPositions, setCustomPositions] = useState<string[]>(() => readSessionList('hr:custom-positions'));
+    const [customDepartments, setCustomDepartments] = useState<string[]>(() => readSessionList('hr:custom-departments'));
 
     const [modal, setModal] = useState<null | 'crew' | 'employee' | 'cert' | 'editCrew' | 'editCert' | 'editAssignment' | 'addAssignment' | 'editEmployee'
         | 'hor' | 'leave' | 'editLeave' | 'training' | 'letter'>(null);
@@ -104,8 +432,10 @@ export default function HrIndex({
     const trainingForm = useForm({
         title: '', date: todayStr, provider: '', participants: [] as string[], notes: '',
     });
+    const currentMonth = todayStr.slice(0, 7);
     const letterForm = useForm({
-        employee: '', jenis: 'Kontrak Baru', doc_no: '', contract_no: '', contract_start: todayStr, contract_end: '', tanggal: todayStr, isi: '',
+        employee: '', jenis: 'Kontrak Baru', doc_no: '', contract_no: '', contract_start: todayStr, contract_end: '', tanggal: todayStr,
+        period: currentMonth, isi: '',
     });
     const [certCrewId, setCertCrewId] = useState<number | null>(null);
     const [editCrew, setEditCrew] = useState<any>(null);
@@ -372,7 +702,10 @@ export default function HrIndex({
         trainingForm.post('/sdm/training', { preserveScroll: true, onSuccess: () => setModal(null) });
     };
     const openLetterAdd = () => {
-        letterForm.setData({ employee: '', jenis: 'Kontrak Baru', doc_no: '', contract_no: '', contract_start: todayStr, contract_end: '', tanggal: todayStr, isi: '' });
+        letterForm.setData({
+            employee: '', jenis: 'Kontrak Baru', doc_no: '', contract_no: '', contract_start: todayStr, contract_end: '',
+            tanggal: todayStr, period: currentMonth, isi: '',
+        });
         letterForm.clearErrors();
         setModal('letter');
     };
@@ -381,17 +714,110 @@ export default function HrIndex({
         const [employee_type, employee_id] = letterForm.data.employee.split(':');
         letterForm.transform((d) => ({
             employee_type, employee_id: Number(employee_id), jenis: d.jenis, doc_no: d.doc_no, contract_no: d.contract_no,
-            contract_start: d.contract_start || null, contract_end: d.contract_end || null, tanggal: d.tanggal, isi: d.isi,
+            contract_start: d.contract_start || null, contract_end: d.contract_end || null, tanggal: d.tanggal,
+            period: d.jenis === 'Slip Gaji' ? (d.period || currentMonth) : null, isi: d.isi,
         }));
         letterForm.post('/sdm/surat', { preserveScroll: true, onSuccess: () => setModal(null) });
     };
 
+    const allCrews = crews ?? [];
+    const extraRanks: [string, string][] = [];
+    allCrews.forEach((c: any) => {
+        extraRanks.push([String(c.rank ?? ''), String(c.rank_label ?? c.rank ?? '')]);
+        ((c.assignments ?? []) as any[]).forEach((a: any) => {
+            extraRanks.push([String(a.role ?? ''), String(a.role ?? '')]);
+        });
+    });
+    customRanks.forEach((r) => extraRanks.push(r));
+    const rankPairs = gabungJabatan(RANKS, extraRanks);
+    const rankSelectOptions: RankOption[] = rankPairs.map(([value, label]) => ({ value, label }));
+    const addCustomRank = (label: string) => {
+        const trimmed = label.trim();
+        if (! trimmed) return;
+        setCustomRanks((prev) => (prev.some(([v]) => v.toLowerCase() === trimmed.toLowerCase()) ? prev : [...prev, [trimmed, trimmed]]));
+    };
+    const addCustomPosition = (label: string) => {
+        const trimmed = label.trim();
+        if (! trimmed) return;
+        setCustomPositions((prev) => {
+            if (prev.some((v) => v.toLowerCase() === trimmed.toLowerCase())) return prev;
+            const next = [...prev, trimmed];
+            writeSessionList('hr:custom-positions', next);
+            return next;
+        });
+    };
+    const addCustomDepartment = (label: string) => {
+        const trimmed = label.trim();
+        if (! trimmed) return;
+        setCustomDepartments((prev) => {
+            if (prev.some((v) => v.toLowerCase() === trimmed.toLowerCase())) return prev;
+            const next = [...prev, trimmed];
+            writeSessionList('hr:custom-departments', next);
+            return next;
+        });
+    };
+    const jabatanLabel = (raw?: string | null): string => {
+        const text = String(raw ?? '').trim();
+        if (! text) return '-';
+        const found = rankPairs.find(([value, label]) => value.toLowerCase() === text.toLowerCase() || label.toLowerCase() === text.toLowerCase());
+        return found ? found[1] : text;
+    };
+    const allEmployees = employees ?? [];
+    const positionOptions = mergeTextOptions(
+        DEFAULT_POSITIONS,
+        allEmployees.map((e: any) => e.position),
+        customPositions,
+        editEmployee?.position,
+    );
+    const departmentOptions = mergeTextOptions(
+        DEFAULT_DEPARTMENTS,
+        allEmployees.map((e: any) => e.department),
+        customDepartments,
+        editEmployee?.department,
+    );
+    const activeCrews = allCrews.filter((c: any) => (c.status ?? 'aktif') === 'aktif');
+    const activeEmployees = allEmployees.filter((e: any) => (e.status ?? 'aktif') === 'aktif');
+    const inactiveCrews = allCrews.filter((c: any) => (c.status ?? 'aktif') !== 'aktif');
+    const inactiveEmployees = allEmployees.filter((e: any) => (e.status ?? 'aktif') !== 'aktif');
+    const inactivePeople = [
+        ...inactiveCrews.map((c: any) => ({
+            key: `abk:${c.id}`,
+            id: c.id,
+            peopleType: 'ABK',
+            name: c.name,
+            nik: c.nik,
+            position: jabatanLabel(c.rank),
+            unit: 'ABK / Awak Kapal',
+            status: c.status,
+            birth_date: c.birth_date,
+            lastPlacement: (c.assignments ?? [])[0] ?? null,
+        })),
+        ...inactiveEmployees.map((e: any) => ({
+            key: `karyawan:${e.id}`,
+            id: e.id,
+            peopleType: 'Karyawan Kantor',
+            name: e.name,
+            nik: e.nik,
+            position: e.position ?? '-',
+            unit: e.department ?? 'Karyawan Kantor',
+            status: e.status,
+            birth_date: e.birth_date,
+            lastPlacement: null as any,
+        })),
+    ].sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
+
     const tabs = [
-        { key: 'abk', label: 'ABK / Awak Kapal', icon: Users, count: crews?.length },
-        { key: 'karyawan', label: 'Karyawan Kantor', icon: Briefcase, count: employees?.length },
+        { key: 'abk', label: 'ABK / Awak Kapal', icon: Users, count: sdmStats?.crew_active ?? activeCrews.length },
+        { key: 'karyawan', label: 'Karyawan Kantor', icon: Briefcase, count: sdmStats?.office_active ?? activeEmployees.length },
         { key: 'cuti', label: 'Cuti & Izin', icon: CalendarDays, count: leaveRequests?.length },
         { key: 'training', label: 'Training', icon: GraduationCap, count: trainings?.length },
         { key: 'letters', label: 'Surat & Kontrak', icon: FileText, count: letters?.length },
+        {
+            key: 'nonaktif',
+            label: 'Nonaktif / Berhenti',
+            icon: UserX,
+            count: (sdmStats?.crew_inactive ?? inactiveCrews.length) + (sdmStats?.office_inactive ?? inactiveEmployees.length),
+        },
         ...(horAccess ? [{ key: 'hor', label: 'Hours of Rest', icon: Clock }] : []),
     ];
 
@@ -441,6 +867,10 @@ export default function HrIndex({
         { title: 'Jabatan', dataIndex: 'position', key: 'position', render: (v: string) => <span className="text-[#5B6B82]">{v}</span> },
         { title: 'Departemen', dataIndex: 'department', key: 'department', render: (v: string) => <span className="text-[#5B6B82]">{v}</span> },
         { title: 'Masuk', dataIndex: 'join_date', key: 'join_date', render: (v: string) => <span className="text-[#5B6B82]">{formatDate(v)}</span> },
+        {
+            title: 'Usia', key: 'usia',
+            render: (_: any, r: Record<string, any>) => <span className="whitespace-nowrap text-xs text-[#5B6B82]">{usiaLabel(r.birth_date)}</span>,
+        },
         { title: 'Pokok', dataIndex: 'base_salary', key: 'base_salary', render: (v: any) => <span className="tabular-nums">{formatRupiah(v)}</span> },
         { title: 'Tunjangan', dataIndex: 'allowances', key: 'allowances', render: (v: any) => <span className="tabular-nums">{formatRupiah(v)}</span> },
         {
@@ -530,24 +960,29 @@ export default function HrIndex({
         }] : []),
     ];
 
-    // ===== Pencarian lintas tab SDM (ABK, karyawan, cuti, training, surat) =====
+    // ===== Pencarian lintas tab SDM (ABK, karyawan, cuti, training, surat, nonaktif) =====
     const searchTerm = search.trim().toLowerCase();
     const hit = (...parts: unknown[]) => parts.some((p) => String(p ?? '').toLowerCase().includes(searchTerm));
-    const filteredCrews = (crews ?? []).filter((c: any) => !searchTerm || hit(
+    const filteredCrews = activeCrews.filter((c: any) => !searchTerm || hit(
         c.name, c.nik, c.kode_nik, c.rank, c.rank_label, c.status, c.employment_type,
-        ...(c.assignments ?? []).map((a: any) => `${a.vessel_name} ${a.role}`),
+        ...(c.assignments ?? []).map((a: any) => `${a.vessel_name} ${a.role} ${a.status}`),
         ...(c.certificates ?? []).map((ct: any) => `${ct.cert_type} ${ct.number}`),
     ));
-    const filteredEmployees = (employees ?? []).filter((e: any) => !searchTerm || hit(e.name, e.nik, e.position, e.department, e.status, e.employment_type, e.phone, e.email));
+    const filteredEmployees = activeEmployees.filter((e: any) => !searchTerm || hit(e.name, e.nik, e.position, e.department, e.status, e.employment_type, e.phone, e.email));
+    const filteredInactive = inactivePeople.filter((p: any) => !searchTerm || hit(
+        p.name, p.nik, p.position, p.unit, p.status, p.peopleType,
+        p.lastPlacement?.vessel_name, p.lastPlacement?.role,
+    ));
     const filteredLeaves = leaveRequests.filter((l: any) => !searchTerm || hit(l.employee_name, l.type, l.status, l.note));
     const filteredTrainings = trainings.filter((t: any) => !searchTerm || hit(t.title, t.provider, t.status, ...(t.participant_names ?? [])));
-    const filteredLetters = letters.filter((l: any) => !searchTerm || hit(l.employee_name, l.jenis, l.doc_no, l.contract_no));
+    const filteredLetters = letters.filter((l: any) => !searchTerm || hit(l.employee_name, l.jenis, l.doc_no, l.contract_no, l.period));
     const tabSearchMeta: Record<string, { placeholder: string; shown: number; total: number; unit: string }> = {
-        abk: { placeholder: 'Cari nama, jabatan, kapal, atau sertifikat…', shown: filteredCrews.length, total: (crews ?? []).length, unit: 'awak' },
-        karyawan: { placeholder: 'Cari nama, jabatan, atau departemen…', shown: filteredEmployees.length, total: (employees ?? []).length, unit: 'karyawan' },
+        abk: { placeholder: 'Cari nama, jabatan, kapal, atau sertifikat…', shown: filteredCrews.length, total: activeCrews.length, unit: 'awak' },
+        karyawan: { placeholder: 'Cari nama, jabatan, atau departemen…', shown: filteredEmployees.length, total: activeEmployees.length, unit: 'karyawan' },
         cuti: { placeholder: 'Cari nama pekerja, tipe cuti, atau status…', shown: filteredLeaves.length, total: leaveRequests.length, unit: 'pengajuan' },
         training: { placeholder: 'Cari judul atau penyelenggara training…', shown: filteredTrainings.length, total: trainings.length, unit: 'training' },
         letters: { placeholder: 'Cari nama pekerja, jenis, atau nomor surat…', shown: filteredLetters.length, total: letters.length, unit: 'surat' },
+        nonaktif: { placeholder: 'Cari nama, jabatan, kapal terakhir, atau status…', shown: filteredInactive.length, total: inactivePeople.length, unit: 'pekerja' },
     };
     const searchMeta = tabSearchMeta[tab];
 
@@ -706,7 +1141,7 @@ export default function HrIndex({
                             {[
                                 { label: 'Hari tercatat', value: String(horStats.recorded), color: '#0F172A' },
                                 { label: 'Patuh WLR', value: String(horStats.compliant), color: '#15803D' },
-                                { label: 'Langgar', value: String(horStats.violations), color: horStats.violations > 0 ? '#1D4E9E' : '#5B6B82' },
+                                { label: 'Langgar', value: String(horStats.violations), color: horStats.violations > 0 ? '#C0262D' : '#5B6B82' },
                                 { label: 'Rata² istirahat', value: `${horStats.avgRest} jam`, color: '#0F172A' },
                             ].map((s) => (
                                 <Col key={s.label} xs={12} lg={6}>
@@ -773,6 +1208,7 @@ export default function HrIndex({
 
             {tab === 'cuti' && (
                 <div className="space-y-4">
+                    <LeaveQrCard leaveQr={leaveQr} canManage={canManage} />
                     <Card
                         title="Cuti & Izin Pekerja"
                         description={`Alur persetujuan: Diajukan → Disetujui Atasan → Disetujui (HRD). Cuti yang disetujui final otomatis disinkronkan ke Absensi; cuti Unpaid dipakai sebagai potongan hari tidak dibayar di Payroll.`}
@@ -791,7 +1227,7 @@ export default function HrIndex({
                                     pagination={filteredLeaves.length > 12 ? { pageSize: 12, showSizeChanger: false } : false}
                                     scroll={{ x: 1080 }}
                                     columns={[
-                                        { title: 'Pekerja', key: 'emp', render: (_: any, l: any) => <div><p className="font-medium text-[#0F172A]">{l.employee_name}</p><p className="text-xs text-[#5B6B82]">{l.employee_type === 'abk' ? 'ABK / Awak Kapal' : 'Karyawan Kantor'}</p></div> },
+                                        { title: 'Pekerja', key: 'emp', render: (_: any, l: any) => <div><p className="font-medium text-[#0F172A]">{l.employee_name}</p><p className="text-xs text-[#5B6B82]">{l.employee_type === 'abk' ? 'ABK / Awak Kapal' : 'Karyawan Kantor'}{l.via_qr ? ' · Via QR' : ''}</p></div> },
                                         { title: 'Tipe', dataIndex: 'type', key: 'type', render: (v: string) => <Badge tone={v === 'Tahunan' ? 'info' : v === 'Sakit' ? 'warning' : v === 'Unpaid' ? 'danger' : 'neutral'}>{v}</Badge> },
                                         { title: 'Tanggal', key: 'range', render: (_: any, l: any) => <span className="text-xs text-[#5B6B82]">{formatDate(l.from_date)} s/d {formatDate(l.to_date)}</span> },
                                         { title: 'Hari', dataIndex: 'days', key: 'days', align: 'center' as const, render: (v: number) => <span className="font-semibold tabular-nums">{v}</span> },
@@ -886,14 +1322,33 @@ export default function HrIndex({
                                     scroll={{ x: 920 }}
                                     columns={[
                                         { title: 'Pekerja', dataIndex: 'employee_name', key: 'employee', render: (v: string) => <span className="font-medium text-[#0F172A]">{v}</span> },
-                                        { title: 'Jenis', dataIndex: 'jenis', key: 'jenis', render: (v: string) => <Badge tone={v.includes('PHK') ? 'danger' : v.startsWith('SP') ? 'warning' : v.includes('Kontrak') ? 'info' : 'neutral'}>{v}</Badge> },
+                                        {
+                                            title: 'Jenis', dataIndex: 'jenis', key: 'jenis',
+                                            render: (v: string, l: any) => (
+                                                <div>
+                                                    <Badge tone={v.includes('PHK') ? 'danger' : v.startsWith('SP') ? 'warning' : v.includes('Kontrak') ? 'info' : v === 'Slip Gaji' ? 'success' : v === 'Surat Keterangan Aktif' ? 'info' : 'neutral'}>{v}</Badge>
+                                                    {l.period && <div className="mt-1 text-[11px] text-[#5B6B82]">Periode {l.period}</div>}
+                                                </div>
+                                            ),
+                                        },
                                         { title: 'Tanggal', dataIndex: 'tanggal', key: 'tanggal', render: (v: string) => formatDate(v) },
                                         { title: 'No. Surat / Kontrak', key: 'no', render: (_: any, l: any) => <span className="font-mono text-xs text-[#5B6B82]">{[l.doc_no, l.contract_no].filter(Boolean).join(' · ') || '-'}</span> },
                                         { title: 'Masa Kontrak', key: 'masa', render: (_: any, l: any) => l.contract_start || l.contract_end ? <span className="text-xs text-[#5B6B82]">{l.contract_start ? formatDate(l.contract_start) : '-'} s/d {l.contract_end ? formatDate(l.contract_end) : '-'}</span> : '-' },
                                         {
                                             title: 'Aksi', key: 'actions', align: 'right' as const,
-                                            render: (_: any, l: any) => canManage && (
-                                                <Button size="small" danger icon={<Trash2 size={12} />} onClick={() => setConfirmDel({ url: `/sdm/surat/${l.id}`, label: `surat ${l.jenis} ${l.employee_name}` })} />
+                                            render: (_: any, l: any) => (
+                                                <div className="flex flex-wrap justify-end gap-1.5">
+                                                    <Button
+                                                        size="small"
+                                                        icon={<Printer size={12} />}
+                                                        onClick={() => window.open(`/sdm/surat/${l.id}/cetak`, '_blank')}
+                                                    >
+                                                        Cetak PDF
+                                                    </Button>
+                                                    {canManage && (
+                                                        <Button size="small" danger icon={<Trash2 size={12} />} onClick={() => setConfirmDel({ url: `/sdm/surat/${l.id}`, label: `surat ${l.jenis} ${l.employee_name}` })} />
+                                                    )}
+                                                </div>
                                             ),
                                         },
                                     ]}
@@ -907,8 +1362,10 @@ export default function HrIndex({
 
             {tab === 'abk' && (
                 <>
-                    {(crews ?? []).length === 0 ? (
+                    {allCrews.length === 0 ? (
                         <EmptyState icon={Users} title="Belum ada ABK" description="Daftarkan awak kapal beserta penempatan & sertifikat." />
+                    ) : activeCrews.length === 0 ? (
+                        <EmptyState icon={Users} title="Tidak ada ABK aktif" description="ABK yang berstatus cuti, selesai, atau nonaktif dapat dilihat di tab Nonaktif / Berhenti." />
                     ) : filteredCrews.length === 0 ? (
                         <EmptyState icon={Users} title="Tidak ada awak yang cocok" description="Ubah kata kunci pencarian atau kosongkan kolom cari." />
                     ) : (
@@ -922,7 +1379,12 @@ export default function HrIndex({
                             <div className="divide-y divide-[#EEF2F7]">
                                 {filteredCrews.map((c: any) => {
                                     const open = expandedCrew === c.id;
-                                    const assignments = c.assignments ?? [];
+                                    const assignments = [...(c.assignments ?? [])].sort((a: any, b: any) => {
+                                        const sa = String(a.start_date ?? '').slice(0, 10);
+                                        const sb = String(b.start_date ?? '').slice(0, 10);
+                                        if (sa !== sb) return sb.localeCompare(sa);
+                                        return Number(b.id ?? 0) - Number(a.id ?? 0);
+                                    });
                                     const activeAssignments = assignments.filter((a: any) => a.status === 'aktif');
                                     const shownAssignments = activeAssignments.length > 0 ? activeAssignments : assignments.slice(0, 1);
                                     const certs = c.certificates ?? [];
@@ -930,7 +1392,7 @@ export default function HrIndex({
                                         .map((ct: any) => ct.days_left)
                                         .filter((d: any) => d !== null && d !== undefined);
                                     const soonest = validDays.length > 0 ? Math.min(...validDays) : null;
-                                    const rankLabel = c.rank_label ?? RANKS.find((r) => r[0] === c.rank)?.[1] ?? c.rank;
+                                    const rankLabel = jabatanLabel(c.rank);
                                     return (
                                         <div key={c.id} id={`record-crew-${c.id}`}>
                                             <div className="grid grid-cols-1 items-center gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.9fr)_auto] lg:gap-4">
@@ -948,6 +1410,9 @@ export default function HrIndex({
                                                         </p>
                                                         <p className="mt-0.5 truncate text-[11px] text-[#8796AA]">
                                                             NIK {c.nik || '-'} · HP {c.phone || '-'}
+                                                        </p>
+                                                        <p className={`mt-0.5 truncate text-[11px] ${hitungUsia(c.birth_date) ? 'text-[#5B6B82]' : 'text-[#8796AA]'}`}>
+                                                            {usiaLabel(c.birth_date)}
                                                         </p>
                                                     </div>
                                                 </div>
@@ -1033,13 +1498,22 @@ export default function HrIndex({
                                                 </div>
                                             </div>
 
-                                            {open && (
+                                            <div
+                                                className={`grid transition-all duration-300 ease-out ${
+                                                    open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                                                }`}
+                                                aria-hidden={!open}
+                                            >
+                                                <div className="overflow-hidden">
                                                 <div className="border-t border-[#EEF2F7] bg-[#F8FAFC] px-4 py-4 sm:px-5">
                                                     <Row gutter={[16, 16]}>
                                                         <Col xs={24} lg={12}>
                                                             <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4">
                                                                 <div className="mb-3 flex items-center justify-between gap-2">
-                                                                    <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Penempatan</p>
+                                                                    <div>
+                                                                        <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Riwayat Penempatan</p>
+                                                                        <p className="text-[11px] text-[#8796AA]">{assignments.length} penempatan · {activeAssignments.length} aktif</p>
+                                                                    </div>
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => { setAddAssignmentCrewId(c.id); assignmentForm.setData('crew_id', String(c.id)); assignmentForm.setData('role', c.rank); setModal('addAssignment'); }}
@@ -1049,41 +1523,47 @@ export default function HrIndex({
                                                                     </button>
                                                                 </div>
                                                                 {assignments.length === 0 ? (
-                                                                    <p className="text-sm text-[#5B6B82]">Belum ditempatkan.</p>
+                                                                    <p className="text-sm text-[#5B6B82]">Belum pernah ditempatkan.</p>
                                                                 ) : (
                                                                     <div className="space-y-2">
                                                                         {assignments.map((a: any, i: number) => (
-                                                                            <div key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] px-3 py-2">
+                                                                            <div key={a.id ?? i} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] px-3 py-2">
                                                                                 <div className="min-w-0">
-                                                                                    <p className="truncate text-sm font-medium text-[#0F172A]">{a.vessel_name}</p>
-                                                                                    <p className="text-xs text-[#5B6B82]">{a.role} · {formatDate(a.start_date)} → {formatDate(a.end_date)}</p>
+                                                                                    <p className="truncate text-sm font-medium text-[#0F172A]">{a.vessel_name || '-'}</p>
+                                                                                    <p className="text-xs text-[#5B6B82]">
+                                                                                        {jabatanLabel(a.role)} · {formatDate(a.start_date)} s/d {a.end_date ? formatDate(a.end_date) : (a.status === 'aktif' ? 'sekarang' : '-')}
+                                                                                    </p>
                                                                                 </div>
                                                                                 <div className="flex items-center gap-1.5">
-                                                                                    <Badge tone={a.status === 'aktif' ? 'success' : 'neutral'}>{a.status}</Badge>
-                                                                                    <button
-                                                                                        type="button"
-                                                                                        onClick={() => {
-                                                                                            setEditAssignment(a);
-                                                                                            editAssignmentForm.setData({
-                                                                                                vessel_id: String((vessels ?? []).find((v: any) => v.vessel_name === a.vessel_name)?.id ?? ''),
-                                                                                                role: a.role,
-                                                                                                start_date: String(a.start_date).slice(0, 10),
-                                                                                                end_date: a.end_date ? String(a.end_date).slice(0, 10) : '',
-                                                                                                status: a.status,
-                                                                                            });
-                                                                                            setModal('editAssignment');
-                                                                                        }}
-                                                                                        className="btn btn-secondary btn-sm"
-                                                                                    >
-                                                                                        Edit
-                                                                                    </button>
-                                                                                    <button
-                                                                                        type="button"
-                                                                                        onClick={() => setConfirmDel({ url: `/sdm/penempatan/${a.id}`, label: `penempatan ${a.vessel_name} - ${c.name}` })}
-                                                                                        className="btn btn-secondary btn-sm"
-                                                                                    >
-                                                                                        Lepas
-                                                                                    </button>
+                                                                                    <Badge tone={a.status === 'aktif' ? 'success' : a.status === 'cuti' ? 'warning' : 'neutral'}>{a.status}</Badge>
+                                                                                    {a.status === 'aktif' && (
+                                                                                        <>
+                                                                                            <button
+                                                                                                type="button"
+                                                                                                onClick={() => {
+                                                                                                    setEditAssignment(a);
+                                                                                                    editAssignmentForm.setData({
+                                                                                                        vessel_id: String(a.vessel_id ?? (vessels ?? []).find((v: any) => v.vessel_name === a.vessel_name)?.id ?? ''),
+                                                                                                        role: a.role,
+                                                                                                        start_date: String(a.start_date).slice(0, 10),
+                                                                                                        end_date: a.end_date ? String(a.end_date).slice(0, 10) : '',
+                                                                                                        status: a.status,
+                                                                                                    });
+                                                                                                    setModal('editAssignment');
+                                                                                                }}
+                                                                                                className="btn btn-secondary btn-sm"
+                                                                                            >
+                                                                                                Edit
+                                                                                            </button>
+                                                                                            <button
+                                                                                                type="button"
+                                                                                                onClick={() => setConfirmDel({ url: `/sdm/penempatan/${a.id}`, label: `penempatan ${a.vessel_name} - ${c.name}` })}
+                                                                                                className="btn btn-secondary btn-sm"
+                                                                                            >
+                                                                                                Lepas
+                                                                                            </button>
+                                                                                        </>
+                                                                                    )}
                                                                                 </div>
                                                                             </div>
                                                                         ))}
@@ -1168,14 +1648,15 @@ export default function HrIndex({
                                                     </Row>
                                                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                                                         <p className="text-xs text-[#5B6B82]">
-                                                            NIK: {c.nik ?? '-'} · {c.birth_place ?? '-'}, {formatDate(c.birth_date)} · HP: {c.phone ?? '-'}
+                                                            NIK: {c.nik ?? '-'} · {c.birth_place ?? '-'}, {formatDate(c.birth_date)} · {usiaLabel(c.birth_date)} · HP: {c.phone ?? '-'}
                                                         </p>
                                                         <Button danger size="small" onClick={() => setConfirmDel({ url: `/sdm/abk/${c.id}`, label: `ABK ${c.name}` })}>
                                                             Hapus ABK
                                                         </Button>
                                                     </div>
                                                 </div>
-                                            )}
+                                                </div>
+                                            </div>
                                         </div>
                                     );
                                 })}
@@ -1186,8 +1667,10 @@ export default function HrIndex({
             )}
 
             {tab === 'karyawan' && (
-                (employees ?? []).length === 0 ? (
+                allEmployees.length === 0 ? (
                     <EmptyState icon={Briefcase} title="Belum ada karyawan kantor" description="Tambahkan data karyawan kantor untuk perhitungan payroll." />
+                ) : activeEmployees.length === 0 ? (
+                    <EmptyState icon={Briefcase} title="Tidak ada karyawan kantor aktif" description="Karyawan berstatus keluar atau nonaktif dapat dilihat di tab Nonaktif / Berhenti." />
                 ) : filteredEmployees.length === 0 ? (
                     <EmptyState icon={Briefcase} title="Tidak ada karyawan yang cocok" description="Ubah kata kunci pencarian atau kosongkan kolom cari." />
                 ) : (
@@ -1197,9 +1680,76 @@ export default function HrIndex({
                         rowKey="id"
                         pagination={filteredEmployees.length > 15 ? { pageSize: 15, showSizeChanger: false } : false}
                         size="small"
-                        scroll={{ x: 900 }}
+                        scroll={{ x: 1040 }}
                         rowClassName={() => 'hover:bg-[#F3F6FA]'}
                     />
+                )
+            )}
+
+            {tab === 'nonaktif' && (
+                inactivePeople.length === 0 ? (
+                    <EmptyState icon={UserX} title="Tidak ada pekerja nonaktif" description="Seluruh ABK dan karyawan kantor berstatus aktif." />
+                ) : filteredInactive.length === 0 ? (
+                    <EmptyState icon={UserX} title="Tidak ada pekerja yang cocok" description="Ubah kata kunci pencarian atau kosongkan kolom cari." />
+                ) : (
+                    <Card
+                        title="Nonaktif / Berhenti"
+                        description="ABK dan karyawan kantor yang tidak berstatus aktif (cuti, selesai, keluar, nonaktif, berhenti, off). Penempatan terakhir ABK ditampilkan dari riwayat penempatan."
+                    >
+                        <div className="overflow-x-auto">
+                            <Table
+                                dataSource={filteredInactive}
+                                rowKey="key"
+                                size="small"
+                                pagination={filteredInactive.length > 12 ? { pageSize: 12, showSizeChanger: false } : false}
+                                scroll={{ x: 980 }}
+                                rowClassName={() => 'hover:bg-[#F3F6FA]'}
+                                columns={[
+                                    {
+                                        title: 'Nama', key: 'name',
+                                        render: (_: any, r: any) => (
+                                            <div>
+                                                <p className="font-medium text-[#0F172A]">{r.name}</p>
+                                                <p className="text-xs text-[#5B6B82]">NIK {r.nik || '-'} · {usiaLabel(r.birth_date)}</p>
+                                            </div>
+                                        ),
+                                    },
+                                    {
+                                        title: 'Tipe', key: 'peopleType',
+                                        render: (_: any, r: any) => <Badge tone={r.peopleType === 'ABK' ? 'info' : 'neutral'}>{r.peopleType}</Badge>,
+                                    },
+                                    {
+                                        title: 'Jabatan', key: 'position',
+                                        render: (_: any, r: any) => (
+                                            <div>
+                                                <p className="text-[#0F172A]">{r.position || '-'}</p>
+                                                <p className="text-[11px] text-[#5B6B82]">{r.unit}</p>
+                                            </div>
+                                        ),
+                                    },
+                                    {
+                                        title: 'Penempatan Terakhir', key: 'lastPlacement',
+                                        render: (_: any, r: any) => r.lastPlacement ? (
+                                            <div>
+                                                <p className="text-sm text-[#0F172A]">{r.lastPlacement.vessel_name || '-'}</p>
+                                                <p className="text-[11px] text-[#5B6B82]">
+                                                    {jabatanLabel(r.lastPlacement.role)} · {formatDate(r.lastPlacement.start_date)} s/d {r.lastPlacement.end_date ? formatDate(r.lastPlacement.end_date) : 'sekarang'} · {r.lastPlacement.status}
+                                                </p>
+                                            </div>
+                                        ) : <span className="text-xs text-[#8796AA]">-</span>,
+                                    },
+                                    {
+                                        title: 'Status', key: 'status',
+                                        render: (_: any, r: any) => (
+                                            <Badge tone={r.status === 'cuti' || r.status === 'off' ? 'warning' : r.status === 'aktif' ? 'success' : 'danger'}>
+                                                {r.status || '-'}
+                                            </Badge>
+                                        ),
+                                    },
+                                ]}
+                            />
+                        </div>
+                    </Card>
                 )
             )}
 
@@ -1274,11 +1824,12 @@ export default function HrIndex({
                         </div>
                         <div>
                             <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jabatan Pelayaran *</label>
-                            <AntSelect
+                            <CreatableRankSelect
                                 value={crewForm.data.rank}
+                                options={rankSelectOptions}
                                 onChange={(v) => crewForm.setData('rank', v)}
-                                style={{ width: '100%' }}
-                                options={RANKS.map(([k, v]) => ({ value: k, label: v }))}
+                                onAdd={addCustomRank}
+                                placeholder="Pilih atau ketik jabatan pelayaran"
                             />
                         </div>
                         <div>
@@ -1417,12 +1968,31 @@ export default function HrIndex({
                             <Input value={employeeForm.data.name} onChange={(e) => employeeForm.setData('name', e.target.value)} />
                         </div>
                         <div>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">NIK</label>
+                            <Input value={employeeForm.data.nik} onChange={(e) => employeeForm.setData('nik', e.target.value)} placeholder="Nomor Induk Karyawan / KTP" />
+                        </div>
+                        <div>
                             <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jabatan *</label>
-                            <Input value={employeeForm.data.position} onChange={(e) => employeeForm.setData('position', e.target.value)} />
+                            <CreatableSelect
+                                value={employeeForm.data.position}
+                                options={positionOptions}
+                                onChange={(v) => employeeForm.setData('position', v)}
+                                onAdd={addCustomPosition}
+                                placeholder="Pilih atau ketik jabatan"
+                                addLabel="Tambah jabatan"
+                            />
                         </div>
                         <div>
                             <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Departemen</label>
-                            <Input value={employeeForm.data.department} onChange={(e) => employeeForm.setData('department', e.target.value)} />
+                            <CreatableSelect
+                                value={employeeForm.data.department}
+                                options={departmentOptions}
+                                onChange={(v) => employeeForm.setData('department', v)}
+                                onAdd={addCustomDepartment}
+                                placeholder="Pilih atau ketik departemen"
+                                addLabel="Tambah departemen"
+                                allowClear
+                            />
                         </div>
                         <div>
                             <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal Masuk</label>
@@ -1547,11 +2117,11 @@ export default function HrIndex({
                         </div>
                         <div>
                             <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jabatan *</label>
-                            <AntSelect
+                            <CreatableRankSelect
                                 value={editCrewForm.data.rank}
+                                options={rankSelectOptions}
                                 onChange={(v) => editCrewForm.setData('rank', v)}
-                                style={{ width: '100%' }}
-                                options={RANKS.map(([k, v]) => ({ value: k, label: v }))}
+                                onAdd={addCustomRank}
                             />
                         </div>
                         <div>
@@ -1685,7 +2255,13 @@ export default function HrIndex({
                         </div>
                         <div>
                             <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jabatan di Kapal *</label>
-                            <Input value={assignmentForm.data.role} onChange={(e) => assignmentForm.setData('role', e.target.value)} />
+                            <CreatableRankSelect
+                                value={assignmentForm.data.role}
+                                options={rankSelectOptions}
+                                onChange={(v) => assignmentForm.setData('role', v)}
+                                onAdd={addCustomRank}
+                                placeholder="Pilih atau ketik jabatan di kapal"
+                            />
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
@@ -1727,7 +2303,12 @@ export default function HrIndex({
                         </div>
                         <div>
                             <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jabatan *</label>
-                            <Input value={editAssignmentForm.data.role} onChange={(e) => editAssignmentForm.setData('role', e.target.value)} />
+                            <CreatableRankSelect
+                                value={editAssignmentForm.data.role}
+                                options={rankSelectOptions}
+                                onChange={(v) => editAssignmentForm.setData('role', v)}
+                                onAdd={addCustomRank}
+                            />
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                             <div>
@@ -1776,12 +2357,31 @@ export default function HrIndex({
                             <Input value={editEmployeeForm.data.name} onChange={(e) => editEmployeeForm.setData('name', e.target.value)} />
                         </div>
                         <div>
+                            <label className="mb-1 block text-xs font-medium text-[#5B6B82]">NIK</label>
+                            <Input value={editEmployeeForm.data.nik} onChange={(e) => editEmployeeForm.setData('nik', e.target.value)} placeholder="Nomor Induk Karyawan / KTP" />
+                        </div>
+                        <div>
                             <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Jabatan *</label>
-                            <Input value={editEmployeeForm.data.position} onChange={(e) => editEmployeeForm.setData('position', e.target.value)} />
+                            <CreatableSelect
+                                value={editEmployeeForm.data.position}
+                                options={positionOptions}
+                                onChange={(v) => editEmployeeForm.setData('position', v)}
+                                onAdd={addCustomPosition}
+                                placeholder="Pilih atau ketik jabatan"
+                                addLabel="Tambah jabatan"
+                            />
                         </div>
                         <div>
                             <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Departemen</label>
-                            <Input value={editEmployeeForm.data.department} onChange={(e) => editEmployeeForm.setData('department', e.target.value)} />
+                            <CreatableSelect
+                                value={editEmployeeForm.data.department}
+                                options={departmentOptions}
+                                onChange={(v) => editEmployeeForm.setData('department', v)}
+                                onAdd={addCustomDepartment}
+                                placeholder="Pilih atau ketik departemen"
+                                addLabel="Tambah departemen"
+                                allowClear
+                            />
                         </div>
                         <div>
                             <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Masuk</label>
@@ -1930,7 +2530,7 @@ export default function HrIndex({
                         className="mt-4 rounded-lg px-3 py-2 text-sm"
                         style={horPreview.violations.length === 0
                             ? { background: '#15803D1A', color: '#15803D' }
-                            : { background: '#1D4E9E1A', color: '#1D4E9E' }
+                            : { background: '#C0262D1A', color: '#C0262D' }
                         }
                     >
                         {horPreview.violations.length === 0 ? (
@@ -2094,7 +2694,7 @@ export default function HrIndex({
                 onClose={() => setModal(null)}
                 maxWidth="xl"
                 title="Terbitkan Surat / Kontrak"
-                description="Kontrak baru / perpanjangan akan memperbarui data kontrak pekerja di profil SDM."
+                description="Kontrak baru / perpanjangan akan memperbarui data kontrak pekerja di profil SDM. Surat Keterangan Aktif dan Slip Gaji dapat dicetak PDF dari tabel Surat & Kontrak."
                 footer={
                     <>
                         <SecondaryButton onClick={() => setModal(null)}>Batal</SecondaryButton>
@@ -2125,6 +2725,18 @@ export default function HrIndex({
                             <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Tanggal Surat *</label>
                             <Input type="date" value={letterForm.data.tanggal} onChange={(e) => letterForm.setData('tanggal', e.target.value)} />
                         </div>
+                        {letterForm.data.jenis === 'Slip Gaji' && (
+                            <div>
+                                <label className="mb-1 block text-xs font-medium text-[#5B6B82]">Periode Gaji *</label>
+                                <Input type="month" value={letterForm.data.period} onChange={(e) => letterForm.setData('period', e.target.value)} />
+                                <p className="mt-1 text-[11px] text-[#5B6B82]">Rincian diambil dari data Payroll periode ini bila tersedia.</p>
+                            </div>
+                        )}
+                        {letterForm.data.jenis === 'Surat Keterangan Aktif' && (
+                            <div className="sm:col-span-2 rounded-lg border border-[#C3D7F2] bg-[#EEF4FC] px-3 py-2 text-xs text-[#1D4E9E]">
+                                Surat Keterangan Aktif hanya dapat diterbitkan untuk pekerja berstatus aktif. NIK, jabatan, tanggal masuk, dan penempatan kapal saat ini diambil otomatis dari data SDM.
+                            </div>
+                        )}
                         <div>
                             <label className="mb-1 block text-xs font-medium text-[#5B6B82]">No. Dokumen / Surat</label>
                             <Input value={letterForm.data.doc_no} onChange={(e) => letterForm.setData('doc_no', e.target.value)} placeholder="Opsional" />

@@ -10,7 +10,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Satu-satunya seeder aplikasi: role, katalog izin, hak akses default role,
- * dan akun awal (6 akun perusahaan + 1 Developer).
+ * dan akun awal (7 akun perusahaan + 1 Developer).
  *
  * Tidak ada data demo. Database produksi mulai bersih; master data diisi
  * melalui halaman aplikasi setelah login.
@@ -45,8 +45,13 @@ class AccountSeeder extends Seeder
         $defaults = PermissionCatalog::defaults();
         foreach (Role::where('slug', '!=', 'developer')->get() as $role) {
             $codes = $defaults[$role->slug] ?? [];
+            // Kapten / Awak Kapal: boleh membuka menu Perjalanan (daftar & detail hanya
+            // voyage yang ditugaskan; buat/edit/hapus tetap ditolak oleh VoyagePolicy).
+            if ($role->slug === 'kapten') {
+                $codes = [...$codes, 'menu.voyages', 'voyages.view'];
+            }
             // Pengaman ganda: role perusahaan tidak pernah menerima izin khusus Developer.
-            $codes = array_values(array_diff($codes, PermissionCatalog::DEVELOPER_ONLY));
+            $codes = array_values(array_unique(array_diff($codes, PermissionCatalog::DEVELOPER_ONLY)));
             $role->syncPermissionCodes($codes);
         }
 

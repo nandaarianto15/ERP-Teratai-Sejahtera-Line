@@ -37,6 +37,7 @@
         "leaflet": "^1.9.4",
         "lucide-react": "^1.60.0",
         "pusher-js": "^8.6.0",
+        "qrcode.react": "^4.2.0",
         "react-leaflet": "^4.2.1",
         "recharts": "^2.15.4"
     }

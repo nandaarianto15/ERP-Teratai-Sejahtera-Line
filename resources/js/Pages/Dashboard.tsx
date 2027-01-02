@@ -7,6 +7,7 @@ import DirekturDashboard from './Dashboard/DirekturDashboard';
 import FinanceDashboard from './Dashboard/FinanceDashboard';
 import HrDashboard from './Dashboard/HrDashboard';
 import InventoryDashboard from './Dashboard/InventoryDashboard';
+import KaptenDashboard from './Dashboard/KaptenDashboard';
 import OperationsDashboard from './Dashboard/OperationsDashboard';
 
 export default function Dashboard({
@@ -33,6 +34,8 @@ export default function Dashboard({
                 return <OperationsDashboard data={dashboard} user={user} />;
             case 'finance':
                 return <FinanceDashboard data={dashboard} user={user} />;
+            case 'kapten':
+                return <KaptenDashboard data={dashboard} user={user} />;
             case 'developer':
                 return <DeveloperDashboard data={dashboard} user={user} />;
             case 'direktur':

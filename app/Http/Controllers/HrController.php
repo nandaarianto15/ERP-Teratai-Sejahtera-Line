@@ -12,8 +12,11 @@ use App\Models\CrewCertificate;
 use App\Models\CrewMovement;
 use App\Models\EmployeeLetter;
 use App\Models\HoursOfRestLog;
+use App\Models\LeaveQrToken;
 use App\Models\LeaveRequest;
 use App\Models\OfficeEmployee;
+use App\Models\PayrollEntry;
+use App\Models\PayrollPeriod;
 use App\Models\Setting;
 use App\Models\SijilRequest;
 use App\Models\Training;
@@ -22,6 +25,7 @@ use App\Services\CrewComplianceService;
 use App\Services\Generators\DocumentGeneratorService;
 use App\Services\HoursOfRestService;
 use App\Services\NumberingService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -30,6 +34,26 @@ use Inertia\Response;
 
 class HrController extends Controller
 {
+    /** Jenis surat SDM yang dapat diterbitkan dari tab Surat & Kontrak. */
+    private const LETTER_TYPES = [
+        'Kontrak Baru',
+        'Perpanjang Kontrak',
+        'SP 1',
+        'SP 2',
+        'SP 3',
+        'Pemutusan Hubungan Kerja (PHK)',
+        'Surat Pengalaman Kerja',
+        'Surat Keterangan Bekerja',
+        'Mutasi',
+        'Surat Keterangan Aktif',
+        'Slip Gaji',
+    ];
+
+    private const BULAN_ID = [
+        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
+        7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+    ];
+
     public function index(Request $request): Response
     {
         Gate::authorize('hr.view');
@@ -39,36 +63,20 @@ class HrController extends Controller
         if ($tab === 'karyawan') {
             return $this->hrRender([
                 'tab' => $tab,
-                'employees' => OfficeEmployee::orderBy('name')->get()->map(fn ($e) => [
-                    'id' => $e->id,
-                    'name' => $e->name,
-                    'nik' => $e->nik,
-                    'npwp' => $e->npwp,
-                    'position' => $e->position,
-                    'department' => $e->department,
-                    'join_date' => $e->join_date,
-                    'status' => $e->status,
-                    'employment_type' => $e->employment_type ?? 'PKWTT',
-                    'wage_type' => $e->wage_type ?? 'Bulanan',
-                    'ptkp_status' => $e->ptkp_status ?? 'TK/0',
-                    'dependents' => (int) ($e->dependents ?? 0),
-                    'base_salary' => $e->base_salary,
-                    'allowances' => $e->allowances,
-                    'birth_date' => $e->birth_date?->toDateString(),
-                    'gender' => $e->gender,
-                    'marital' => $e->marital,
-                    'education' => $e->education,
-                    'contract_end' => $e->contract_end?->toDateString(),
-                    'last_contract_no' => $e->last_contract_no,
-                    'last_contract_start' => $e->last_contract_start?->toDateString(),
-                    'partner_contract_no' => $e->partner_contract_no,
-                    'partner_name' => $e->partner_name,
-                    'work_start' => $e->work_start,
-                    'work_end' => $e->work_end,
-                    'phone' => $e->phone,
-                    'address' => $e->address,
-                    'bank_account' => $e->bank_account,
-                ]),
+                'employees' => OfficeEmployee::orderBy('name')->get()->map(fn ($e) => $this->mapEmployee($e)),
+            ]);
+        }
+
+        if ($tab === 'nonaktif') {
+            return $this->hrRender([
+                'tab' => $tab,
+                'crews' => Crew::with(['certificates', 'assignments.vessel'])
+                    ->where('status', '!=', 'aktif')
+                    ->orderBy('name')->get()->map(fn ($c) => $this->mapCrew($c)),
+                'employees' => OfficeEmployee::where('status', '!=', 'aktif')
+                    ->orderBy('name')->get()->map(fn ($e) => $this->mapEmployee($e)),
+                'vessels' => \App\Models\Vessel::orderBy('vessel_name')->get(['id', 'vessel_name']),
+                'rankList' => $this->rankOptions(CrewRank::cases()),
             ]);
         }
 
@@ -138,6 +146,9 @@ class HrController extends Controller
                     ->get()->groupBy(fn ($l) => $l->employee_type.':'.$l->employee_id)
                     ->map(fn ($rows) => (int) $rows->sum('days'));
 
+                $qrLatest = LeaveQrToken::with('issuer:id,name')->orderByDesc('id')->first();
+                $qrActive = $qrLatest && $qrLatest->isActive();
+
                 return $this->hrRender([
                     'tab' => $tab,
                     'employees' => $employees,
@@ -154,6 +165,7 @@ class HrController extends Controller
                         'status' => $l->status,
                         'note' => $l->note,
                         'file_url' => $l->file_url,
+                        'via_qr' => $l->qr_token_id !== null,
                         'supervisor_approved_by' => $l->supervisor_approved_by,
                         'supervisor_approved_at' => $l->supervisor_approved_at?->toDateString(),
                         'approved_by' => $l->approved_by,
@@ -166,6 +178,16 @@ class HrController extends Controller
                             'sisa' => max(0, $jatah - (int) ($used[$p['key']] ?? 0)),
                         ],
                     ]),
+                    'leaveQr' => [
+                        'exists' => $qrLatest !== null,
+                        'active' => $qrActive,
+                        'url' => $qrActive ? route('leave.qr.apply', $qrLatest->token) : null,
+                        'expires_at' => $qrLatest?->expires_at?->toIso8601String(),
+                        'expires_at_label' => $qrLatest?->expires_at?->timezone('Asia/Makassar')->format('d M Y, H:i').' WITA',
+                        'issued_by' => $qrLatest?->issuer?->name,
+                        'revoked' => $qrLatest?->revoked_at !== null,
+                        'valid_hours' => LeaveQrToken::VALID_HOURS,
+                    ],
                     'leaveTypes' => ['Tahunan', 'Sakit', 'Izin', 'Melahirkan', 'Cuti Besar', 'Unpaid'],
                     'cutiJatah' => $jatah,
                     'canManage' => Gate::allows('hr.crew'),
@@ -203,9 +225,10 @@ class HrController extends Controller
                     'contract_start' => $l->contract_start?->toDateString(),
                     'contract_end' => $l->contract_end?->toDateString(),
                     'tanggal' => $l->tanggal?->toDateString(),
+                    'period' => $l->period,
                     'isi' => $l->isi,
                 ]),
-                'letterTypes' => ['Kontrak Baru', 'Perpanjang Kontrak', 'SP 1', 'SP 2', 'SP 3', 'Pemutusan Hubungan Kerja (PHK)', 'Surat Pengalaman Kerja', 'Surat Keterangan Bekerja', 'Mutasi'],
+                'letterTypes' => self::LETTER_TYPES,
                 'canManage' => Gate::allows('hr.crew'),
             ]);
         }
@@ -289,7 +312,7 @@ class HrController extends Controller
     /**
      * Ringkasan KPI SDM yang konsisten di seluruh tab (tidak ikut kosong saat pindah tab).
      *
-     * @return array{crew_active:int,office_active:int,hor_logs_count:int,hor_non_compliant:int}
+     * @return array{crew_active:int,office_active:int,crew_inactive:int,office_inactive:int,hor_logs_count:int,hor_non_compliant:int}
      */
     private function sdmStats(): array
     {
@@ -300,8 +323,45 @@ class HrController extends Controller
         return [
             'crew_active' => Crew::where('status', 'aktif')->count(),
             'office_active' => OfficeEmployee::where('status', 'aktif')->count(),
+            'crew_inactive' => Crew::where('status', '!=', 'aktif')->count(),
+            'office_inactive' => OfficeEmployee::where('status', '!=', 'aktif')->count(),
             'hor_logs_count' => (clone $hor)->count(),
             'hor_non_compliant' => (clone $hor)->where('is_compliant', false)->count(),
+        ];
+    }
+
+    /** Mapping karyawan kantor untuk props Inertia (dipakai tab Karyawan & Nonaktif). */
+    private function mapEmployee(OfficeEmployee $e): array
+    {
+        return [
+            'id' => $e->id,
+            'name' => $e->name,
+            'nik' => $e->nik,
+            'npwp' => $e->npwp,
+            'position' => $e->position,
+            'department' => $e->department,
+            'join_date' => $e->join_date?->toDateString(),
+            'status' => $e->status,
+            'employment_type' => $e->employment_type ?? 'PKWTT',
+            'wage_type' => $e->wage_type ?? 'Bulanan',
+            'ptkp_status' => $e->ptkp_status ?? 'TK/0',
+            'dependents' => (int) ($e->dependents ?? 0),
+            'base_salary' => $e->base_salary,
+            'allowances' => $e->allowances,
+            'birth_date' => $e->birth_date?->toDateString(),
+            'gender' => $e->gender,
+            'marital' => $e->marital,
+            'education' => $e->education,
+            'contract_end' => $e->contract_end?->toDateString(),
+            'last_contract_no' => $e->last_contract_no,
+            'last_contract_start' => $e->last_contract_start?->toDateString(),
+            'partner_contract_no' => $e->partner_contract_no,
+            'partner_name' => $e->partner_name,
+            'work_start' => $e->work_start,
+            'work_end' => $e->work_end,
+            'phone' => $e->phone,
+            'address' => $e->address,
+            'bank_account' => $e->bank_account,
         ];
     }
 
@@ -356,14 +416,19 @@ class HrController extends Controller
                     ? (int) now()->startOfDay()->diffInDays($cert->expiry_date, false)
                     : null,
             ]),
-            'assignments' => $c->assignments->map(fn ($a) => [
-                'id' => $a->id,
-                'vessel_name' => $a->vessel?->vessel_name,
-                'role' => $a->role,
-                'start_date' => $a->start_date,
-                'end_date' => $a->end_date,
-                'status' => $a->status,
-            ]),
+            // Riwayat penempatan lengkap (aktif maupun selesai), terbaru lebih dulu.
+            'assignments' => $c->assignments
+                ->sortByDesc(fn ($a) => sprintf('%s|%010d', $a->start_date?->format('Y-m-d') ?? '0000-00-00', $a->id))
+                ->values()
+                ->map(fn ($a) => [
+                    'id' => $a->id,
+                    'vessel_id' => $a->vessel_id,
+                    'vessel_name' => $a->vessel?->vessel_name,
+                    'role' => $a->role,
+                    'start_date' => $a->start_date?->toDateString(),
+                    'end_date' => $a->end_date?->toDateString(),
+                    'status' => $a->status,
+                ]),
         ];
     }
 
@@ -431,7 +496,8 @@ class HrController extends Controller
             'nit' => ['nullable', 'string', 'max:40'],
             'joined_on' => ['nullable', 'date'],
             'is_blacklist' => ['nullable', 'boolean'],
-            'rank' => ['required', 'in:'.implode(',', CrewRank::values())],
+            // Jabatan bebas: slug CrewRank (dari dropdown) atau teks jabatan kustom.
+            'rank' => ['required', 'string', 'max:60'],
             'base_salary' => ['required', 'numeric', 'min:0'],
             'allowances' => ['nullable', 'numeric', 'min:0'],
             'employment_type' => ['nullable', 'in:PKWT,PKWTT'],
@@ -564,7 +630,8 @@ class HrController extends Controller
             'nit' => ['nullable', 'string', 'max:40'],
             'joined_on' => ['nullable', 'date'],
             'is_blacklist' => ['nullable', 'boolean'],
-            'rank' => ['required', 'in:'.implode(',', CrewRank::values())],
+            // Jabatan bebas: slug CrewRank (dari dropdown) atau teks jabatan kustom.
+            'rank' => ['required', 'string', 'max:60'],
             'base_salary' => ['required', 'numeric', 'min:0'],
             'allowances' => ['nullable', 'numeric', 'min:0'],
             'employment_type' => ['nullable', 'in:PKWT,PKWTT'],
@@ -1428,15 +1495,32 @@ class HrController extends Controller
         $data = $request->validate([
             'employee_type' => ['required', 'in:abk,karyawan'],
             'employee_id' => ['required', 'integer'],
-            'jenis' => ['required', 'in:Kontrak Baru,Perpanjang Kontrak,SP 1,SP 2,SP 3,Pemutusan Hubungan Kerja (PHK),Surat Pengalaman Kerja,Surat Keterangan Bekerja,Mutasi'],
+            'jenis' => ['required', 'in:'.implode(',', self::LETTER_TYPES)],
             'doc_no' => ['nullable', 'string', 'max:80'],
             'contract_no' => ['nullable', 'string', 'max:80'],
             'contract_start' => ['nullable', 'date'],
             'contract_end' => ['nullable', 'date'],
             'tanggal' => ['required', 'date'],
+            'period' => ['nullable', 'date_format:Y-m'],
             'isi' => ['nullable', 'string', 'max:2000'],
         ]);
         $this->ensurePersonExists($data['employee_type'], (int) $data['employee_id']);
+
+        $isSlip = $data['jenis'] === 'Slip Gaji';
+        $data['period'] = $isSlip ? ($data['period'] ?? now()->format('Y-m')) : null;
+        if ($isSlip && empty($data['period'])) {
+            $data['period'] = now()->format('Y-m');
+        }
+
+        if ($data['jenis'] === 'Surat Keterangan Aktif') {
+            $person = $data['employee_type'] === 'abk'
+                ? Crew::find($data['employee_id'])
+                : OfficeEmployee::find($data['employee_id']);
+            if (! $person || $person->status !== 'aktif') {
+                return back()->with('error', 'Surat Keterangan Aktif hanya dapat diterbitkan untuk pekerja berstatus aktif.');
+            }
+        }
+
         if (str_contains($data['jenis'], 'Kontrak') && empty($data['contract_end'])) {
             return back()->with('error', 'Tanggal akhir kontrak wajib untuk surat kontrak.');
         }
@@ -1464,6 +1548,284 @@ class HrController extends Controller
         AuditService::log('created', 'employee_letter', $letter->id, null, $data, "Surat SDM {$data['jenis']} diterbitkan");
 
         return back()->with('success', "Surat {$data['jenis']} tersimpan.");
+    }
+
+    /** Unduh PDF surat SDM (Surat Keterangan Aktif, Slip Gaji, atau surat generik lainnya). */
+    public function printLetter(EmployeeLetter $letter)
+    {
+        Gate::authorize('hr.crew');
+
+        $isCrew = $letter->employee_type === 'abk';
+        $person = $isCrew
+            ? Crew::withTrashed()->with(['assignments.vessel'])->find($letter->employee_id)
+            : OfficeEmployee::withTrashed()->find($letter->employee_id);
+        abort_unless($person, 404, 'Pekerja tidak ditemukan.');
+
+        $rankLabel = $isCrew
+            ? (CrewRank::tryFrom($person->rank)?->label() ?? $person->rank)
+            : $person->position;
+        $lh = app(DocumentGeneratorService::class)->letterhead();
+        $signer = $lh['director'] ?? 'H. Syarif';
+        $signerTitle = $lh['director_title'] ?? 'Direktur';
+        $tanggalSurat = $letter->tanggal?->toDateString() ?? now()->toDateString();
+
+        $personData = [
+            'name' => $person->name,
+            'nik' => $person->nik,
+            'position' => $rankLabel,
+            'category' => $isCrew ? 'ABK / Awak Kapal' : 'Karyawan Kantor',
+            'employment_type' => $person->employment_type ?? ($isCrew ? 'PKWT' : 'PKWTT'),
+            'wage_type' => $person->wage_type ?? 'Bulanan',
+            'bank_account' => $person->bank_account,
+            'npwp' => $person->npwp,
+            'joined_on' => $isCrew ? $person->joined_on?->toDateString() : $person->join_date?->toDateString(),
+            'birth_date' => $person->birth_date?->toDateString(),
+            'status' => $person->status,
+        ];
+
+        if ($letter->jenis === 'Slip Gaji') {
+            $period = (string) ($letter->period ?: ($letter->tanggal?->format('Y-m') ?? now()->format('Y-m')));
+            if (! preg_match('/^\d{4}-\d{2}$/', $period)) {
+                $period = now()->format('Y-m');
+            }
+            $slip = $this->slipGajiRincian($letter, $person, $isCrew, $period);
+            $pdf = Pdf::loadView('pdf.surat-slip-gaji', [
+                'letter' => $letter,
+                'person' => $personData,
+                'period' => $period,
+                'period_label' => $this->periodeLabel($period),
+                'slip' => $slip,
+                'tanggal_surat' => $tanggalSurat,
+                'tanggal_label' => $this->tanggalIndo($tanggalSurat),
+                'lh' => $lh,
+                'signer' => $signer,
+                'signerTitle' => $signerTitle,
+            ])->setPaper('a4');
+            $filename = 'Slip Gaji '.$person->name.' '.$period.'.pdf';
+        } elseif ($letter->jenis === 'Surat Keterangan Aktif') {
+            $assignment = $isCrew
+                ? $person->assignments()->with('vessel')->where('status', 'aktif')
+                    ->orderByDesc('start_date')->orderByDesc('id')->first()
+                : null;
+            $pdf = Pdf::loadView('pdf.surat-keterangan-aktif', [
+                'letter' => $letter,
+                'person' => $personData,
+                'assignment' => $assignment,
+                'tanggal_surat' => $tanggalSurat,
+                'tanggal_label' => $this->tanggalIndo($tanggalSurat),
+                'lh' => $lh,
+                'signer' => $signer,
+                'signerTitle' => $signerTitle,
+            ])->setPaper('a4');
+            $filename = 'Surat Keterangan Aktif '.$person->name.'.pdf';
+        } else {
+            $pdf = Pdf::loadView('pdf.generic-letter', [
+                'lh' => $lh,
+                'number' => $letter->doc_no ?: 'SDM/'.$letter->id,
+                'date' => $tanggalSurat,
+                'to' => $person->name,
+                'subject' => strtoupper($letter->jenis),
+                'body' => $this->letterBody($letter, $person, $isCrew, $rankLabel),
+                'signer' => $signer,
+                'signerTitle' => $signerTitle,
+            ])->setPaper('a4');
+            $filename = $letter->jenis.' '.$person->name.'.pdf';
+        }
+
+        return $pdf->download(preg_replace('/[^A-Za-z0-9._-]+/', '_', $filename));
+    }
+
+    /**
+     * Rincian slip gaji dari PayrollEntry periode terpilih; bila belum ada,
+     * fallback ke gaji pokok + tunjangan data induk dengan catatan jelas.
+     *
+     * @return array<string, mixed>
+     */
+    private function slipGajiRincian(EmployeeLetter $letter, $person, bool $isCrew, string $period): array
+    {
+        $periodModel = PayrollPeriod::where('year_month', $period)->first();
+        $entry = $periodModel
+            ? PayrollEntry::where('period_id', $periodModel->id)
+                ->where('type', 'Gaji')
+                ->where('person_type', $isCrew ? 'abk' : 'karyawan')
+                ->when(
+                    $isCrew,
+                    fn ($q) => $q->where('crew_id', $person->id),
+                    fn ($q) => $q->where('employee_id', $person->id)
+                )
+                ->first()
+            : null;
+
+        if ($entry) {
+            $allowances = is_array($entry->allowances_json) ? $entry->allowances_json : [];
+            if (empty($allowances) && (float) $entry->tunjangan > 0) {
+                $allowances = [['label' => 'Tunjangan', 'amount' => (float) $entry->tunjangan]];
+            }
+
+            $earnings = [
+                ['label' => 'Gaji pokok'.(($entry->wage_type ?? '') === 'Harian' ? ' (upah harian)' : ''), 'amount' => (float) $entry->gaji_pokok],
+            ];
+            foreach ($allowances as $allowance) {
+                $earnings[] = [
+                    'label' => 'Tunjangan - '.($allowance['label'] ?? 'Tunjangan'),
+                    'amount' => (float) ($allowance['amount'] ?? 0),
+                ];
+            }
+            $overtime = (float) ($entry->borongan_insentif ?: $entry->overtime_pay ?: 0);
+            $overtimeHours = (float) ($entry->overtime_hours ?? 0);
+            if ($overtime > 0) {
+                $earnings[] = [
+                    'label' => 'Lembur / Insentif'.($overtimeHours > 0 ? ' ('.number_format($overtimeHours, 1, ',', '.').' jam)' : ''),
+                    'amount' => $overtime,
+                ];
+            }
+
+            $bpjsKes = (float) $entry->bpjs_kes_kar;
+            $bpjsTk = (float) $entry->bpjs_tk_kar;
+            if ($bpjsKes + $bpjsTk <= 0 && (float) $entry->bpjs > 0) {
+                $bpjsKes = (float) $entry->bpjs;
+                $bpjsTk = 0.0;
+            }
+            $unpaid = (float) $entry->unpaid_pot;
+            $kasbon = (float) $entry->kasbon_pot;
+            $manual = (float) $entry->deductions_manual;
+            // potongan_lain = akumulasi potongan (unpaid + kasbon + manual); sisanya ditampilkan terpisah.
+            $residual = max(0.0, (float) $entry->potongan_lain - ($unpaid + $kasbon + $manual));
+            $otherPot = $manual + $residual;
+            $pph = (float) $entry->pph21;
+            $pphGrossUp = (bool) ($entry->pph_gross_up ?? true);
+
+            $deductions = [
+                ['label' => 'BPJS Kesehatan (karyawan)', 'amount' => $bpjsKes, 'deducted' => true],
+                ['label' => 'BPJS Ketenagakerjaan (karyawan)', 'amount' => $bpjsTk, 'deducted' => true],
+            ];
+            if ($unpaid > 0) {
+                $deductions[] = [
+                    'label' => 'Potongan hari tidak dibayar'.((int) $entry->unpaid_days > 0 ? ' ('.(int) $entry->unpaid_days.' hari)' : ''),
+                    'amount' => $unpaid,
+                    'deducted' => true,
+                ];
+            }
+            $deductions[] = ['label' => 'Cicilan kasbon', 'amount' => $kasbon, 'deducted' => true];
+            $deductions[] = ['label' => 'Potongan lain', 'amount' => $otherPot, 'deducted' => true];
+            $deductions[] = [
+                'label' => 'PPh 21'.($pphGrossUp ? ' (ditanggung perusahaan)' : ''),
+                'amount' => $pph,
+                'deducted' => ! $pphGrossUp,
+            ];
+
+            return [
+                'available' => true,
+                'note' => null,
+                'entry_id' => $entry->id,
+                'entry_status' => $entry->status,
+                'earnings' => $earnings,
+                'deductions' => $deductions,
+                'earnings_total' => array_sum(array_column($earnings, 'amount')),
+                'deductions_total' => array_sum(array_map(fn ($row) => $row['deducted'] ? $row['amount'] : 0.0, $deductions)),
+                'net' => (float) $entry->total,
+                'paid_at' => $entry->paid_at?->toDateString(),
+            ];
+        }
+
+        $basic = (float) $person->base_salary;
+        $allowance = (float) ($person->allowances ?? 0);
+        $earnings = [['label' => 'Gaji pokok', 'amount' => $basic]];
+        if ($allowance > 0) {
+            $earnings[] = ['label' => 'Tunjangan', 'amount' => $allowance];
+        }
+        $net = $basic + $allowance;
+
+        return [
+            'available' => false,
+            'note' => 'Komponen payroll periode ini belum tersedia. Slip dihitung dari gaji pokok dan tunjangan data induk.',
+            'entry_id' => null,
+            'entry_status' => null,
+            'earnings' => $earnings,
+            'deductions' => [
+                ['label' => 'BPJS Kesehatan (karyawan)', 'amount' => 0.0, 'deducted' => true],
+                ['label' => 'BPJS Ketenagakerjaan (karyawan)', 'amount' => 0.0, 'deducted' => true],
+                ['label' => 'Cicilan kasbon', 'amount' => 0.0, 'deducted' => true],
+                ['label' => 'Potongan lain', 'amount' => 0.0, 'deducted' => true],
+                ['label' => 'PPh 21', 'amount' => 0.0, 'deducted' => true],
+            ],
+            'earnings_total' => $net,
+            'deductions_total' => 0.0,
+            'net' => $net,
+            'paid_at' => null,
+        ];
+    }
+
+    /** Isi surat untuk jenis surat SDM generik (selain Surat Keterangan Aktif & Slip Gaji). */
+    private function letterBody(EmployeeLetter $letter, $person, bool $isCrew, string $rankLabel): string
+    {
+        $lines = [];
+        $lines[] = 'Yang bertanda tangan di bawah ini, Direktur PT Teratai Sejahtera Line, dengan hormat menerangkan bahwa:';
+        $lines[] = 'Nama: '.$person->name;
+        $lines[] = 'NIK: '.($person->nik ?: '-');
+        $lines[] = ($isCrew ? 'Jabatan / Rank: ' : 'Jabatan: ').($rankLabel ?: '-');
+        $lines[] = 'Kategori: '.($isCrew ? 'ABK / Awak Kapal' : 'Karyawan Kantor');
+        $join = $isCrew ? $person->joined_on?->toDateString() : $person->join_date?->toDateString();
+        $lines[] = 'Tanggal Masuk: '.($join ? $this->tanggalIndo($join) : '-');
+        $lines[] = '';
+
+        $jenis = $letter->jenis;
+        if (in_array($jenis, ['Kontrak Baru', 'Perpanjang Kontrak'], true)) {
+            $start = $letter->contract_start ? $this->tanggalIndo($letter->contract_start->toDateString()) : '-';
+            $end = $letter->contract_end ? $this->tanggalIndo($letter->contract_end->toDateString()) : '-';
+            $lines[] = 'Sehubungan dengan '.($jenis === 'Kontrak Baru' ? 'penerbitan perjanjian kerja baru' : 'perpanjangan perjanjian kerja')
+                .', yang bersangkutan diikat dalam hubungan kerja untuk periode '.$start.' s/d '.$end.'.';
+            if ($letter->contract_no) {
+                $lines[] = 'Nomor kontrak: '.$letter->contract_no;
+            }
+        } elseif (in_array($jenis, ['SP 1', 'SP 2', 'SP 3'], true)) {
+            $lines[] = 'Surat ini merupakan '.$jenis.' yang diberikan kepada yang bersangkutan sesuai ketentuan perusahaan yang berlaku.';
+            $lines[] = 'Yang bersangkutan diharapkan segera memperbaiki pelanggaran dan mematuhi peraturan perusahaan.';
+        } elseif ($jenis === 'Pemutusan Hubungan Kerja (PHK)') {
+            $lines[] = 'Berdasarkan ketentuan yang berlaku, hubungan kerja antara perusahaan dengan yang bersangkutan diakhiri.';
+            $lines[] = 'Hak dan kewajiban kedua belah pihak diselesaikan sesuai peraturan perundang-undangan yang berlaku.';
+        } elseif ($jenis === 'Surat Pengalaman Kerja') {
+            $lines[] = 'Yang bersangkutan telah bekerja di PT Teratai Sejahtera Line. Surat ini diterbitkan sebagai keterangan pengalaman kerja.';
+        } elseif ($jenis === 'Surat Keterangan Bekerja') {
+            $lines[] = 'Yang bersangkutan tercatat sebagai pekerja di PT Teratai Sejahtera Line. Surat ini diterbitkan sebagai keterangan bekerja.';
+        } elseif ($jenis === 'Mutasi') {
+            $lines[] = 'Yang bersangkutan dimutasi sesuai keputusan perusahaan. Rincian mutasi mengikuti ketentuan yang berlaku.';
+        } else {
+            $lines[] = 'Surat ini diterbitkan untuk keperluan administrasi ketenagakerjaan.';
+        }
+
+        if ($letter->doc_no) {
+            $lines[] = 'Nomor surat: '.$letter->doc_no;
+        }
+        if (trim((string) $letter->isi) !== '') {
+            $lines[] = '';
+            $lines[] = 'Catatan: '.trim((string) $letter->isi);
+        }
+
+        return implode("\n", $lines);
+    }
+
+    private function tanggalIndo(?string $date): string
+    {
+        if (! $date) {
+            return '-';
+        }
+        try {
+            $parsed = \Carbon\Carbon::parse($date);
+        } catch (\Throwable) {
+            return $date;
+        }
+
+        return $parsed->day.' '.(self::BULAN_ID[$parsed->month] ?? $parsed->format('F')).' '.$parsed->year;
+    }
+
+    private function periodeLabel(string $period): string
+    {
+        if (preg_match('/^(\d{4})-(\d{2})$/', $period, $m)) {
+            return (self::BULAN_ID[(int) $m[2]] ?? $m[2]).' '.$m[1];
+        }
+
+        return $period;
     }
 
     public function deleteLetter(EmployeeLetter $letter)

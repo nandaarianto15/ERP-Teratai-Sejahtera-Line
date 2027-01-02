@@ -570,6 +570,7 @@ export default function DocumentsIndex({
                             options={[
                                 { value: '', label: 'Semua Masa Berlaku' },
                                 { value: 'normal', label: 'Normal' },
+                                { value: 'expiring_14', label: '≤14 Hari' },
                                 { value: 'expiring_soon', label: '≤30 Hari' },
                                 { value: 'expired', label: 'Kedaluwarsa' },
                                 { value: 'no_expiry', label: 'Tanpa Masa Berlaku' },

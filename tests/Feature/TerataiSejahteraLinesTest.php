@@ -53,6 +53,7 @@ class TerataiSejahteraLinesTest extends TestCase
             'inventory' => 'inventory@tsl.com',
             'kepala_operasional' => 'operasional@tsl.com',
             'finance' => 'finance@tsl.com',
+            'kapten' => 'kapten@tsl.com',
             'developer' => 'tsldev@tsl.com',
         ];
 
@@ -64,11 +65,11 @@ class TerataiSejahteraLinesTest extends TestCase
         // Seeder tidak boleh menulis file kredensial plaintext ke disk.
         $this->assertFileDoesNotExist(base_path('.credentials.local.json'));
 
-        $this->assertSame(7, User::count());
-        $this->assertSame(7, Role::count());
+        $this->assertSame(8, User::count());
+        $this->assertSame(8, Role::count());
         $this->assertSame(count(PermissionCatalog::all()), Permission::count());
         $this->assertSame(
-            ['administrator', 'developer', 'direktur', 'finance', 'hr', 'inventory', 'kepala_operasional'],
+            ['administrator', 'developer', 'direktur', 'finance', 'hr', 'inventory', 'kapten', 'kepala_operasional'],
             Role::orderBy('slug')->pluck('slug')->all()
         );
 
@@ -80,7 +81,7 @@ class TerataiSejahteraLinesTest extends TestCase
         $this->assertSame(0, Invoice::count());
         $this->assertSame(0, InventoryItem::count());
 
-        // 6 akun perusahaan + 1 akun Developer terpisah.
+        // 7 akun perusahaan + 1 akun Developer terpisah.
         $companyAccounts = [
             'direktur@tsl.com' => 'direktur',
             'administrator@tsl.com' => 'administrator',
@@ -88,6 +89,7 @@ class TerataiSejahteraLinesTest extends TestCase
             'inventory@tsl.com' => 'inventory',
             'operasional@tsl.com' => 'kepala_operasional',
             'finance@tsl.com' => 'finance',
+            'kapten@tsl.com' => 'kapten',
         ];
         foreach ($companyAccounts as $email => $role) {
             $user = User::where('email', $email)->firstOrFail();
@@ -110,7 +112,7 @@ class TerataiSejahteraLinesTest extends TestCase
         $this->assertEqualsCanonicalizing($defaults['direktur'], $defaults['administrator']);
         $this->assertContains('settings.users', $defaults['direktur']);
         $this->assertContains('settings.rbac', $defaults['direktur']);
-        foreach (['direktur', 'administrator', 'hr', 'inventory', 'kepala_operasional', 'finance'] as $role) {
+        foreach (['direktur', 'administrator', 'hr', 'inventory', 'kepala_operasional', 'finance', 'kapten'] as $role) {
             foreach (PermissionCatalog::DEVELOPER_ONLY as $batchCode) {
                 $this->assertNotContains($batchCode, $defaults[$role]);
             }
@@ -125,7 +127,7 @@ class TerataiSejahteraLinesTest extends TestCase
         $this->assertFileDoesNotExist(app_path('Http/Controllers/Auth/PasswordChangeController.php'));
         $this->assertFileDoesNotExist(resource_path('js/Pages/Auth/ForceChangePassword.tsx'));
 
-        foreach (['direktur@tsl.com', 'administrator@tsl.com', 'hr@tsl.com', 'inventory@tsl.com', 'operasional@tsl.com', 'finance@tsl.com'] as $email) {
+        foreach (['direktur@tsl.com', 'administrator@tsl.com', 'hr@tsl.com', 'inventory@tsl.com', 'operasional@tsl.com', 'finance@tsl.com', 'kapten@tsl.com'] as $email) {
             $this->post('/login', ['email' => $email, 'password' => AccountProvisioningService::DEFAULT_PASSWORD])
                 ->assertRedirect(route('dashboard', absolute: false));
             $this->assertAuthenticated();
@@ -164,6 +166,7 @@ class TerataiSejahteraLinesTest extends TestCase
             'inventory' => ['stats', 'lowStock', 'locations', 'bbmProducts', 'movements', 'bbmTransactions'],
             'kepala_operasional' => ['stats', 'vessels', 'activeVoyages', 'pendingApprovals', 'fuel', 'fuelSeries'],
             'finance' => ['stats', 'cashAccounts', 'arAging', 'apAging', 'series'],
+            'kapten' => ['stats', 'requests', 'recentActivities'],
             'developer' => ['stats', 'system', 'devLogs', 'batchExports', 'pendingRequests'],
         ];
 
@@ -188,7 +191,7 @@ class TerataiSejahteraLinesTest extends TestCase
 
     public function test_role_menu_access_matrix_and_direct_urls_are_enforced_by_backend(): void
     {
-        $allCompanyModules = ['/dashboard', '/dokumen', '/armada', '/perjalanan', '/operasional', '/persetujuan', '/keuangan', '/inventory', '/bbm', '/sdm', '/payroll', '/absensi', '/analytics', '/laporan', '/audit', '/pengaturan', '/pengaturan?tab=rbac', '/notifikasi'];
+        $allCompanyModules = ['/dashboard', '/dokumen', '/armada', '/perjalanan', '/operasional', '/persetujuan', '/keuangan', '/inventory', '/permintaan-barang', '/bbm', '/sdm', '/payroll', '/absensi', '/analytics', '/laporan', '/audit', '/pengaturan', '/pengaturan?tab=rbac', '/notifikasi'];
         $matrix = [
             'direktur' => [$allCompanyModules, ['/developer']],
             'administrator' => [$allCompanyModules, ['/developer']],
@@ -207,6 +210,10 @@ class TerataiSejahteraLinesTest extends TestCase
             'finance' => [
                 ['/dashboard', '/keuangan', '/dokumen', '/analytics', '/laporan', '/notifikasi'],
                 ['/armada', '/perjalanan', '/operasional', '/inventory', '/bbm', '/sdm', '/payroll', '/absensi', '/persetujuan', '/audit', '/pengaturan', '/developer'],
+            ],
+            'kapten' => [
+                ['/dashboard', '/permintaan-barang', '/perjalanan', '/notifikasi'],
+                ['/dokumen', '/armada', '/operasional', '/persetujuan', '/keuangan', '/inventory', '/bbm', '/sdm', '/payroll', '/absensi', '/analytics', '/laporan', '/audit', '/pengaturan', '/developer'],
             ],
         ];
 
@@ -244,7 +251,7 @@ class TerataiSejahteraLinesTest extends TestCase
         $this->seed(\Database\Seeders\TerataiDataSeeder::class);
 
         $mainTables = [
-            'users' => 7,
+            'users' => 8,
             'companies' => 1,
             'document_categories' => 18,
             'vessels' => 2,
@@ -907,7 +914,7 @@ class TerataiSejahteraLinesTest extends TestCase
             '/analytics/export/batch?labels[]=ringkasan',
         ];
 
-        foreach (['direktur', 'administrator', 'hr', 'inventory', 'kepala_operasional', 'finance'] as $role) {
+        foreach (['direktur', 'administrator', 'hr', 'inventory', 'kepala_operasional', 'finance', 'kapten'] as $role) {
             $this->actingAs($this->user($role));
             foreach ($zipEndpoints as $url) {
                 $this->get($url)->assertForbidden();

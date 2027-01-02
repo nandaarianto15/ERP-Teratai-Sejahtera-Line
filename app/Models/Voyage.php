@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -21,6 +22,7 @@ class Voyage extends Model
         'actual_departure' => 'datetime',
         'estimated_arrival' => 'datetime',
         'planned_departure' => 'datetime',
+        'vessel_filling_started_at' => 'datetime',
     ];
 
     public function vessel()
@@ -88,6 +90,11 @@ class Voyage extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    public function kapten()
+    {
+        return $this->belongsTo(User::class, 'kapten_id');
+    }
+
     public function approvals()
     {
         return $this->morphMany(Approval::class, 'approvable');
@@ -96,5 +103,59 @@ class Voyage extends Model
     public function agencyAppointments()
     {
         return $this->hasMany(AgencyAppointment::class);
+    }
+
+    /**
+     * Perjalanan yang ditugaskan kepada kapten:
+     * 1) voyages.kapten_id terisi dan sama dengan akun kapten; ATAU
+     * 2) voyages.kapten_id kosong (data lama) dan crew milik kapten memiliki
+     *    CrewAssignment aktif pada kapal utama voyage, atau pada tugboat/tongkang
+     *    voyage (melalui vessel_relationships).
+     */
+    public function scopeVisibleToKapten(Builder $query, User $user): Builder
+    {
+        $userId = (int) $user->getKey();
+        $crewIds = $user->kaptenCrewIds();
+        $vesselIds = [];
+
+        if ($crewIds !== []) {
+            $vesselIds = CrewAssignment::query()
+                ->whereIn('crew_id', $crewIds)
+                ->where('status', 'aktif')
+                ->pluck('vessel_id')
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+        }
+
+        return $query->where(function (Builder $q) use ($userId, $vesselIds) {
+            $q->where('voyages.kapten_id', $userId);
+
+            if ($vesselIds !== []) {
+                $q->orWhere(function (Builder $fallback) use ($vesselIds) {
+                    $fallback->whereNull('voyages.kapten_id')
+                        ->where(function (Builder $vesselScope) use ($vesselIds) {
+                            $vesselScope->whereIn('voyages.vessel_id', $vesselIds)
+                                ->orWhereHas('relationships', function (Builder $relationship) use ($vesselIds) {
+                                    $relationship->whereIn('tugboat_id', $vesselIds)
+                                        ->orWhereIn('barge_id', $vesselIds);
+                                });
+                        });
+                });
+            }
+        });
+    }
+
+    public function isAssignedToKapten(User $user): bool
+    {
+        if ($this->kapten_id !== null) {
+            return (int) $this->kapten_id === (int) $user->getKey();
+        }
+
+        return static::query()
+            ->whereKey($this->getKey())
+            ->visibleToKapten($user)
+            ->exists();
     }
 }

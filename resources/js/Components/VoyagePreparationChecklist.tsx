@@ -10,6 +10,7 @@ export interface PreparationChecklistItem {
 
 export interface PreparationChecklistValues {
     standby_duration_minutes?: string;
+    vessel_filling_duration?: string;
     lat?: string;
     lng?: string;
     note?: string;
@@ -20,6 +21,8 @@ function isReady(item: PreparationChecklistItem, values: PreparationChecklistVal
     switch (item.dynamic) {
         case 'standby_duration':
             return Number(values.standby_duration_minutes ?? '') >= 1;
+        case 'vessel_filling_duration':
+            return Number(values.vessel_filling_duration ?? '') >= 1;
         case 'coordinates': {
             const latText = String(values.lat ?? '').trim();
             const lngText = String(values.lng ?? '').trim();

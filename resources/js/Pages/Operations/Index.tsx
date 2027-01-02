@@ -342,6 +342,8 @@ const VOYAGE_STATUS_TONES: Record<string, BadgeTone> = {
     departed: 'info',
     in_transit: 'info',
     arrived: 'success',
+    to_unloading_point: 'info',
+    anchored: 'info',
     completed: 'success',
     delayed: 'danger',
     cancelled: 'danger',
@@ -678,6 +680,7 @@ export default function OperationsIndex({
         note: '',
         custom_status: '',
         standby_duration_minutes: '',
+        vessel_filling_duration_minutes: '',
         lat: '',
         lng: '',
     });
@@ -722,6 +725,9 @@ export default function OperationsIndex({
     const voyageModalNeedsStandby =
         voyageForm.to === 'standby_bbm' ||
         Boolean(activeTransitionGuidance?.requires_standby);
+    const voyageModalNeedsVesselFilling =
+        voyageForm.to === 'filling_vessel' ||
+        Boolean(activeTransitionGuidance?.requires_vessel_filling);
     const voyageModalAllowsReporting =
         reportingCurrentStatus ||
         voyageForm.to === activeVoyage?.voyage_status ||
@@ -1130,6 +1136,7 @@ export default function OperationsIndex({
             note: '',
             custom_status: '',
             standby_duration_minutes: '',
+            vessel_filling_duration_minutes: '',
             lat: focusedPosition ? String(focusedPosition[0]) : '',
             lng: focusedPosition ? String(focusedPosition[1]) : '',
         });
@@ -1150,7 +1157,12 @@ export default function OperationsIndex({
                 errors.standby_duration_minutes = 'Durasi standby wajib diisi minimal 1 menit.';
             }
             if (voyageForm.lat === '' || voyageForm.lng === '') {
-                errors.lat = 'Titik lokasi wajib diisi saat standby di area BBM.';
+                errors.lat = 'Titik lokasi wajib diisi saat standby di area pengisian BBM.';
+            }
+        }
+        if (voyageForm.to === 'filling_vessel') {
+            if (!voyageForm.vessel_filling_duration_minutes || Number(voyageForm.vessel_filling_duration_minutes) < 1) {
+                errors.vessel_filling_duration_minutes = 'Durasi pengisian vessel wajib diisi minimal 1 menit.';
             }
         }
         if (voyageForm.to === activeVoyage.voyage_status && !voyageForm.note.trim() && voyageForm.lat === '' && voyageForm.lng === '') {
@@ -1174,6 +1186,7 @@ export default function OperationsIndex({
                 note: voyageForm.note.trim(),
                 custom_status: voyageForm.custom_status.trim(),
                 standby_duration_minutes: voyageForm.standby_duration_minutes,
+                vessel_filling_duration_minutes: voyageForm.vessel_filling_duration_minutes,
                 lat: voyageForm.lat,
                 lng: voyageForm.lng,
             },
@@ -2215,9 +2228,9 @@ export default function OperationsIndex({
                             <SecondaryButton type="button" onClick={() => setVoyageModalOpen(false)}>Tutup</SecondaryButton>
                         </div>
 
-                        {(voyageFormErrors.to || voyageFormErrors.custom_status || voyageFormErrors.standby_duration_minutes || voyageFormErrors.lat || voyageFormErrors.lng || voyageFormErrors.note || voyageFormErrors.amount) && (
+                        {(voyageFormErrors.to || voyageFormErrors.custom_status || voyageFormErrors.standby_duration_minutes || voyageFormErrors.vessel_filling_duration_minutes || voyageFormErrors.lat || voyageFormErrors.lng || voyageFormErrors.note || voyageFormErrors.amount) && (
                             <div className="mb-3 rounded-md border border-[#1D4E9E]/25 bg-[#1D4E9E]/5 p-3 text-xs font-medium text-[#1D4E9E]">
-                                {voyageFormErrors.to || voyageFormErrors.custom_status || voyageFormErrors.standby_duration_minutes || voyageFormErrors.lat || voyageFormErrors.lng || voyageFormErrors.note}
+                                {voyageFormErrors.to || voyageFormErrors.custom_status || voyageFormErrors.standby_duration_minutes || voyageFormErrors.vessel_filling_duration_minutes || voyageFormErrors.lat || voyageFormErrors.lng || voyageFormErrors.note}
                             </div>
                         )}
 
@@ -2272,9 +2285,29 @@ export default function OperationsIndex({
                                     </div>
                                 )}
 
+                                {voyageModalNeedsVesselFilling && (
+                                    <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                                        <p className="mb-0.5 text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Pengisian Vessel</p>
+                                        <p className="mb-2 text-[11px] text-[#5B6B82]">Waktu mulai pengisian tercatat otomatis saat progres disimpan.</p>
+                                        <div className="max-w-xs">
+                                            <label className="mb-1.5 block text-xs font-medium text-[#5B6B82]">Durasi Pengisian Vessel (menit) *</label>
+                                            <Input
+                                                type="number"
+                                                min="1"
+                                                value={voyageForm.vessel_filling_duration_minutes}
+                                                onChange={(e) => setVoyageForm((current) => ({ ...current, vessel_filling_duration_minutes: e.target.value }))}
+                                                placeholder="mis. 90"
+                                            />
+                                            {voyageFormErrors.vessel_filling_duration_minutes && (
+                                                <p className="mt-1 text-[11px] font-medium text-[#C0262D]">{voyageFormErrors.vessel_filling_duration_minutes}</p>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+
                                 {voyageModalNeedsStandby && (
                                     <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Standby di Area BBM</p>
+                                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Standby di Area Pengisian BBM</p>
                                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                             <div>
                                                 <label className="text-xs font-medium text-[#5B6B82]">Durasi Standby (menit) *</label>

@@ -105,6 +105,7 @@ class FinanceSeeder extends Seeder
                     'total' => $total,
                     'paid_amount' => 0,
                     'created_by' => $financeId,
+                    'receivable_category' => Invoice::resolveReceivableCategory(null, (int) $customer->id, $voyage?->id ? (int) $voyage->id : null),
                     'notes' => 'jasa '.$service->name.($voyage ? ' untuk '.$voyage->voyage_code : ''),
                     'dpp' => $subtotal,
                     'jasa_total' => $subtotal,
@@ -198,6 +199,17 @@ class FinanceSeeder extends Seeder
                 }
             }
         }
+
+        // Lengkapi kategori piutang untuk invoice lama yang belum diklasifikasikan.
+        Invoice::whereNull('receivable_category')->orderBy('id')->each(function (Invoice $invoice) {
+            $invoice->update([
+                'receivable_category' => Invoice::resolveReceivableCategory(
+                    null,
+                    $invoice->customer_id ? (int) $invoice->customer_id : null,
+                    $invoice->voyage_id ? (int) $invoice->voyage_id : null,
+                ),
+            ]);
+        });
 
         if (Bill::count() === 0) {
             $suppliers = Supplier::orderBy('id')->get();

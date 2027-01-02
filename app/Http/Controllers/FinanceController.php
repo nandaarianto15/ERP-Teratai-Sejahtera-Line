@@ -35,6 +35,20 @@ use Inertia\Response;
 
 class FinanceController extends Controller
 {
+    /**
+     * Pilihan potongan PPh invoice: kode => tarif fraksi (0.02 = 2%).
+     * Kode disimpan di invoices.pph_type; tipe WithholdingTax diturunkan dari kode
+     * (pph4_* => pph4(2), lainnya => pph23).
+     */
+    private const PPH_RATES = [
+        'none' => 0.0,
+        'pph23_2' => 0.02,
+        'pph23_12' => 0.012,
+        'pph23_05' => 0.005,
+        'pph4_2_25' => 0.025,
+        'pph4_2_10' => 0.10,
+    ];
+
     public function __construct(private JournalService $journal) {}
 
     public function index(Request $request): Response
@@ -122,7 +136,7 @@ class FinanceController extends Controller
     private function invoiceProps(): array
     {
         $vesselId = request()->query('vessel_id');
-        $query = Invoice::with(['customer', 'vessel', 'voyage.vessel'])
+        $query = Invoice::with(['customer', 'vessel', 'voyage.vessel', 'items'])
             ->when($vesselId, function ($q) use ($vesselId) {
                 $q->where(function ($sub) use ($vesselId) {
                     $sub->where('vessel_id', $vesselId)
@@ -184,6 +198,11 @@ class FinanceController extends Controller
                 'vessel_id' => $i->vessel_id ?? $i->voyage?->vessel_id,
                 'vessel_name' => $i->vessel?->vessel_name ?? $i->voyage?->vessel?->vessel_name,
                 'invoice_kind' => $i->invoice_kind ?? 'umum',
+                'receivable_category' => Invoice::resolveReceivableCategory(
+                    $i->receivable_category,
+                    $i->customer_id ? (int) $i->customer_id : null,
+                    $i->voyage_id ? (int) $i->voyage_id : null,
+                ),
                 'notes' => $i->notes,
                 'customer_name' => $i->customer?->name,
                 'issue_date' => $i->issue_date,
@@ -196,6 +215,7 @@ class FinanceController extends Controller
                 'dpp' => $i->dpp,
                 'ppn_rate' => $i->ppn_rate,
                 'ppn_amount' => $i->ppn_amount,
+                'pph_type' => $i->pph_type,
                 'pph_rate' => $i->pph_rate,
                 'pph23_amount' => $i->pph23_amount,
                 'dp_applied' => $i->dp_applied,
@@ -203,12 +223,20 @@ class FinanceController extends Controller
                 'retention_amount' => $i->retention_amount,
                 'nsfp' => $i->nsfp,
                 'tax_invoice_no' => $i->tax_invoice_no,
+                'fp_number' => $i->fp_number,
                 'tax_invoice_date' => $i->tax_invoice_date?->toDateString(),
                 'paid_at' => $i->paid_at?->toDateString(),
                 'paid_method' => $i->paid_method,
                 'paid_ref' => $i->paid_ref,
                 'total' => $i->total,
                 'paid_amount' => $i->paid_amount,
+                'items' => $i->items->map(fn ($it) => [
+                    'id' => $it->id,
+                    'description' => $it->description,
+                    'qty' => (float) $it->qty,
+                    'price' => (float) $it->price,
+                    'kind' => $it->kind ?? 'jasa',
+                ])->values()->all(),
             ]),
         ];
     }
@@ -217,7 +245,35 @@ class FinanceController extends Controller
     {
         $invoices = Invoice::with(['customer', 'vessel', 'voyage.vessel'])->whereIn('status', ['unpaid', 'partial'])->orderBy('due_date')->get();
 
-        $aging = ['jatuh_tempo' => 0, 'lebih_30' => 0, 'lebih_60' => 0, 'lebih_90' => 0];
+        $emptyAging = ['jatuh_tempo' => 0.0, 'lebih_30' => 0.0, 'lebih_60' => 0.0, 'lebih_90' => 0.0];
+        $aging = $emptyAging;
+        $receivableByCategory = [
+            Invoice::RECEIVABLE_KEAGENAN => [
+                'key' => Invoice::RECEIVABLE_KEAGENAN,
+                'label' => 'Piutang Keagenan',
+                'total' => 0.0,
+                'count' => 0,
+                'overdue_count' => 0,
+                'overdue_total' => 0.0,
+                'aging' => $emptyAging,
+            ],
+            Invoice::RECEIVABLE_SUPPLIER => [
+                'key' => Invoice::RECEIVABLE_SUPPLIER,
+                'label' => 'Piutang Supplier',
+                'total' => 0.0,
+                'count' => 0,
+                'overdue_count' => 0,
+                'overdue_total' => 0.0,
+                'aging' => $emptyAging,
+            ],
+        ];
+
+        $categoryOf = fn ($inv): string => Invoice::resolveReceivableCategory(
+            $inv->receivable_category,
+            $inv->customer_id ? (int) $inv->customer_id : null,
+            $inv->voyage_id ? (int) $inv->voyage_id : null,
+        );
+
         foreach ($invoices as $inv) {
             $sisa = (float) $inv->total - (float) $inv->paid_amount;
             $days = $inv->due_date ? now()->diffInDays($inv->due_date, false) : 0;
@@ -229,24 +285,48 @@ class FinanceController extends Controller
                 default => 'lebih_90',
             };
             $aging[$key] += $sisa;
+
+            $category = $categoryOf($inv);
+            $receivableByCategory[$category]['total'] += $sisa;
+            $receivableByCategory[$category]['count']++;
+            $receivableByCategory[$category]['aging'][$key] += $sisa;
+            if ($days < 0) {
+                $receivableByCategory[$category]['overdue_count']++;
+                $receivableByCategory[$category]['overdue_total'] += $sisa;
+            }
+        }
+
+        foreach ($receivableByCategory as $category => $summary) {
+            $receivableByCategory[$category]['total'] = round($summary['total'], 2);
+            $receivableByCategory[$category]['overdue_total'] = round($summary['overdue_total'], 2);
+            foreach ($summary['aging'] as $bucket => $amount) {
+                $receivableByCategory[$category]['aging'][$bucket] = round($amount, 2);
+            }
         }
 
         return [
-            'openInvoices' => $invoices->map(fn ($i) => [
-                'id' => $i->id,
-                'number' => $i->number,
-                'customer_id' => $i->customer_id,
-                'voyage_id' => $i->voyage_id,
-                'vessel_name' => $i->vessel?->vessel_name ?? $i->voyage?->vessel?->vessel_name,
-                'notes' => $i->notes,
-                'customer_name' => $i->customer?->name,
-                'due_date' => $i->due_date,
-                'total' => $i->total,
-                'paid_amount' => $i->paid_amount,
-                'sisa' => (float) $i->total - (float) $i->paid_amount,
-                'hari_lewat' => $i->due_date ? max(0, now()->diffInDays($i->due_date, false) * -1) : 0,
-            ]),
+            'openInvoices' => $invoices->map(function ($i) use ($categoryOf) {
+                $days = $i->due_date ? now()->diffInDays($i->due_date, false) : 0;
+
+                return [
+                    'id' => $i->id,
+                    'number' => $i->number,
+                    'customer_id' => $i->customer_id,
+                    'voyage_id' => $i->voyage_id,
+                    'vessel_name' => $i->vessel?->vessel_name ?? $i->voyage?->vessel?->vessel_name,
+                    'receivable_category' => $categoryOf($i),
+                    'notes' => $i->notes,
+                    'customer_name' => $i->customer?->name,
+                    'due_date' => $i->due_date,
+                    'total' => $i->total,
+                    'paid_amount' => $i->paid_amount,
+                    'sisa' => (float) $i->total - (float) $i->paid_amount,
+                    'hari_lewat' => $i->due_date ? max(0, now()->diffInDays($i->due_date, false) * -1) : 0,
+                    'is_overdue' => $days < 0,
+                ];
+            }),
             'aging' => $aging,
+            'receivableByCategory' => $receivableByCategory,
         ];
     }
 
@@ -932,6 +1012,104 @@ class FinanceController extends Controller
         ];
     }
 
+    /**
+     * Terjemahkan input PPh form menjadi (bool $pph23, ?float $pphRate fraksi).
+     * - pph_type "none" => tarif 0 (tanpa potongan).
+     * - pph_rate eksplisit (termasuk 0) dipakai lebih dulu.
+     * - pph_type tanpa pph_rate => preset tarif sesuai jenis.
+     * - payload lama tanpa pph_type => perilaku lama (pph23 true = 2%).
+     *
+     * @return array{0: bool, 1: ?float}
+     */
+    private function resolvePphInput(array $data): array
+    {
+        $type = $data['pph_type'] ?? null;
+
+        if ($type === 'none') {
+            return [false, 0.0];
+        }
+
+        $pph23 = (bool) ($data['pph23'] ?? false);
+
+        if (array_key_exists('pph_rate', $data) && $data['pph_rate'] !== null) {
+            return [$pph23, (float) $data['pph_rate']];
+        }
+
+        if ($type !== null && isset(self::PPH_RATES[$type])) {
+            $rate = (float) self::PPH_RATES[$type];
+
+            return [$rate > 0, $rate];
+        }
+
+        return [$pph23, null];
+    }
+
+    /** Kode pph_type efektif yang disimpan di invoice (none bila tarif 0). */
+    private function resolvePphType(?string $pphType, float $rate): string
+    {
+        if ($rate <= 0 || $pphType === 'none') {
+            return 'none';
+        }
+
+        if ($pphType !== null && isset(self::PPH_RATES[$pphType])) {
+            return $pphType;
+        }
+
+        foreach (self::PPH_RATES as $code => $preset) {
+            if ($code !== 'none' && abs($preset - $rate) < 0.0001) {
+                return $code;
+            }
+        }
+
+        // Tarif custom lama (mis. 1,5%) tetap dianggap PPh 23.
+        return 'pph23_2';
+    }
+
+    /** Tipe WithholdingTax untuk invoice; kode lama/null tetap PPh 23 seperti sebelumnya. */
+    private function withholdingType(?string $pphType): string
+    {
+        return ($pphType !== null && str_starts_with($pphType, 'pph4')) ? 'pph4(2)' : 'pph23';
+    }
+
+    /** Tambah customer cepat dari modal invoice (izin finance.manage). */
+    public function storeCustomerQuick(Request $request)
+    {
+        Gate::authorize('finance.manage');
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $name = trim($data['name']);
+        if ($name === '') {
+            return response()->json([
+                'message' => 'Nama customer wajib diisi.',
+                'errors' => ['name' => ['Nama customer wajib diisi.']],
+            ], 422);
+        }
+
+        // Tabel customers tidak punya unique constraint; samakan nama (case-insensitive)
+        // agar tidak membuat duplikat dan langsung pilih yang sudah ada.
+        $existing = Customer::whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->orderBy('id')->first();
+        if ($existing) {
+            return response()->json(['id' => $existing->id, 'name' => $existing->name, 'existing' => true]);
+        }
+
+        $customer = Customer::create([
+            'name' => $name,
+            'phone' => $data['phone'] ?? null,
+            'address' => $data['address'] ?? null,
+            'notes' => $data['notes'] ?? null,
+        ]);
+
+        AuditService::log('created', 'customer', $customer->id, null, $customer->only(['name', 'phone', 'address', 'notes']), "Customer {$customer->name} ditambahkan dari form invoice");
+
+        return response()->json(['id' => $customer->id, 'name' => $customer->name], 201);
+    }
+
     public function storeInvoice(Request $request)
     {
         Gate::authorize('finance.manage');
@@ -943,8 +1121,10 @@ class FinanceController extends Controller
             'issue_date' => ['required', 'date'],
             'due_date' => ['nullable', 'date'],
             'pph23' => ['required', 'boolean'],
+            'pph_type' => ['nullable', 'string', 'in:'.implode(',', array_keys(self::PPH_RATES))],
             'pph_rate' => ['nullable', 'numeric', 'min:0', 'max:0.2'], // 0.012 utk charter
             'invoice_kind' => ['nullable', 'in:umum,dp,pelunasan,dp100'],
+            'receivable_category' => ['nullable', 'in:keagenan,supplier'],
             'fp_number' => ['nullable', 'string', 'max:60'],
             'nsfp' => ['nullable', 'string', 'max:60'],
             'tax_invoice_no' => ['nullable', 'string', 'max:60'],
@@ -961,14 +1141,20 @@ class FinanceController extends Controller
         ]);
 
         $invoice = DB::transaction(function () use ($data) {
+            [$pph23, $pphRateInput] = $this->resolvePphInput($data);
+
             $math = $this->invoiceMath(
                 $data['items'],
-                (bool) $data['pph23'],
-                isset($data['pph_rate']) ? (float) $data['pph_rate'] : null,
+                $pph23,
+                $pphRateInput,
                 (float) ($data['dp_applied'] ?? 0),
                 (float) ($data['retention_pct'] ?? 0),
                 (float) ($data['ppn_rate'] ?? 12),
             );
+
+            $pphType = $this->resolvePphType($data['pph_type'] ?? null, (float) $math['pph_rate']);
+            // Satu nomor Faktur Pajak untuk tax_invoice_no & fp_number (dibaca modul voyage).
+            $taxInvoiceNo = $data['tax_invoice_no'] ?? $data['fp_number'] ?? null;
 
             $vesselId = $data['vessel_id'] ?? null;
             if (! $vesselId && ! empty($data['voyage_id'])) {
@@ -989,16 +1175,22 @@ class FinanceController extends Controller
                 'dpp' => $math['dpp'],
                 'ppn_rate' => $math['ppn_rate'],
                 'ppn_amount' => $math['ppn_amount'],
+                'pph_type' => $pphType,
                 'pph_rate' => $math['pph_rate_percent'],
                 'pph23_amount' => $math['pph23_amount'],
                 'dp_applied' => $math['dp_applied'],
                 'retention_pct' => (float) ($data['retention_pct'] ?? 0),
                 'retention_amount' => $math['retention_amount'],
                 'nsfp' => $data['nsfp'] ?? null,
-                'tax_invoice_no' => $data['tax_invoice_no'] ?? null,
+                'tax_invoice_no' => $taxInvoiceNo,
                 'tax_invoice_date' => $data['tax_invoice_date'] ?? null,
                 'invoice_kind' => $data['invoice_kind'] ?? 'umum',
-                'fp_number' => $data['fp_number'] ?? null,
+                'receivable_category' => Invoice::resolveReceivableCategory(
+                    $data['receivable_category'] ?? null,
+                    (int) $data['customer_id'],
+                    ! empty($data['voyage_id']) ? (int) $data['voyage_id'] : null,
+                ),
+                'fp_number' => $taxInvoiceNo,
                 'total' => $math['total'],
                 'notes' => $data['notes'] ?? null,
                 'created_by' => auth()->id(),
@@ -1032,7 +1224,7 @@ class FinanceController extends Controller
 
             if ($math['pph23_amount'] > 0) {
                 WithholdingTax::create([
-                    'type' => 'pph23',
+                    'type' => $this->withholdingType($pphType),
                     'period' => substr($data['issue_date'], 0, 7),
                     'date' => $data['issue_date'],
                     'base_amount' => $math['jasa_total'],
@@ -1588,13 +1780,13 @@ class FinanceController extends Controller
         );
     }
 
-    /** Sinkronkan record PPh 23 mengikuti invoice (buat/hapus). */
+    /** Sinkronkan record PPh invoice mengikuti invoice (buat/hapus). */
     private function syncInvoiceWithholding(Invoice $invoice): void
     {
         WithholdingTax::where('ref_type', 'invoice')->where('ref_id', $invoice->id)->delete();
         if ((float) $invoice->pph23_amount > 0) {
             WithholdingTax::create([
-                'type' => 'pph23',
+                'type' => $this->withholdingType($invoice->pph_type ?? null),
                 'period' => $invoice->issue_date?->format('Y-m') ?? now()->format('Y-m'),
                 'date' => $invoice->issue_date?->toDateString() ?? now()->toDateString(),
                 'base_amount' => (float) ($invoice->jasa_total ?: $invoice->subtotal),
@@ -1641,9 +1833,11 @@ class FinanceController extends Controller
         $data = $request->validate([
             'customer_id' => ['required', 'exists:customers,id'],
             'voyage_id' => ['nullable', 'exists:voyages,id'],
+            'vessel_id' => ['nullable', 'exists:vessels,id'],
             'issue_date' => ['required', 'date'],
             'due_date' => ['nullable', 'date'],
             'pph23' => ['required', 'boolean'],
+            'pph_type' => ['nullable', 'string', 'in:'.implode(',', array_keys(self::PPH_RATES))],
             'pph_rate' => ['nullable', 'numeric', 'min:0', 'max:0.2'],
             'ppn_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'dp_applied' => ['nullable', 'numeric', 'min:0'],
@@ -1652,6 +1846,8 @@ class FinanceController extends Controller
             'tax_invoice_no' => ['nullable', 'string', 'max:60'],
             'tax_invoice_date' => ['nullable', 'date'],
             'fp_number' => ['nullable', 'string', 'max:60'],
+            'invoice_kind' => ['nullable', 'in:umum,dp,pelunasan,dp100'],
+            'receivable_category' => ['nullable', 'in:keagenan,supplier'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.description' => ['required', 'string', 'max:200'],
@@ -1660,21 +1856,32 @@ class FinanceController extends Controller
             'items.*.kind' => ['nullable', 'in:jasa,material'],
         ]);
 
-        $before = $invoice->only(['customer_id', 'subtotal', 'total', 'pph23_amount']);
+        $before = $invoice->only(['customer_id', 'subtotal', 'total', 'pph23_amount', 'receivable_category']);
 
         DB::transaction(function () use ($invoice, $data) {
+            [$pph23, $pphRateInput] = $this->resolvePphInput($data);
+
             $math = $this->invoiceMath(
                 $data['items'],
-                (bool) $data['pph23'],
-                isset($data['pph_rate']) ? (float) $data['pph_rate'] : null,
+                $pph23,
+                $pphRateInput,
                 (float) ($data['dp_applied'] ?? $invoice->dp_applied ?? 0),
                 (float) ($data['retention_pct'] ?? $invoice->retention_pct ?? 0),
                 (float) ($data['ppn_rate'] ?? $invoice->ppn_rate ?? 12),
             );
 
+            $pphType = $this->resolvePphType($data['pph_type'] ?? null, (float) $math['pph_rate']);
+            $taxInvoiceNo = $data['tax_invoice_no'] ?? $data['fp_number'] ?? null;
+
+            $vesselId = $data['vessel_id'] ?? $invoice->vessel_id;
+            if (! empty($data['voyage_id']) && empty($data['vessel_id'])) {
+                $vesselId = \App\Models\Voyage::find($data['voyage_id'])?->vessel_id ?? $vesselId;
+            }
+
             $invoice->update([
                 'customer_id' => $data['customer_id'],
                 'voyage_id' => $data['voyage_id'] ?? null,
+                'vessel_id' => $vesselId,
                 'issue_date' => $data['issue_date'],
                 'due_date' => $data['due_date'] ?? null,
                 'subtotal' => $math['subtotal'],
@@ -1683,15 +1890,22 @@ class FinanceController extends Controller
                 'dpp' => $math['dpp'],
                 'ppn_rate' => $math['ppn_rate'],
                 'ppn_amount' => $math['ppn_amount'],
+                'pph_type' => $pphType,
                 'pph_rate' => $math['pph_rate_percent'],
                 'pph23_amount' => $math['pph23_amount'],
                 'dp_applied' => $math['dp_applied'],
                 'retention_pct' => (float) ($data['retention_pct'] ?? $invoice->retention_pct ?? 0),
                 'retention_amount' => $math['retention_amount'],
                 'nsfp' => $data['nsfp'] ?? null,
-                'tax_invoice_no' => $data['tax_invoice_no'] ?? null,
+                'tax_invoice_no' => $taxInvoiceNo,
                 'tax_invoice_date' => $data['tax_invoice_date'] ?? null,
-                'fp_number' => $data['fp_number'] ?? null,
+                'fp_number' => $taxInvoiceNo,
+                'invoice_kind' => $data['invoice_kind'] ?? $invoice->invoice_kind ?? 'umum',
+                'receivable_category' => Invoice::resolveReceivableCategory(
+                    $data['receivable_category'] ?? null,
+                    (int) $data['customer_id'],
+                    ! empty($data['voyage_id']) ? (int) $data['voyage_id'] : null,
+                ),
                 'total' => $math['total'],
                 'notes' => $data['notes'] ?? null,
             ]);

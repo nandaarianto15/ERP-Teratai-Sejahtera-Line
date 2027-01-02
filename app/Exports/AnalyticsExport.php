@@ -290,11 +290,11 @@ class AnalyticsExport implements Export, WithMultipleSheets, WithProperties
         $b->section('Tren Voyage Bulanan per Status');
         $b->header(['Bulan', 'Total Voyage', 'Rincian Status (label sesuai Voyage Management)']);
         $voyageLabels = [
-            'planned' => 'Direncanakan', 'standby_bbm' => 'Standby di Area BBM', 'filling_bbm' => 'Proses Pengisian BBM',
+            'planned' => 'Direncanakan', 'standby_bbm' => 'Standby di Area Pengisian BBM', 'filling_bbm' => 'Proses Pengisian BBM',
             'to_vessel_point' => 'Selesai Pengisian BBM / Menuju Titik Vessel', 'filling_vessel' => 'Pengisian Vessel',
             'document_bbm' => 'Perlengkapan Dokumen BBM', 'document_voyage' => 'Perlengkapan Dokumen Perjalanan',
             'ready_for_departure' => 'Siap Berangkat', 'departed' => 'Berangkat', 'in_transit' => 'Dalam Pelayaran',
-            'arrived' => 'Tiba', 'completed' => 'Selesai',
+            'arrived' => 'Tiba', 'to_unloading_point' => 'Menuju Titik Bongkar/Muat', 'anchored' => 'Titik Berlabuh', 'completed' => 'Selesai',
             'delayed' => 'Tertunda', 'cancelled' => 'Dibatalkan',
         ];
         foreach ($op['voyage_monthly'] ?? [] as $row) {

@@ -22,12 +22,51 @@ class CompanyMasterSeeder extends Seeder
     public function run(): void
     {
         $this->call(VoyageStatusSeeder::class);
+        $this->syncVoyageStatuses();
         $this->seedCompanyAndSettings();
         $this->seedDocumentCategories();
         $this->seedDocumentRequirements();
         $this->seedFinanceMaster();
         $this->seedDocumentTemplates();
         $this->seedMasterFinanceParties();
+    }
+
+    /**
+     * Sinkronkan opsi status perjalanan sistem dengan alur terbaru
+     * (mengikuti VoyageStatusSeeder yang berjalan lebih dulu).
+     */
+    private function syncVoyageStatuses(): void
+    {
+        $statuses = [
+            ['code' => 'planned', 'label' => 'Direncanakan', 'sort_order' => 1],
+            ['code' => 'standby_bbm', 'label' => 'Standby di Area Pengisian BBM', 'sort_order' => 2],
+            ['code' => 'filling_bbm', 'label' => 'Proses Pengisian BBM', 'sort_order' => 3],
+            ['code' => 'to_vessel_point', 'label' => 'Selesai Pengisian BBM / Menuju Titik Vessel', 'sort_order' => 4],
+            ['code' => 'filling_vessel', 'label' => 'Pengisian Vessel', 'sort_order' => 5],
+            ['code' => 'document_bbm', 'label' => 'Perlengkapan Dokumen BBM', 'sort_order' => 6],
+            ['code' => 'document_voyage', 'label' => 'Perlengkapan Dokumen Perjalanan', 'sort_order' => 7],
+            ['code' => 'ready_for_departure', 'label' => 'Siap Berangkat', 'sort_order' => 8],
+            ['code' => 'departed', 'label' => 'Berangkat', 'sort_order' => 9],
+            ['code' => 'in_transit', 'label' => 'Dalam Pelayaran', 'sort_order' => 10],
+            ['code' => 'arrived', 'label' => 'Tiba', 'sort_order' => 11],
+            ['code' => 'to_unloading_point', 'label' => 'Menuju Titik Bongkar/Muat', 'sort_order' => 12],
+            ['code' => 'anchored', 'label' => 'Titik Berlabuh', 'sort_order' => 13],
+            ['code' => 'completed', 'label' => 'Selesai', 'sort_order' => 14],
+            ['code' => 'delayed', 'label' => 'Tertunda', 'sort_order' => 98],
+            ['code' => 'cancelled', 'label' => 'Dibatalkan', 'sort_order' => 99],
+        ];
+
+        foreach ($statuses as $status) {
+            \App\Models\VoyageStatusOption::updateOrCreate(
+                ['code' => $status['code']],
+                [
+                    'label' => $status['label'],
+                    'sort_order' => $status['sort_order'],
+                    'is_system' => true,
+                    'is_active' => true,
+                ]
+            );
+        }
     }
 
     private function seedCompanyAndSettings(): void
@@ -85,11 +124,11 @@ class CompanyMasterSeeder extends Seeder
 
     private function seedDocumentRequirements(): void
     {
-        $vesselOnly = fn (?array $vesselTypes = null, ?array $navigation = null, ?array $cargo = null) => json_encode(array_filter([
+        $vesselOnly = fn (?array $vesselTypes = null, ?array $navigation = null, ?array $cargo = null) => array_filter([
             'vessel_types' => $vesselTypes,
             'navigation_types' => $navigation,
             'cargo_types' => $cargo,
-        ]));
+        ]);
 
         $requirements = [
             ['code' => 'A_NIB', 'name' => 'NIB (Nomor Induk Berusaha)', 'group_code' => 'A', 'applies_to' => 'vessel', 'applicability' => null, 'is_conditional' => false, 'sort' => 1],
@@ -116,25 +155,31 @@ class CompanyMasterSeeder extends Seeder
             ['code' => 'D_SKK', 'name' => 'Sertifikat Kompetensi (SKK) Awak', 'group_code' => 'D', 'applies_to' => 'vessel', 'applicability' => null, 'is_conditional' => false, 'sort' => 31],
             ['code' => 'D_MEDICAL', 'name' => 'Surat Kesehatan Pelaut (Medical Fitness)', 'group_code' => 'D', 'applies_to' => 'vessel', 'applicability' => null, 'is_conditional' => false, 'sort' => 32],
             ['code' => 'D_BST', 'name' => 'Basic Safety Training (BST)', 'group_code' => 'D', 'applies_to' => 'vessel', 'applicability' => null, 'is_conditional' => false, 'sort' => 33],
-            ['code' => 'E_SPB', 'name' => 'Permohonan SPB', 'group_code' => 'E', 'applies_to' => 'voyage', 'applicability' => null, 'is_conditional' => false, 'sort' => 40],
+            ['code' => 'E_SPB', 'name' => 'Permohonan SPB/SPOG', 'group_code' => 'E', 'applies_to' => 'voyage', 'applicability' => null, 'is_conditional' => false, 'sort' => 40],
             ['code' => 'E_SURAT_NAKHODA', 'name' => 'Surat Pernyataan Nakhoda', 'group_code' => 'E', 'applies_to' => 'voyage', 'applicability' => null, 'is_conditional' => false, 'sort' => 41],
             ['code' => 'E_MANIFEST', 'name' => 'Manifest', 'group_code' => 'E', 'applies_to' => 'voyage', 'applicability' => null, 'is_conditional' => false, 'sort' => 42],
             ['code' => 'E_INSTRUKSI', 'name' => 'Instruksi Pengangkutan / Pelayaran', 'group_code' => 'E', 'applies_to' => 'voyage', 'applicability' => null, 'is_conditional' => false, 'sort' => 43],
-            ['code' => 'E_KONTRAK', 'name' => 'Kontrak Pengangkutan', 'group_code' => 'E', 'applies_to' => 'voyage', 'applicability' => null, 'is_conditional' => false, 'sort' => 44],
-            ['code' => 'E_SURAT_MUAT', 'name' => 'Surat Muat', 'group_code' => 'E', 'applies_to' => 'voyage', 'applicability' => null, 'is_conditional' => false, 'sort' => 45],
+            ['code' => 'E_KONTRAK', 'name' => 'SPAL (Surat Perjanjian Angkutan Laut)', 'group_code' => 'E', 'applies_to' => 'voyage', 'applicability' => null, 'is_conditional' => false, 'sort' => 44],
+            ['code' => 'E_SURAT_MUAT', 'name' => 'DSR (Draft Survey Report)', 'group_code' => 'E', 'applies_to' => 'voyage', 'applicability' => null, 'is_conditional' => false, 'sort' => 45],
             ['code' => 'E_BUKTI_TIMBANG', 'name' => 'Bukti Timbang Muatan', 'group_code' => 'E', 'applies_to' => 'voyage', 'applicability' => $vesselOnly(null, null, ['batu_bara', 'semen']), 'is_conditional' => true, 'sort' => 46],
             ['code' => 'E_UJI_MUTU', 'name' => 'Dokumen Uji Mutu Muatan', 'group_code' => 'E', 'applies_to' => 'voyage', 'applicability' => $vesselOnly(null, null, ['batu_bara']), 'is_conditional' => true, 'sort' => 47],
             ['code' => 'E_MANIFEST_PENUMPANG', 'name' => 'Manifest Penumpang', 'group_code' => 'E', 'applies_to' => 'voyage', 'applicability' => $vesselOnly(['kapal_penumpang']), 'is_conditional' => false, 'sort' => 48],
             ['code' => 'E_REKAP_TIKET', 'name' => 'Rekap Tiket / Reservasi', 'group_code' => 'E', 'applies_to' => 'voyage', 'applicability' => $vesselOnly(['kapal_penumpang']), 'is_conditional' => true, 'sort' => 49],
+            ['code' => 'E_SURAT_ASSIST', 'name' => 'Surat Assist', 'group_code' => 'E', 'applies_to' => 'voyage', 'applicability' => $vesselOnly(['tugboat', 'tongkang']), 'is_conditional' => true, 'sort' => 49],
             ['code' => 'F_LAPORAN_BERANGKAT', 'name' => 'Laporan Keberangkatan', 'group_code' => 'F', 'applies_to' => 'voyage', 'applicability' => null, 'is_conditional' => false, 'sort' => 50],
             ['code' => 'F_LAPORAN_TIBA', 'name' => 'Laporan Kedatangan', 'group_code' => 'F', 'applies_to' => 'voyage', 'applicability' => null, 'is_conditional' => false, 'sort' => 51],
-            ['code' => 'F_BUKTI_BONGKAR', 'name' => 'Bukti Bongkar Muat', 'group_code' => 'F', 'applies_to' => 'voyage', 'applicability' => $vesselOnly(['tongkang', 'tugboat']), 'is_conditional' => false, 'sort' => 52],
+            ['code' => 'F_BUKTI_BONGKAR', 'name' => 'Bukti Bongkar Muat & Laporan Penutupan', 'group_code' => 'F', 'applies_to' => 'voyage', 'applicability' => null, 'is_conditional' => false, 'sort' => 52],
             ['code' => 'F_BUKTI_TERIMA', 'name' => 'Bukti Penerimaan Muatan (Receipt)', 'group_code' => 'F', 'applies_to' => 'voyage', 'applicability' => $vesselOnly(['tongkang', 'tugboat']), 'is_conditional' => false, 'sort' => 53],
-            ['code' => 'F_PENUTUPAN', 'name' => 'Laporan Penutupan Perjalanan', 'group_code' => 'F', 'applies_to' => 'voyage', 'applicability' => null, 'is_conditional' => false, 'sort' => 54],
         ];
 
         foreach ($requirements as $req) {
             DocumentRequirement::updateOrCreate(['code' => $req['code']], $req);
+        }
+
+        // Item lama yang sudah digabung ke "Bukti Bongkar Muat & Laporan Penutupan" tidak lagi dipakai.
+        $obsolete = DocumentRequirement::where('code', 'F_PENUTUPAN')->first();
+        if ($obsolete && ! \App\Models\VoyageChecklist::where('requirement_id', $obsolete->id)->exists()) {
+            $obsolete->delete();
         }
     }
 

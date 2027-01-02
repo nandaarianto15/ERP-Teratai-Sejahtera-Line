@@ -1,3 +1,6 @@
+import VoyageChecklistSummary, {
+    type VoyageChecklistSummaryData,
+} from '@/Components/voyage/VoyageChecklistSummary';
 import {
     AlertTriangle,
     Anchor,
@@ -8,6 +11,7 @@ import {
     FileText,
     Fuel,
     MapPin,
+    Navigation,
     Ship,
     ShipWheel,
     Waves,
@@ -33,7 +37,9 @@ const STEP_ICONS: Record<string, LucideIcon> = {
     ready_for_departure: CheckCircle2,
     departed: Ship,
     in_transit: Waves,
-    arrived: Anchor,
+    arrived: MapPin,
+    to_unloading_point: Navigation,
+    anchored: Anchor,
     completed: CheckCircle2,
     delayed: AlertTriangle,
     cancelled: XCircle,
@@ -44,14 +50,20 @@ const SPECIAL_CODES = new Set(['delayed', 'cancelled']);
 /**
  * Daftar progress perjalanan yang dipakai bersama di Voyage Management
  * dan modal Update Progres pada modul Operations.
+ * Bila `checklistSummary` tersedia (dari VoyageController), panel ini juga
+ * menampilkan ringkasan checklist yang menjadi syarat transisi progres.
  */
 export default function VoyageProgressSteps({
     statusOptions,
     currentStatus,
+    checklistSummary = null,
+    checklistTitle = 'Checklist & Progres',
     className = '',
 }: {
     statusOptions: VoyageStatusOption[];
     currentStatus: string;
+    checklistSummary?: VoyageChecklistSummaryData | null;
+    checklistTitle?: string;
     className?: string;
 }) {
     const options = [...(statusOptions ?? [])].sort(
@@ -60,11 +72,12 @@ export default function VoyageProgressSteps({
     const mainSteps = options.filter((option) => !SPECIAL_CODES.has(option.code));
     const currentOption = options.find((option) => option.code === currentStatus);
     const isSpecialCurrent = SPECIAL_CODES.has(currentStatus);
-    const steps = currentOption && !mainSteps.some((s) => s.code === currentOption.code)
-        ? [...mainSteps, currentOption]
-        : isSpecialCurrent && currentOption
-          ? [...mainSteps, currentOption]
-          : mainSteps;
+    const steps =
+        currentOption && !mainSteps.some((s) => s.code === currentOption.code)
+            ? [...mainSteps, currentOption]
+            : isSpecialCurrent && currentOption
+              ? [...mainSteps, currentOption]
+              : mainSteps;
     const currentIndex = steps.findIndex((step) => step.code === currentStatus);
 
     return (
@@ -115,6 +128,16 @@ export default function VoyageProgressSteps({
                     })}
                 </div>
             </div>
+
+            {checklistSummary && (
+                <VoyageChecklistSummary
+                    summary={checklistSummary}
+                    title={checklistTitle}
+                    compact
+                    maxItems={5}
+                    className="mt-4"
+                />
+            )}
         </div>
     );
 }

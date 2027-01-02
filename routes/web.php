@@ -13,6 +13,8 @@ use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\HrController;
 use App\Http\Controllers\IssueController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\ItemRequestController;
+use App\Http\Controllers\LeaveQrController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\ProfileController;
@@ -32,6 +34,10 @@ Route::get('/', \App\Http\Controllers\HomeController::class);
 // API mesin absensi (autentikasi API key alat / x-device-key, tanpa sesi login)
 Route::post('/api/attendance/ingest', [\App\Http\Controllers\Api\AttendanceDeviceApiController::class, 'ingest'])->name('api.attendance.ingest');
 Route::get('/api/attendance/device/{deviceId}/commands', [\App\Http\Controllers\Api\AttendanceDeviceApiController::class, 'commands'])->name('api.attendance.commands');
+
+// Pengajuan cuti/izin via QR (publik, hanya berlaku selama token QR aktif 12 jam)
+Route::get('/cuti/ajukan/{token}', [LeaveQrController::class, 'show'])->name('leave.qr.apply');
+Route::post('/cuti/ajukan/{token}', [LeaveQrController::class, 'store'])->name('leave.qr.store');
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
@@ -90,6 +96,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/perjalanan/{voyage}/approve', [VoyageController::class, 'approve'])->name('voyages.approve');
         Route::post('/perjalanan/{voyage}/confirm-external', [VoyageController::class, 'confirmExternal'])->name('voyages.confirm-external');
         Route::post('/perjalanan/{voyage}/checklist/{item}', [VoyageController::class, 'updateChecklistItem'])->name('voyages.checklist');
+        Route::post('/perjalanan/{voyage}/checklist/{item}/evidence', [VoyageController::class, 'uploadChecklistEvidence'])->name('voyages.checklist.evidence');
+        Route::get('/perjalanan/{voyage}/checklist/{item}/evidence', [VoyageController::class, 'checklistEvidence'])->name('voyages.checklist.evidence.show');
         Route::post('/perjalanan/{voyage}/link-document', [VoyageController::class, 'linkDocument'])->name('voyages.link-document');
         Route::post('/perjalanan/{voyage}/passenger-log', [VoyageController::class, 'addPassengerLog'])->name('voyages.passenger-log');
         // Charter SPAL (B3)
@@ -125,6 +133,7 @@ Route::middleware(['auth'])->group(function () {
     // Keuangan (14 tab)
     Route::middleware('can:menu.finance')->group(function () {
         Route::get('/keuangan', [FinanceController::class, 'index'])->name('finance.index');
+        Route::post('/keuangan/customer', [FinanceController::class, 'storeCustomerQuick'])->name('finance.customer.quick');
         Route::post('/keuangan/invoice', [FinanceController::class, 'storeInvoice'])->name('finance.invoice');
         Route::post('/keuangan/invoice/{invoice}/pay', [FinanceController::class, 'payInvoice'])->name('finance.invoice.pay');
         Route::post('/keuangan/bill', [FinanceController::class, 'storeBill'])->name('finance.bill');
@@ -182,6 +191,19 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/inventory/batches', [InventoryController::class, 'storeBatch'])->name('inventory.batches');
         Route::put('/inventory/batches/{batch}', [InventoryController::class, 'updateBatch'])->name('inventory.batches.update');
         Route::delete('/inventory/batches/{batch}', [InventoryController::class, 'deleteBatch'])->name('inventory.batches.delete');
+    });
+
+    // Permintaan Barang / PO (kapten & awak kapal -> persetujuan satu tahap -> pemenuhan gudang)
+    Route::prefix('permintaan-barang')->name('item-requests.')->middleware('can:menu.item_requests')->group(function () {
+        Route::get('/', [ItemRequestController::class, 'index'])->name('index');
+        Route::post('/', [ItemRequestController::class, 'store'])
+            ->middleware('can:item_requests.create')->name('store');
+        Route::post('/{itemRequest}/approve', [ItemRequestController::class, 'approve'])->name('approve');
+        // Alias lama untuk kompatibilitas; otorisasi tetap di controller (approve_atasan ATAU approve).
+        Route::post('/{itemRequest}/approve-atasan', [ItemRequestController::class, 'approve'])->name('approve-atasan');
+        Route::post('/{itemRequest}/reject', [ItemRequestController::class, 'reject'])->name('reject');
+        Route::post('/{itemRequest}/fulfill', [ItemRequestController::class, 'fulfill'])
+            ->middleware('can:item_requests.fulfill')->name('fulfill');
     });
 
     // BBM (modul tersendiri, dipisahkan dari Inventory)
@@ -253,6 +275,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/sdm/karyawan/{employee}', [HrController::class, 'updateEmployee'])->name('hr.employee.update');
         Route::delete('/sdm/karyawan/{employee}', [HrController::class, 'deleteEmployee'])->name('hr.employee.delete');
         // SDM: Cuti & Izin, Training, Surat & Kontrak
+        Route::post('/sdm/cuti/qr', [LeaveQrController::class, 'issue'])->name('hr.leave.qr');
         Route::post('/sdm/cuti', [HrController::class, 'storeLeave'])->name('hr.leave');
         Route::put('/sdm/cuti/{leave}', [HrController::class, 'updateLeave'])->name('hr.leave.update');
         Route::post('/sdm/cuti/{leave}/approve', [HrController::class, 'approveLeave'])->name('hr.leave.approve');
@@ -262,6 +285,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/sdm/training/{training}', [HrController::class, 'updateTraining'])->name('hr.training.update');
         Route::delete('/sdm/training/{training}', [HrController::class, 'deleteTraining'])->name('hr.training.delete');
         Route::post('/sdm/surat', [HrController::class, 'storeLetter'])->name('hr.letter');
+        Route::get('/sdm/surat/{letter}/cetak', [HrController::class, 'printLetter'])->name('hr.letter.print');
         Route::delete('/sdm/surat/{letter}', [HrController::class, 'deleteLetter'])->name('hr.letter.delete');
 
         // Crewing: Sign ON/OFF, Mutasi, Kadet, Sijil, Crew List

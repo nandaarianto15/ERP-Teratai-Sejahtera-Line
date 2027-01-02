@@ -9,6 +9,7 @@ export interface User {
     permissions?: string[];
     can_batch?: boolean;
     must_change_password?: boolean;
+    is_kapten_only?: boolean;
 }
 
 export interface RecentNotification {

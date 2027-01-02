@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use App\Enums\RoleSlug;
+use App\Services\AccountProvisioningService;
 use App\Services\PermissionCatalog;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -39,6 +41,69 @@ class User extends Authenticatable
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Role::class);
+    }
+
+    /** Data awak kapal yang tertaut ke akun (users.crew_id). */
+    public function crew(): BelongsTo
+    {
+        return $this->belongsTo(Crew::class);
+    }
+
+    public function isKapten(): bool
+    {
+        return $this->hasRole(RoleSlug::Kapten->value);
+    }
+
+    /**
+     * Kapten murni: hanya role kapten tanpa role manajemen lain.
+     * Kapten murni hanya boleh melihat & memperbarui perjalanan yang ditugaskan kepadanya.
+     */
+    public function isKaptenOnly(): bool
+    {
+        return $this->isKapten() && ! $this->hasAnyRole([
+            RoleSlug::Direktur->value,
+            RoleSlug::Administrator->value,
+            RoleSlug::KepalaOperasional->value,
+        ]);
+    }
+
+    /**
+     * ID crew yang mewakili akun kapten ini:
+     * utamakan users.crew_id; bila kosong fallback ke crew dengan nama = nama akun,
+     * lalu (khusus role kapten) ke crew nakhoda yang sama dengan penautan akun.
+     *
+     * @return list<int>
+     */
+    public function kaptenCrewIds(): array
+    {
+        if ($this->crew_id) {
+            return [(int) $this->crew_id];
+        }
+
+        try {
+            $byName = Crew::query()
+                ->where('name', $this->name)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+            if ($byName !== []) {
+                return $byName;
+            }
+
+            // Fallback terakhir untuk akun kapten yang belum sempat tertaut ke users.crew_id
+            // (mis. seeder akun berjalan sebelum data awak dibuat): gunakan crew nakhoda
+            // yang sama dengan yang dipakai AccountProvisioningService.
+            if ($this->isKapten()) {
+                $nakhoda = AccountProvisioningService::resolveKaptenCrew();
+                if ($nakhoda) {
+                    return [(int) $nakhoda->id];
+                }
+            }
+
+            return [];
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     public function hasRole(string $slug): bool

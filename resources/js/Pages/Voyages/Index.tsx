@@ -1,8 +1,10 @@
 import Badge, { type BadgeTone } from '@/Components/ui/Badge';
+import FilterPanel, { FilterActionLabel, FilterField } from '@/Components/ui/FilterPanel';
 import PageHeader from '@/Components/ui/PageHeader';
 import TabNav from '@/Components/ui/TabNav';
+import { useKaptenMobile } from '@/Components/kapten-mobile/useIsMobile';
+import KaptenVoyagesIndex from '@/Pages/KaptenMobile/VoyagesIndex';
 import { voyageStatusLabel } from '@/Constants/navigation';
-import FilterPanel, { FilterActionLabel, FilterField } from '@/Components/ui/FilterPanel';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { type PageProps } from '@/types';
@@ -34,6 +36,8 @@ const STATUS_TONES: Record<string, BadgeTone> = {
     departed: 'info',
     in_transit: 'info',
     arrived: 'success',
+    to_unloading_point: 'info',
+    anchored: 'info',
     completed: 'success',
     delayed: 'danger',
     cancelled: 'danger',
@@ -49,6 +53,7 @@ export default function VoyagesIndex({
     statusCounts,
     statusOptions = [],
     canCreate,
+    isKaptenOnly = false,
 }: PageProps<{
     voyages: Array<Record<string, any>>;
     group: string;
@@ -57,12 +62,19 @@ export default function VoyagesIndex({
     statusCounts: { aktif: number; pending_review: number; completed: number; cancelled: number };
     statusOptions?: Array<{ code: string; label: string; is_system?: boolean }>;
     canCreate?: boolean;
+    isKaptenOnly?: boolean;
 }>) {
     const statusFilterOptions = [
         { value: '', label: 'Semua Status' },
         ...statusOptions.map((option) => ({ value: option.code, label: option.label })),
     ];
     const [search, setSearch] = useState(filters.search ?? '');
+
+    // Kapten murni di layar mobile (< 1024px): tampilan daftar perjalanan khusus mobile.
+    const isKaptenMobile = useKaptenMobile();
+    if (isKaptenMobile) {
+        return <KaptenVoyagesIndex voyages={voyages} statusOptions={statusOptions} />;
+    }
 
     const apply = (patch: Record<string, any> = {}) => {
         router.get(
@@ -99,10 +111,17 @@ export default function VoyagesIndex({
               ? 'Seluruh perjalanan telah ditutup.'
               : 'Belum ada perjalanan tercatat.';
 
+    const mobileVoyages = [...voyages].sort((a, b) => {
+        const aDone = ['completed', 'cancelled'].includes(String(a.voyage_status)) ? 1 : 0;
+        const bDone = ['completed', 'cancelled'].includes(String(b.voyage_status)) ? 1 : 0;
+        return aDone - bDone;
+    });
+
     return (
         <AuthenticatedLayout>
             <Head title="Perjalanan Kapal" />
 
+            <div>
             <style>{`
                 @keyframes bt-rise {
                     0% { opacity: 0; transform: translateY(16px) scale(0.995); }
@@ -115,8 +134,8 @@ export default function VoyagesIndex({
 
             <PageHeader
                 eyebrow="Register Perjalanan"
-                title={headline}
-                description="Perencanaan hingga penutupan perjalanan: checklist dinamis, persetujuan internal, dan bukti persetujuan eksternal dalam satu register."
+                title="Perjalanan Kapal"
+                description={`${headline} Perencanaan hingga penutupan perjalanan: checklist dinamis, persetujuan internal, dan bukti persetujuan eksternal dalam satu register.`}
                 metrics={[
                     { label: 'Perjalanan Aktif', value: formatNumber(statusCounts.aktif), sub: 'sedang berjalan', tone: 'primary' },
                     { label: 'Persiapan Dokumen', value: formatNumber(statusCounts.pending_review), sub: 'dokumen BBM & perjalanan', tone: 'warning' },
@@ -163,7 +182,7 @@ export default function VoyagesIndex({
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Kode, asal, atau tujuan…"
-                            prefix={<Search size={15} className="text-[#8796AA]" />}
+                            prefix={<Search size={15} className="text-subtle" />}
                             allowClear
                             aria-label="Cari perjalanan"
                         />
@@ -236,19 +255,18 @@ export default function VoyagesIndex({
                         ) : null}
                     </div>
                 ) : (
-                    <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_20px_44px_-32px_rgba(15,23,42,0.4)]">
-                        <div className="overflow-x-auto">
-                        <table className="w-full" style={{ minWidth: '58rem' }}>
+                    <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_20px_44px_-32px_rgba(15,23,42,0.4)]">
+                        <table className="w-full" style={{ minWidth: '56rem' }}>
                             <thead>
-                                <tr className="border-b border-[#E2E8F0] bg-[#F3F6FA]/70">
-                                    {['Perjalanan', 'Rute', 'Jadwal', 'Status', 'Persetujuan Eksternal', ''].map((label, index) => (
+                                <tr className="border-b border-hairline bg-[#F8FAFC]">
+                                    {['Perjalanan', 'Rute', 'Jadwal', 'Status', 'Persetujuan Eksternal', 'Aksi'].map((label, index) => (
                                         <th
-                                            key={label || index}
-                                            className={`px-4 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#5B6B82] ${
+                                            key={label}
+                                            className={`px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted ${
                                                 index === 5 ? 'text-right' : 'text-left'
                                             }`}
                                         >
-                                            {label}
+                                            <span className={index === 5 ? 'sr-only' : undefined}>{label}</span>
                                         </th>
                                     ))}
                                 </tr>
@@ -282,7 +300,7 @@ export default function VoyagesIndex({
                                                     <div className="min-w-0">
                                                         <Link
                                                             href={`/perjalanan/${row.id}`}
-                                                            className="whitespace-nowrap text-sm font-semibold text-[#0F172A] transition-colors hover:underline"
+                                                            className="text-sm font-semibold text-[#0F172A] transition-colors hover:underline"
                                                         >
                                                             {row.voyage_code}
                                                         </Link>
@@ -299,17 +317,17 @@ export default function VoyagesIndex({
                                                 <p className="mt-0.5 text-xs text-[#5B6B82]">{row.person_in_charge ?? 'PIC belum diatur'}</p>
                                             </td>
                                             <td className="px-4 py-3.5 align-middle">
-                                                <p className="whitespace-nowrap font-mono text-[13px] text-[#0F172A]">{formatDateTime(row.planned_departure)}</p>
-                                                <p className="mt-0.5 whitespace-nowrap text-xs text-[#5B6B82]">
+                                                <p className="font-mono text-[13px] text-[#0F172A]">{formatDateTime(row.planned_departure)}</p>
+                                                <p className="mt-0.5 text-xs text-[#5B6B82]">
                                                     Tiba: {row.actual_arrival ? formatDateTime(row.actual_arrival) : '-'}
                                                 </p>
                                             </td>
-                                            <td className="whitespace-nowrap px-4 py-3.5 align-middle">
+                                            <td className="px-4 py-3.5 align-middle">
                                                 <Badge tone={STATUS_TONES[row.voyage_status] ?? 'neutral'}>
                                                     {voyageStatusLabel(row.voyage_status, statusOptions, row.status_label)}
                                                 </Badge>
                                             </td>
-                                            <td className="whitespace-nowrap px-4 py-3.5 align-middle">
+                                            <td className="px-4 py-3.5 align-middle">
                                                 <Badge
                                                     tone={
                                                         row.external_approval_status === 'terkonfirmasi'
@@ -328,7 +346,8 @@ export default function VoyagesIndex({
                                             </td>
                                             <td className="px-4 py-3.5 text-right align-middle">
                                                 <Link href={`/perjalanan/${row.id}`} className="btn-detail">
-                                                    Lihat Detail <ChevronRight size={13} aria-hidden="true" />
+                                                    Detail
+                                                    <ChevronRight size={13} aria-hidden="true" />
                                                 </Link>
                                             </td>
                                         </tr>
@@ -336,10 +355,10 @@ export default function VoyagesIndex({
                                 })}
                             </tbody>
                         </table>
-                        </div>
                     </div>
                 )}
             </section>
+            </div>
         </AuthenticatedLayout>
     );
 }

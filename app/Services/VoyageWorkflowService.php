@@ -24,22 +24,40 @@ use InvalidArgumentException;
  * Alur status perjalanan operasional + status kustom + checklist dinamis.
  *
  * Alur utama:
- * Direncanakan -> Standby di Area BBM -> Proses Pengisian BBM ->
+ * Direncanakan -> Standby di Area Pengisian BBM -> Proses Pengisian BBM ->
  * Selesai Pengisian BBM / Menuju Titik Vessel -> Pengisian Vessel ->
  * Perlengkapan Dokumen BBM -> Perlengkapan Dokumen Perjalanan ->
- * Siap Berangkat -> Berangkat -> Dalam Pelayaran -> Tiba -> Selesai.
+ * Siap Berangkat -> Berangkat -> Dalam Pelayaran -> Tiba ->
+ * Menuju Titik Bongkar/Muat -> Titik Berlabuh -> Selesai.
  *
  * Dari Siap Berangkat dapat kembali ke Proses Pengisian BBM atau langsung Berangkat.
+ * Dari Tiba masih dapat langsung ke Selesai (kompatibilitas alur lama).
  * Status selain daftar sistem dapat dibuat pengguna (custom) dan tersimpan sebagai opsi dropdown.
  */
 class VoyageWorkflowService
 {
     public const ACTIVE_STATUSES = [
         'planned', 'standby_bbm', 'filling_bbm', 'to_vessel_point', 'filling_vessel',
-        'document_bbm', 'document_voyage', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'delayed',
+        'document_bbm', 'document_voyage', 'ready_for_departure', 'departed', 'in_transit', 'arrived',
+        'to_unloading_point', 'anchored', 'delayed',
     ];
 
     public const DOCUMENT_STATUSES = ['document_bbm', 'document_voyage'];
+
+    /** Status saat kapal berada di laut / titik kerja (dipakai untuk mode reporting). */
+    public const REPORTING_STATUSES = ['departed', 'in_transit', 'arrived', 'to_unloading_point', 'anchored'];
+
+    /** Kode requirement yang checklist-nya menerima bukti foto (kamera langsung / unggah). */
+    public const EVIDENCE_REQUIREMENT_CODES = ['F_BUKTI_BONGKAR'];
+
+    /** Kode requirement Surat Assist (kondisional, diperlukan menjelang penutupan perjalanan). */
+    public const ASSIST_REQUIREMENT_CODE = 'E_SURAT_ASSIST';
+
+    /**
+     * Item wajib yang baru dapat dipenuhi pada tahap penutupan (setelah bongkar muat).
+     * Tidak memblokir keberangkatan, tetapi tetap wajib saat perjalanan diselesaikan.
+     */
+    public const CLOSING_ONLY_REQUIREMENT_CODES = ['F_BUKTI_BONGKAR'];
 
     public const WORKFLOW_ORDER = [
         'planned' => 1,
@@ -53,14 +71,16 @@ class VoyageWorkflowService
         'departed' => 9,
         'in_transit' => 10,
         'arrived' => 11,
-        'completed' => 12,
+        'to_unloading_point' => 12,
+        'anchored' => 13,
+        'completed' => 14,
         'delayed' => 98,
         'cancelled' => 99,
     ];
 
     public const STATUS_LABELS = [
         'planned' => 'Direncanakan',
-        'standby_bbm' => 'Standby di Area BBM',
+        'standby_bbm' => 'Standby di Area Pengisian BBM',
         'filling_bbm' => 'Proses Pengisian BBM',
         'to_vessel_point' => 'Selesai Pengisian BBM / Menuju Titik Vessel',
         'filling_vessel' => 'Pengisian Vessel',
@@ -70,6 +90,8 @@ class VoyageWorkflowService
         'departed' => 'Berangkat',
         'in_transit' => 'Dalam Pelayaran',
         'arrived' => 'Tiba',
+        'to_unloading_point' => 'Menuju Titik Bongkar/Muat',
+        'anchored' => 'Titik Berlabuh',
         'completed' => 'Selesai',
         'delayed' => 'Tertunda',
         'cancelled' => 'Dibatalkan',
@@ -87,11 +109,18 @@ class VoyageWorkflowService
         'ready_for_departure' => ['standby_bbm', 'filling_bbm', 'departed', 'delayed', 'cancelled'],
         'departed' => ['in_transit', 'ready_for_departure', 'delayed', 'cancelled'],
         'in_transit' => ['arrived', 'departed', 'delayed'],
-        'arrived' => ['completed', 'in_transit', 'delayed'],
+        'arrived' => ['to_unloading_point', 'completed', 'in_transit', 'delayed'],
+        'to_unloading_point' => ['anchored', 'completed', 'arrived', 'delayed'],
+        'anchored' => ['completed', 'to_unloading_point', 'delayed'],
         'completed' => ['arrived'],
-        'delayed' => ['planned', 'standby_bbm', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'cancelled'],
+        'delayed' => ['planned', 'standby_bbm', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'to_unloading_point', 'anchored', 'cancelled'],
         'cancelled' => ['planned'],
     ];
+
+    public static function requiresEvidence(?string $code): bool
+    {
+        return $code !== null && in_array($code, self::EVIDENCE_REQUIREMENT_CODES, true);
+    }
 
     /**
      * Cari voyage aktif (belum selesai/dibatalkan) yang memakai salah satu kapal.
@@ -210,11 +239,88 @@ class VoyageWorkflowService
     public function guidanceTargets(Voyage $voyage): array
     {
         $targets = $this->nextStatusCodes($voyage);
-        if (in_array($voyage->voyage_status, ['departed', 'in_transit', 'arrived'], true)) {
+        if (in_array($voyage->voyage_status, self::REPORTING_STATUSES, true)) {
             $targets[] = $voyage->voyage_status;
         }
 
         return array_values(array_unique($targets));
+    }
+
+    /**
+     * Ringkasan checklist yang dipakai bersama oleh panel progres dan pengecekan blocker.
+     * - Syarat berangkat: seluruh item wajib terpenuhi, kecuali item khusus penutupan
+     *   (bukti bongkar muat & laporan penutupan baru tersedia setelah bongkar muat).
+     * - Syarat selesai: seluruh item yang berlaku (wajib + kondisional yang tidak
+     *   dinyatakan tidak berlaku) terpenuhi, termasuk Surat Assist dan bukti foto.
+     *
+     * @return array{
+     *     wajib_total:int, wajib_done:int,
+     *     departure_total:int, departure_done:int, departure_pending:list<array{id:?int,name:string,group_code:?string,applicability:?string,code:?string}>,
+     *     applicable_total:int, applicable_done:int, applicable_pending:list<array{id:?int,name:string,group_code:?string,applicability:?string,code:?string}>,
+     *     departure_ready:bool, completion_ready:bool
+     * }
+     */
+    public function checklistSummary(Voyage $voyage): array
+    {
+        $checklists = $voyage->relationLoaded('checklists')
+            ? $voyage->checklists
+            : $voyage->checklists()->with('requirement')->get();
+        $checklists->loadMissing('requirement');
+
+        if ($checklists->isEmpty()) {
+            return [
+                'wajib_total' => 0, 'wajib_done' => 0,
+                'departure_total' => 0, 'departure_done' => 0, 'departure_pending' => [],
+                'applicable_total' => 0, 'applicable_done' => 0, 'applicable_pending' => [],
+                'departure_ready' => true, 'completion_ready' => true,
+            ];
+        }
+
+        $mapItem = static function (VoyageChecklist $item): array {
+            return [
+                'id' => $item->id ? (int) $item->id : null,
+                'name' => (string) ($item->requirement?->name ?? 'Item checklist'),
+                'group_code' => $item->requirement?->group_code,
+                'applicability' => $item->applicability,
+                'code' => $item->requirement?->code,
+            ];
+        };
+
+        $wajib = $checklists->where('applicability', ChecklistApplicability::Wajib->value)->values();
+        $wajibDone = $wajib->where('completion_status', ChecklistCompletion::Terpenuhi->value)->count();
+
+        $departureItems = $wajib->reject(fn (VoyageChecklist $item) => in_array($item->requirement?->code, self::CLOSING_ONLY_REQUIREMENT_CODES, true))->values();
+        $departurePending = $departureItems
+            ->reject(fn (VoyageChecklist $item) => $item->completion_status === ChecklistCompletion::Terpenuhi->value)
+            ->map($mapItem)->values()->all();
+
+        // Item berlaku: semua wajib + kondisional yang tidak dinyatakan tidak berlaku.
+        $applicable = $checklists
+            ->filter(function (VoyageChecklist $item): bool {
+                if ($item->applicability === ChecklistApplicability::Wajib->value) {
+                    return true;
+                }
+
+                return $item->applicability === ChecklistApplicability::Kondisional->value
+                    && $item->completion_status !== ChecklistCompletion::TidakBerlaku->value;
+            })
+            ->values();
+        $applicablePending = $applicable
+            ->reject(fn (VoyageChecklist $item) => $item->completion_status === ChecklistCompletion::Terpenuhi->value)
+            ->map($mapItem)->values()->all();
+
+        return [
+            'wajib_total' => $wajib->count(),
+            'wajib_done' => $wajibDone,
+            'departure_total' => $departureItems->count(),
+            'departure_done' => $departureItems->where('completion_status', ChecklistCompletion::Terpenuhi->value)->count(),
+            'departure_pending' => $departurePending,
+            'applicable_total' => $applicable->count(),
+            'applicable_done' => $applicable->where('completion_status', ChecklistCompletion::Terpenuhi->value)->count(),
+            'applicable_pending' => $applicablePending,
+            'departure_ready' => $departurePending === [],
+            'completion_ready' => $applicablePending === [],
+        ];
     }
 
     /**
@@ -249,12 +355,10 @@ class VoyageWorkflowService
         $vessel = $voyage->vessel;
         $vesselLocationReady = $vessel !== null && $vessel->last_lat !== null && $vessel->last_lng !== null;
 
-        $checklists = $voyage->relationLoaded('checklists')
-            ? $voyage->checklists
-            : $voyage->checklists()->get();
-        $required = $checklists->where('applicability', ChecklistApplicability::Wajib->value);
-        $requiredDone = $required->where('completion_status', ChecklistCompletion::Terpenuhi->value)->count();
-        $documentsReady = $required->isEmpty() || $requiredDone >= $required->count();
+        $summary = $this->checklistSummary($voyage);
+        $wajibAvailable = $summary['wajib_total'] > 0;
+        $departureReady = $summary['departure_ready'];
+        $completionReady = $summary['completion_ready'];
 
         $isReporting = $from === $to;
         $isCustomTarget = ! self::isSystemStatus($to);
@@ -269,6 +373,8 @@ class VoyageWorkflowService
         } elseif ($isReporting) {
             $add('report_note', 'Laporan perjalanan diisi (atau titik lokasi diperbarui)', false, 'note');
             $add('location', 'Titik lokasi kapal diperbarui di peta', false, 'coordinates');
+        } elseif ($to === 'filling_vessel') {
+            $add('vessel_filling_duration', 'Durasi pengisian vessel diisi (minimal 1 menit)', false, 'vessel_filling_duration');
         } elseif ($to === 'departed') {
             $add('departure_note', 'Laporan keberangkatan diisi', false, 'note');
             $add('location', 'Titik lokasi kapal diperbarui di peta', false, 'coordinates');
@@ -277,6 +383,12 @@ class VoyageWorkflowService
             $add('location', 'Titik lokasi kapal diperbarui di peta', false, 'coordinates');
         } elseif ($to === 'arrived') {
             $add('arrival_note', 'Laporan kedatangan diisi', false, 'note');
+            $add('location', 'Titik lokasi kapal diperbarui di peta', false, 'coordinates');
+        } elseif ($to === 'to_unloading_point') {
+            $add('unloading_note', 'Laporan menuju titik bongkar/muat diisi', false, 'note');
+            $add('location', 'Titik lokasi kapal diperbarui di peta', false, 'coordinates');
+        } elseif ($to === 'anchored') {
+            $add('anchoring_note', 'Laporan titik berlabuh diisi', false, 'note');
             $add('location', 'Titik lokasi kapal diperbarui di peta', false, 'coordinates');
         } elseif ($to === 'delayed') {
             $add('delay_note', 'Alasan penundaan diisi pada catatan', false, 'note');
@@ -287,19 +399,22 @@ class VoyageWorkflowService
         }
 
         if (in_array($to, ['document_bbm', 'document_voyage', 'ready_for_departure'], true)) {
-            $label = $required->isEmpty()
+            $label = ! $wajibAvailable
                 ? 'Checklist dokumen wajib tersedia'
-                : 'Seluruh dokumen wajib terpenuhi ('.$requiredDone.'/'.$required->count().')';
-            $add('documents', $label, $documentsReady);
+                : 'Seluruh dokumen wajib terpenuhi ('.$summary['departure_done'].'/'.$summary['departure_total'].')';
+            $add('documents', $label, $departureReady);
         }
 
         if ($to === 'completed') {
-            $add('documents', 'Dokumen perjalanan lengkap', $documentsReady);
+            $label = ! $wajibAvailable && $summary['applicable_total'] === 0
+                ? 'Dokumen perjalanan lengkap'
+                : 'Seluruh checklist berlaku terpenuhi ('.$summary['applicable_done'].'/'.$summary['applicable_total'].') termasuk Surat Assist & bukti bongkar muat';
+            $add('documents', $label, $completionReady);
         }
 
         if (
             ! $isReporting
-            && in_array($to, ['planned', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'delayed', 'completed'], true)
+            && in_array($to, ['planned', 'ready_for_departure', 'departed', 'in_transit', 'arrived', 'to_unloading_point', 'anchored', 'delayed', 'completed'], true)
         ) {
             $add('route', 'Rute asal dan tujuan sudah ditetapkan', $routeReady);
             $add('schedule', 'Jadwal keberangkatan tersedia', $scheduleReady);
@@ -422,6 +537,33 @@ class VoyageWorkflowService
             $blockers[] = 'Alasan perubahan wajib diisi jika status dimundurkan.';
         }
 
+        // Keterkaitan checklist <-> progres: blocker dihitung dari data checklist terkini
+        // agar status perjalanan dan checklist tidak pernah berbeda sumber.
+        if ($to === 'ready_for_departure') {
+            $summary = $this->checklistSummary($voyage);
+            if (! $summary['departure_ready']) {
+                $pending = collect($summary['departure_pending']);
+                $names = $pending->pluck('name')->take(6)->implode(', ');
+                $more = $pending->count() > 6 ? ' (+'.($pending->count() - 6).' lainnya)' : '';
+                $blockers[] = 'Checklist wajib belum lengkap ('.$summary['departure_done'].'/'.$summary['departure_total'].' terpenuhi). Selesaikan item berikut sebelum Siap Berangkat: '.$names.$more.'.';
+            }
+        }
+
+        if ($to === 'completed') {
+            $summary = $this->checklistSummary($voyage);
+            if (! $summary['completion_ready']) {
+                $pending = collect($summary['applicable_pending']);
+                $names = $pending->pluck('name')->take(6)->implode(', ');
+                $more = $pending->count() > 6 ? ' (+'.($pending->count() - 6).' lainnya)' : '';
+                $blockers[] = 'Seluruh checklist yang berlaku harus terpenuhi sebelum perjalanan diselesaikan ('.$summary['applicable_done'].'/'.$summary['applicable_total'].' terpenuhi). Item belum selesai: '.$names.$more.'.';
+
+                $evidencePending = $pending->first(fn (array $item) => self::requiresEvidence($item['code'] ?? null));
+                if ($evidencePending) {
+                    $blockers[] = 'Item "'.$evidencePending['name'].'" membutuhkan bukti checklist (foto JPG/PNG, kamera langsung, atau PDF maks 5 MB) pada tab Checklist.';
+                }
+            }
+        }
+
         return $blockers;
     }
 
@@ -448,6 +590,11 @@ class VoyageWorkflowService
             throw new InvalidArgumentException('Alasan perubahan wajib diisi jika status dimundurkan.');
         }
 
+        $blockers = $this->blockersFor($voyage, $to, $cleanReason);
+        if ($blockers !== []) {
+            throw new InvalidArgumentException(implode(' ', $blockers));
+        }
+
         $lat = isset($extra['lat']) && $extra['lat'] !== '' && $extra['lat'] !== null ? (float) $extra['lat'] : null;
         $lng = isset($extra['lng']) && $extra['lng'] !== '' && $extra['lng'] !== null ? (float) $extra['lng'] : null;
         if ($lat !== null && ($lat < -90 || $lat > 90)) {
@@ -459,6 +606,9 @@ class VoyageWorkflowService
         $duration = isset($extra['standby_duration_minutes']) && $extra['standby_duration_minutes'] !== '' && $extra['standby_duration_minutes'] !== null
             ? (int) $extra['standby_duration_minutes']
             : null;
+        $vesselFillingDuration = isset($extra['vessel_filling_duration_minutes']) && $extra['vessel_filling_duration_minutes'] !== '' && $extra['vessel_filling_duration_minutes'] !== null
+            ? (int) $extra['vessel_filling_duration_minutes']
+            : null;
         $reportNote = trim((string) ($extra['report_note'] ?? ''));
 
         if ($to === 'standby_bbm') {
@@ -466,14 +616,22 @@ class VoyageWorkflowService
                 throw new InvalidArgumentException('Durasi standby wajib diisi (minimal 1 menit).');
             }
             if ($lat === null || $lng === null) {
-                throw new InvalidArgumentException('Titik lokasi (latitude & longitude) wajib diisi saat standby di area BBM.');
+                throw new InvalidArgumentException('Titik lokasi (latitude & longitude) wajib diisi saat standby di area pengisian BBM.');
             }
+        }
+
+        if ($to === 'filling_vessel' && ($vesselFillingDuration === null || $vesselFillingDuration < 1)) {
+            throw new InvalidArgumentException('Durasi pengisian vessel wajib diisi (minimal 1 menit).');
         }
 
         $updates = ['voyage_status' => $to];
         $now = now();
         if ($to === 'standby_bbm' && $duration !== null) {
             $updates['standby_duration_minutes'] = $duration;
+        }
+        if ($to === 'filling_vessel' && $vesselFillingDuration !== null) {
+            $updates['vessel_filling_duration_minutes'] = $vesselFillingDuration;
+            $updates['vessel_filling_started_at'] = $now;
         }
         if ($to === 'departed') {
             $updates['actual_departure'] = $voyage->actual_departure ?? $now;
@@ -507,6 +665,9 @@ class VoyageWorkflowService
         if ($to === 'standby_bbm' && $duration !== null) {
             $description .= " | Durasi standby: {$duration} menit";
         }
+        if ($to === 'filling_vessel' && $vesselFillingDuration !== null) {
+            $description .= " | Durasi pengisian vessel: {$vesselFillingDuration} menit | Waktu mulai pengisian vessel: ".$now->format('Y-m-d H:i');
+        }
         if ($lat !== null && $lng !== null) {
             $description .= ' | Titik lokasi: '.number_format($lat, 6, '.', '').', '.number_format($lng, 6, '.', '');
         }
@@ -522,6 +683,8 @@ class VoyageWorkflowService
             'is_backward' => $isBackward,
             'reason' => $cleanReason !== '' ? $cleanReason : null,
             'standby_duration_minutes' => $duration,
+            'vessel_filling_duration_minutes' => $to === 'filling_vessel' ? $vesselFillingDuration : null,
+            'vessel_filling_started_at' => $to === 'filling_vessel' ? $now->toDateTimeString() : null,
             'lat' => $lat,
             'lng' => $lng,
             'report_note' => $reportNote !== '' ? $reportNote : null,

@@ -25,7 +25,7 @@ import {
     BookOpen, Boxes, Coins, FileText, Landmark, MoreHorizontal, Pencil, Plus, Printer, Receipt, Search,
     TrendingDown, TrendingUp, Trash2, Users, Wallet, Calculator,
 } from 'lucide-react';
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 
 const TABS = [
     { key: 'invoice', label: 'Invoice', icon: FileText },
@@ -76,6 +76,43 @@ const STATUS_LABELS: Record<string, string> = {
 
 function statusLabel(status: string): string {
     return STATUS_LABELS[status] ?? status;
+}
+
+const RECEIVABLE_CATEGORIES = [
+    { key: 'keagenan', label: 'Piutang Keagenan', short: 'Keagenan', tone: 'info' as BadgeTone },
+    { key: 'supplier', label: 'Piutang Supplier', short: 'Supplier', tone: 'warning' as BadgeTone },
+] as const;
+
+const RECEIVABLE_CATEGORY_LABELS: Record<string, string> = {
+    keagenan: 'Piutang Keagenan',
+    supplier: 'Piutang Supplier',
+};
+
+const RECEIVABLE_CATEGORY_SHORT: Record<string, string> = {
+    keagenan: 'Keagenan',
+    supplier: 'Supplier',
+};
+
+const RECEIVABLE_CATEGORY_TONES: Record<string, BadgeTone> = {
+    keagenan: 'info',
+    supplier: 'warning',
+};
+
+type ReceivableAging = { jatuh_tempo: number; lebih_30: number; lebih_60: number; lebih_90: number };
+
+type ReceivableSummary = {
+    total: number;
+    count: number;
+    overdue_count: number;
+    overdue_total: number;
+    aging: ReceivableAging;
+};
+
+type ReceivableCategoryKey = 'keagenan' | 'supplier';
+type PiutangCategoryFilter = 'all' | ReceivableCategoryKey;
+
+function receivableCategoryOf(value: unknown): ReceivableCategoryKey {
+    return value === 'keagenan' ? 'keagenan' : 'supplier';
 }
 
 const ACCOUNT_TYPE_LABELS: Record<string, string> = {
@@ -183,9 +220,383 @@ function RowActionMenu({ items, iconOnly = false }: { items: RowAction[]; iconOn
         </Dropdown>
     );
 }
+// ===== Form Invoice (dipakai bersama modal Buat & Edit Invoice) =====
+
+type InvoiceCustomer = { id: string; name: string };
+
+type InvoiceItemRow = { description: string; qty: string; price: string; kind: string };
+
+type InvoiceFormData = {
+    customer_id: string;
+    voyage_id: string;
+    issue_date: string;
+    due_date: string;
+    pph_type: string;
+    pph23: boolean;
+    pph_rate: string;
+    ppn_rate: string;
+    dp_applied: string;
+    retention_pct: string;
+    nsfp: string;
+    tax_invoice_no: string;
+    tax_invoice_date: string;
+    invoice_kind: string;
+    receivable_category: string;
+    notes: string;
+    items: InvoiceItemRow[];
+};
+
+// Kode pph_type sama dengan FinanceController::PPH_RATES. rate = fraksi (0.02 = 2%).
+const PPH_OPTIONS: Array<{ value: string; label: string; rate: string }> = [
+    { value: 'none', label: 'Tanpa Potongan PPh', rate: '0' },
+    { value: 'pph23_2', label: 'PPh 23 - Jasa (2%)', rate: '0.02' },
+    { value: 'pph23_12', label: 'PPh 23 - Charter/Sewa (1,2%)', rate: '0.012' },
+    { value: 'pph23_05', label: 'PPh 23 - 0,5%', rate: '0.005' },
+    { value: 'pph4_2_25', label: 'PPh 4(2) Final - Jasa Konstruksi (2,5%)', rate: '0.025' },
+    { value: 'pph4_2_10', label: 'PPh 4(2) Final - Sewa (10%)', rate: '0.1' },
+];
+
+const PPH_RATE_OPTIONS: Array<{ value: string; label: string }> = [
+    { value: '0', label: '0% - Tanpa Potongan' },
+    { value: '0.005', label: '0,5%' },
+    { value: '0.012', label: '1,2% (charter/sewa)' },
+    { value: '0.02', label: '2% (jasa)' },
+    { value: '0.025', label: '2,5% (PPh 4(2) final konstruksi)' },
+    { value: '0.1', label: '10% (PPh 4(2) final sewa)' },
+];
+
+function pphOptionForRate(rate: string) {
+    return PPH_OPTIONS.find((o) => Number(o.rate) === Number(rate)) ?? PPH_OPTIONS[0];
+}
+
+/** Prefill PPh dari baris invoice (termasuk data lama tanpa pph_type). */
+function resolveInvoicePph(row: any): { pph_type: string; pph_rate: string; pph23: boolean } {
+    const rawType = String(row?.pph_type ?? '');
+    if (PPH_OPTIONS.some((o) => o.value === rawType)) {
+        const opt = PPH_OPTIONS.find((o) => o.value === rawType)!;
+        return { pph_type: opt.value, pph_rate: opt.rate, pph23: opt.value !== 'none' && Number(opt.rate) > 0 };
+    }
+    const amount = Number(row?.pph23_amount ?? 0);
+    if (amount > 0) {
+        const stored = Number(row?.pph_rate ?? 0);
+        // Invoice lama dari jalur voyage menyimpan pph_rate sebagai fraksi (0.012); data finance memakai persen (2, 1.2).
+        const pct = stored > 0 && stored < 0.1 ? stored * 100 : stored;
+        const matched = PPH_OPTIONS.find((o) => o.value !== 'none' && Math.abs(Number(o.rate) * 100 - pct) < 0.01)
+            ?? PPH_OPTIONS.find((o) => o.value === 'pph23_2')!;
+        return { pph_type: matched.value, pph_rate: matched.rate, pph23: true };
+    }
+    return { pph_type: 'none', pph_rate: '0', pph23: false };
+}
+
+/** Combobox customer: bisa dicari, atau tambah customer baru langsung dari dropdown. */
+function InvoiceCustomerSelect({
+    value, customers, onChange, onCreated,
+}: {
+    value: string;
+    customers: InvoiceCustomer[];
+    onChange: (value: string) => void;
+    onCreated: (customer: InvoiceCustomer) => void;
+}) {
+    const [search, setSearch] = useState('');
+    const [creating, setCreating] = useState(false);
+    const [error, setError] = useState('');
+    const trimmed = search.trim();
+    const exists = trimmed.length > 0 && customers.some((c) => c.name.trim().toLowerCase() === trimmed.toLowerCase());
+
+    const createCustomer = async () => {
+        if (!trimmed || creating) return;
+        setCreating(true);
+        setError('');
+        try {
+            const meta = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+            const xsrfRow = document.cookie.split('; ').find((row) => row.startsWith('XSRF-TOKEN='));
+            const xsrf = xsrfRow ? decodeURIComponent(xsrfRow.split('=').slice(1).join('=')) : '';
+            const response = await fetch('/keuangan/customer', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...(meta ? { 'X-CSRF-TOKEN': meta } : {}),
+                    ...(xsrf ? { 'X-XSRF-TOKEN': xsrf } : {}),
+                },
+                body: JSON.stringify({ name: trimmed }),
+            });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                const firstError = payload?.errors ? Object.values(payload.errors).flat()[0] : null;
+                setError(String(firstError ?? payload?.message ?? 'Gagal menambah customer.'));
+                return;
+            }
+            const created: InvoiceCustomer = { id: String(payload.id), name: String(payload.name ?? trimmed) };
+            onCreated(created);
+            onChange(created.id);
+            setSearch('');
+        } catch {
+            setError('Gagal menambah customer. Periksa koneksi lalu coba lagi.');
+        } finally {
+            setCreating(false);
+        }
+    };
+
+    return (
+        <div>
+            <Select
+                className="mt-1 w-full"
+                value={value || undefined}
+                onChange={(v) => onChange(v ?? '')}
+                placeholder="Cari atau ketik nama customer"
+                allowClear
+                showSearch={{
+                    searchValue: search,
+                    onSearch: setSearch,
+                    optionFilterProp: 'label',
+                    filterOption: (input, option) => String(option?.label ?? '').toLowerCase().includes(input.toLowerCase()),
+                }}
+                onSelect={() => setSearch('')}
+                onClear={() => setSearch('')}
+                options={customers.map((c) => ({ value: String(c.id), label: c.name }))}
+                notFoundContent={trimmed ? null : 'Belum ada customer'}
+                popupRender={(menu) => (
+                    <>
+                        {menu}
+                        {trimmed.length > 0 && !exists && (
+                            <div className="border-t border-[#E2E8F0] p-1">
+                                <button
+                                    type="button"
+                                    disabled={creating}
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={createCustomer}
+                                    className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-medium text-[#1D4E9E] hover:bg-[#EEF4FC] disabled:opacity-60"
+                                >
+                                    <Plus size={13} /> {creating ? `Menambah customer '${trimmed}'...` : `Tambah customer '${trimmed}'`}
+                                </button>
+                            </div>
+                        )}
+                        {error && <p className="px-2 pb-1.5 text-[11px] leading-snug text-[#B91C1C]">{error}</p>}
+                    </>
+                )}
+            />
+            <p className="mt-1 text-[11px] leading-snug text-[#8796AA]">Ketik untuk mencari. Bila belum ada, pilih "Tambah customer" di daftar.</p>
+        </div>
+    );
+}
+
+function InvoiceFormFields({
+    data, setData, customers, voyagesList, serviceCatalog, onCustomerCreated,
+}: {
+    data: InvoiceFormData;
+    setData: (key: any, value: any) => void;
+    customers: InvoiceCustomer[];
+    voyagesList: any[];
+    serviceCatalog: any[];
+    onCustomerCreated: (customer: InvoiceCustomer) => void;
+}) {
+    const items = data.items ?? [];
+    const setItems = (next: InvoiceItemRow[]) => setData('items', next);
+    const updateItem = (idx: number, patch: Partial<InvoiceItemRow>) => {
+        setItems(items.map((p, i) => (i === idx ? { ...p, ...patch } : p)));
+    };
+    const removeItem = (idx: number) => setItems(items.filter((_, i) => i !== idx));
+    const addItem = () => setItems([...items, { description: '', qty: '1', price: '', kind: 'jasa' }]);
+
+    const handlePphTypeChange = (value: string) => {
+        const opt = PPH_OPTIONS.find((o) => o.value === value) ?? PPH_OPTIONS[0];
+        setData('pph_type', opt.value);
+        setData('pph_rate', opt.rate);
+        setData('pph23', opt.value !== 'none' && Number(opt.rate) > 0);
+    };
+
+    const handlePphRateChange = (value: string) => {
+        const rate = value || '0';
+        const opt = pphOptionForRate(rate);
+        setData('pph_rate', rate);
+        setData('pph_type', opt.value);
+        setData('pph23', Number(rate) > 0);
+    };
+
+    const catalogOptions = (serviceCatalog ?? [])
+        .filter((s: any) => s.kind === 'pendapatan')
+        .map((s: any) => ({ value: String(s.name), label: String(s.name) }));
+
+    return (
+        <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label className="text-xs font-medium text-[#5B6B82]">Customer *</label>
+                    <InvoiceCustomerSelect
+                        value={data.customer_id}
+                        customers={customers}
+                        onChange={(v) => setData('customer_id', v)}
+                        onCreated={onCustomerCreated}
+                    />
+                </div>
+                <div>
+                    <label className="text-xs font-medium text-[#5B6B82]">Tertaut Voyage (Project P&L)</label>
+                    <Select className="mt-1 w-full" value={data.voyage_id || undefined} onChange={(v) => setData('voyage_id', v ?? '')} placeholder="Tanpa voyage" allowClear showSearch optionFilterProp="label"
+                        options={(voyagesList ?? []).map((v: any) => ({ value: String(v.id), label: `${v.voyage_code} (${v.origin} → ${v.destination})` }))}
+                    />
+                </div>
+                <div>
+                    <label className="text-xs font-medium text-[#5B6B82]">Tanggal *</label>
+                    <Input type="date" className="mt-1 w-full" value={data.issue_date} onChange={(e) => setData('issue_date', e.target.value)} />
+                </div>
+                <div>
+                    <label className="text-xs font-medium text-[#5B6B82]">Jatuh Tempo</label>
+                    <Input type="date" className="mt-1 w-full" value={data.due_date} onChange={(e) => setData('due_date', e.target.value)} />
+                </div>
+                <div className="sm:col-span-2">
+                    <label className="text-xs font-medium text-[#5B6B82]">Kategori Piutang</label>
+                    <Select
+                        className="mt-1 w-full"
+                        value={data.receivable_category || 'auto'}
+                        onChange={(v) => setData('receivable_category', v === 'auto' ? '' : v)}
+                        options={[
+                            { value: 'auto', label: 'Otomatis (sesuai voyage / customer)' },
+                            { value: 'keagenan', label: 'Piutang Keagenan' },
+                            { value: 'supplier', label: 'Piutang Supplier' },
+                        ]}
+                    />
+                    <p className="mt-1 text-[11px] leading-snug text-[#8796AA]">Piutang Keagenan untuk tagihan jasa keagenan, Piutang Supplier untuk tagihan non-keagenan. Mode otomatis: voyage berjenis keagenan atau customer bercatatan pelayaran/keagenan masuk Keagenan, sisanya Supplier.</p>
+                </div>
+            </div>
+
+            <div className="mt-5">
+                <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-medium text-[#5B6B82]">Item (towing / sewa tongkang / tiket)</label>
+                    <button type="button" onClick={addItem} className="text-xs font-medium text-[#1D4E9E] hover:underline">+ Tambah baris</button>
+                </div>
+                <div className="mt-2 space-y-2">
+                    {items.map((item, idx) => {
+                        const rowOptions = item.description && !catalogOptions.some((o) => o.value === item.description)
+                            ? [...catalogOptions, { value: item.description, label: item.description }]
+                            : catalogOptions;
+                        return (
+                            <div key={idx} className="grid grid-cols-1 gap-2 rounded-xl border border-[#E2E8F0] p-2 sm:grid-cols-12 sm:items-center sm:border-0 sm:p-0">
+                                <div className="sm:col-span-4">
+                                    <Select
+                                        className="w-full"
+                                        value={item.description || undefined}
+                                        placeholder="Pilih layanan"
+                                        showSearch
+                                        optionFilterProp="label"
+                                        onChange={(v) => {
+                                            const cat = (serviceCatalog ?? []).find((s: any) => s.name === v && s.kind === 'pendapatan');
+                                            updateItem(idx, { description: String(v ?? ''), ...(cat ? { price: String(cat.default_price) } : {}) });
+                                        }}
+                                        options={rowOptions}
+                                    />
+                                </div>
+                                <div className="sm:col-span-2">
+                                    <Select className="w-full" value={item.kind || 'jasa'} onChange={(v) => updateItem(idx, { kind: v })}
+                                        options={[{ value: 'jasa', label: 'Jasa' }, { value: 'material', label: 'Material' }]}
+                                    />
+                                </div>
+                                <div className="sm:col-span-2">
+                                    <NumericInput decimalPlaces={2} value={item.qty} onChange={(e) => updateItem(idx, { qty: e.target.value })} className="w-full" aria-label="Qty" />
+                                </div>
+                                <div className="sm:col-span-3">
+                                    <PriceInput value={item.price} onChange={(e) => updateItem(idx, { price: e.target.value })} className="w-full" aria-label="Harga" />
+                                </div>
+                                <div className="flex justify-end sm:col-span-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => removeItem(idx)}
+                                        disabled={items.length <= 1}
+                                        aria-label="Hapus baris item"
+                                        title={items.length <= 1 ? 'Minimal satu item' : 'Hapus baris'}
+                                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] text-[#5B6B82] transition-colors hover:border-[#B91C1C]/30 hover:bg-[#FEF2F2] hover:text-[#B91C1C] disabled:cursor-not-allowed disabled:opacity-40"
+                                    >
+                                        <Trash2 size={14} />
+                                    </button>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+                <p className="mt-2 text-[11px] leading-snug text-[#8796AA]">PPh hanya dihitung dari item Jasa; item Material tidak dipotong PPh. Subtotal = total semua item.</p>
+            </div>
+
+            <div className="mt-5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-[#0F172A]">Pajak Invoice (PPN &amp; PPh)</p>
+                    <span className="text-[11px] text-[#5B6B82]">Total = Subtotal + PPN - PPh - DP - Retensi</span>
+                </div>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                        <label className="text-xs font-medium text-[#5B6B82]">Jenis Potongan PPh</label>
+                        <Select
+                            className="mt-1 w-full"
+                            value={data.pph_type || 'none'}
+                            onChange={handlePphTypeChange}
+                            options={PPH_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                        />
+                    </div>
+                    <div>
+                        <label className="text-xs font-medium text-[#5B6B82]">Tarif PPh</label>
+                        <Select
+                            className="mt-1 w-full"
+                            value={data.pph_rate ?? '0'}
+                            onChange={handlePphRateChange}
+                            options={PPH_RATE_OPTIONS}
+                        />
+                    </div>
+                </div>
+                <p className="mt-2 text-[11px] leading-snug text-[#5B6B82]">
+                    PPh dipotong dari nilai jasa dan mengurangi total tagihan. Pilih "Tanpa Potongan PPh" atau tarif 0% bila tidak ada pemotongan.
+                </p>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div>
+                    <label className="text-xs font-medium text-[#5B6B82]">PPN % (DPP 11/12)</label>
+                    <Input type="number" step="0.01" min="0" max="100" className="mt-1 w-full" value={data.ppn_rate} onChange={(e) => setData('ppn_rate', e.target.value)} />
+                </div>
+                <div>
+                    <label className="text-xs font-medium text-[#5B6B82]">DP Dipakai (Rp)</label>
+                    <PriceInput value={data.dp_applied} onChange={(e) => setData('dp_applied', e.target.value)} className="mt-1 block w-full" />
+                </div>
+                <div>
+                    <label className="text-xs font-medium text-[#5B6B82]">Retensi %</label>
+                    <Input type="number" step="0.01" min="0" max="100" className="mt-1 w-full" value={data.retention_pct} onChange={(e) => setData('retention_pct', e.target.value)} placeholder="0" />
+                </div>
+                <div>
+                    <label className="text-xs font-medium text-[#5B6B82]">Tgl Faktur Pajak</label>
+                    <Input type="date" className="mt-1 w-full" value={data.tax_invoice_date} onChange={(e) => setData('tax_invoice_date', e.target.value)} />
+                </div>
+                <p className="col-span-2 text-[11px] leading-snug text-[#5B6B82] sm:col-span-4">
+                    PPN dihitung dari DPP (subtotal x 11/12) lalu ditambahkan ke total tagihan. Isi 0 bila tidak dikenakan PPN. Retensi mengurangi total yang dibayar saat ini.
+                </p>
+                <div className="col-span-2">
+                    <label className="text-xs font-medium text-[#5B6B82]">NSFP</label>
+                    <Input className="mt-1 w-full" value={data.nsfp} onChange={(e) => setData('nsfp', e.target.value)} placeholder="Nomor Seri Faktur Pajak" />
+                </div>
+                <div className="col-span-2">
+                    <label className="text-xs font-medium text-[#5B6B82]">No. Faktur Pajak</label>
+                    <Input className="mt-1 w-full" value={data.tax_invoice_no} onChange={(e) => setData('tax_invoice_no', e.target.value)} placeholder="010.045-..." />
+                </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                    <label className="text-xs font-medium text-[#5B6B82]">Tahap Invoice</label>
+                    <Select className="mt-1 w-full" value={data.invoice_kind || 'umum'} onChange={(v) => setData('invoice_kind', v)}
+                        options={[{ value: 'umum', label: 'Umum' }, { value: 'dp', label: 'Charter - DP' }, { value: 'pelunasan', label: 'Charter - Pelunasan' }, { value: 'dp100', label: 'Charter - DP 100%' }]}
+                    />
+                </div>
+                <div className="sm:col-span-2">
+                    <label className="text-xs font-medium text-[#5B6B82]">Catatan</label>
+                    <Input.TextArea rows={2} className="mt-1 w-full" value={data.notes} onChange={(e) => setData('notes', e.target.value)} placeholder="Catatan invoice (opsional)" />
+                </div>
+            </div>
+        </>
+    );
+}
+
 export default function FinanceIndex({
     tab, canManage, customers, suppliers, voyagesList, cashAccounts, serviceCatalog,
-    invoices, openInvoices, aging, openBills, assistTotal, schedules, cashTransactions,
+    invoices, openInvoices, aging, receivableByCategory, openBills, assistTotal, schedules, cashTransactions,
     entries, bbAccount, bbAccounts, bbLines, bbBalance, lrPeriod, pendapatan, beban,
     neracaAsof, neracaRows, labaBerjalan, revenues, expenses, projectPL, pajakPeriod,
     ppnKeluaran, ppnMasukan, ppnNet, pph23Kutip, withholdings, payrollPeriods, assets,
@@ -196,6 +607,28 @@ export default function FinanceIndex({
     periodClosures = [], closedPeriods = [],
 }: PageProps<Record<string, any>>) {
     const [modal, setModal] = useState<null | 'invoice' | 'bill' | 'payInvoice' | 'payBill' | 'cash' | 'journal' | 'editInvoice' | 'editBill' | 'editCash' | 'editJournal' | 'addAsset' | 'editAsset' | 'addSchedule' | 'editSchedule' | 'addAccount' | 'editAccount' | 'editPayrollEntry' | 'po' | 'rab' | 'rabEdit' | 'budgetDetail'>(null);
+    // Daftar customer untuk modal invoice: gabungan prop server + customer yang ditambah pada sesi ini.
+    const [customerList, setCustomerList] = useState<InvoiceCustomer[]>(() =>
+        (customers ?? []).map((c: any) => ({ id: String(c.id), name: String(c.name ?? '') })),
+    );
+    useEffect(() => {
+        const incoming: InvoiceCustomer[] = (customers ?? []).map((c: any) => ({ id: String(c.id), name: String(c.name ?? '') }));
+        setCustomerList((prev) => {
+            const map = new Map<string, InvoiceCustomer>();
+            incoming.forEach((c) => map.set(c.id, c));
+            prev.forEach((c) => {
+                if (!map.has(c.id)) map.set(c.id, c);
+            });
+            return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+        });
+    }, [customers]);
+    const handleCustomerCreated = (customer: InvoiceCustomer) => {
+        setCustomerList((prev) => (
+            prev.some((c) => c.id === customer.id)
+                ? prev
+                : [...prev, customer].sort((a, b) => a.name.localeCompare(b.name))
+        ));
+    };
     const [payrollPayTarget, setPayrollPayTarget] = useState<PayrollPayEntry | null>(null);
     const [editBudget, setEditBudget] = useState<any>(null);
     const [budgetDetail, setBudgetDetail] = useState<any>(null);
@@ -239,6 +672,7 @@ export default function FinanceIndex({
     const [busy, setBusy] = useState(false);
     const [invoiceQuery, setInvoiceQuery] = useState('');
     const [invoiceStatus, setInvoiceStatus] = useState<'all' | 'unpaid' | 'partial' | 'paid'>('all');
+    const [piutangCategory, setPiutangCategory] = useState<PiutangCategoryFilter>('all');
     const [accountQuery, setAccountQuery] = useState('');
     const filteredAccounts = useMemo(() => {
         const q = accountQuery.trim().toLowerCase();
@@ -274,9 +708,91 @@ export default function FinanceIndex({
         });
     }, [invoiceRows, invoiceQuery, invoiceStatus]);
 
+    // Ringkasan piutang per kategori: pakai prop backend bila tersedia,
+    // jika tidak dihitung dari openInvoices agar tampilan tetap berfungsi.
+    const piutangSummary = useMemo<Record<ReceivableCategoryKey, ReceivableSummary>>(() => {
+        const empty = (): ReceivableSummary => ({
+            total: 0, count: 0, overdue_count: 0, overdue_total: 0,
+            aging: { jatuh_tempo: 0, lebih_30: 0, lebih_60: 0, lebih_90: 0 },
+        });
+        const out: Record<ReceivableCategoryKey, ReceivableSummary> = { keagenan: empty(), supplier: empty() };
+
+        if (receivableByCategory) {
+            (['keagenan', 'supplier'] as const).forEach((key) => {
+                const src = receivableByCategory[key];
+                if (!src) return;
+                out[key] = {
+                    total: Number(src.total ?? 0),
+                    count: Number(src.count ?? 0),
+                    overdue_count: Number(src.overdue_count ?? 0),
+                    overdue_total: Number(src.overdue_total ?? 0),
+                    aging: {
+                        jatuh_tempo: Number(src.aging?.jatuh_tempo ?? 0),
+                        lebih_30: Number(src.aging?.lebih_30 ?? 0),
+                        lebih_60: Number(src.aging?.lebih_60 ?? 0),
+                        lebih_90: Number(src.aging?.lebih_90 ?? 0),
+                    },
+                };
+            });
+            return out;
+        }
+
+        (openInvoices ?? []).forEach((i: any) => {
+            const key = receivableCategoryOf(i.receivable_category);
+            const sisa = Number(i.sisa ?? 0);
+            const lewat = Number(i.hari_lewat ?? 0);
+            out[key].total += sisa;
+            out[key].count += 1;
+            if (lewat > 0) {
+                out[key].overdue_count += 1;
+                out[key].overdue_total += sisa;
+            }
+            const bucket: keyof ReceivableAging = lewat <= 0 ? 'jatuh_tempo' : lewat <= 30 ? 'lebih_30' : lewat <= 60 ? 'lebih_60' : 'lebih_90';
+            out[key].aging[bucket] += sisa;
+        });
+        return out;
+    }, [receivableByCategory, openInvoices]);
+
+    const piutangTotals = useMemo(() => {
+        const k = piutangSummary.keagenan;
+        const s = piutangSummary.supplier;
+        return {
+            total: k.total + s.total,
+            count: k.count + s.count,
+            overdue_count: k.overdue_count + s.overdue_count,
+            aging: {
+                jatuh_tempo: k.aging.jatuh_tempo + s.aging.jatuh_tempo,
+                lebih_30: k.aging.lebih_30 + s.aging.lebih_30,
+                lebih_60: k.aging.lebih_60 + s.aging.lebih_60,
+                lebih_90: k.aging.lebih_90 + s.aging.lebih_90,
+            } as ReceivableAging,
+        };
+    }, [piutangSummary]);
+
+    const piutangCategoryTabs: Array<{ key: PiutangCategoryFilter; label: string; total: number; count: number; overdue: number }> = [
+        { key: 'all', label: 'Semua Piutang', total: piutangTotals.total, count: piutangTotals.count, overdue: piutangTotals.overdue_count },
+        ...RECEIVABLE_CATEGORIES.map((c) => ({
+            key: c.key as PiutangCategoryFilter,
+            label: c.label,
+            total: piutangSummary[c.key].total,
+            count: piutangSummary[c.key].count,
+            overdue: piutangSummary[c.key].overdue_count,
+        })),
+    ];
+
+    const activeAging: ReceivableAging = piutangCategory === 'all' ? (aging ?? piutangTotals.aging) : piutangSummary[piutangCategory].aging;
+    const selectedPiutang = piutangCategory === 'all' ? null : piutangSummary[piutangCategory];
+    const filteredOpenInvoices = useMemo<any[]>(() => {
+        const rows = (openInvoices ?? []) as any[];
+        if (piutangCategory === 'all') return rows;
+        return rows.filter((i) => receivableCategoryOf(i.receivable_category) === piutangCategory);
+    }, [openInvoices, piutangCategory]);
+
     const editInvoiceForm = useForm({
-        customer_id: '', voyage_id: '', issue_date: '', due_date: '', pph23: false, notes: '',
+        customer_id: '', voyage_id: '', issue_date: '', due_date: '',
+        pph_type: 'none', pph23: false, pph_rate: '0', notes: '',
         ppn_rate: '12', dp_applied: '0', retention_pct: '0', nsfp: '', tax_invoice_no: '', tax_invoice_date: '',
+        invoice_kind: 'umum', receivable_category: '',
         items: [{ description: '', qty: '1', price: '', kind: 'jasa' }],
     });
     const editBillForm = useForm({
@@ -317,7 +833,7 @@ export default function FinanceIndex({
 
     const invoiceForm = useForm({
         customer_id: '', voyage_id: '', issue_date: new Date().toISOString().slice(0, 10),
-        due_date: '', pph23: false, fp_number: '', invoice_kind: 'umum', pph_rate: '',
+        due_date: '', pph_type: 'none', pph23: false, pph_rate: '0', invoice_kind: 'umum', receivable_category: '',
         ppn_rate: '12', dp_applied: '0', retention_pct: '0', nsfp: '', tax_invoice_no: '', tax_invoice_date: '',
         notes: '',
         items: [{ description: 'Jasa Towing (Penarikan)', qty: '1', price: '15000000', kind: 'jasa' }],
@@ -464,7 +980,20 @@ export default function FinanceIndex({
                         locale={{ emptyText: invoiceQuery || invoiceStatus !== 'all' ? 'Tidak ada invoice yang cocok dengan pencarian/filter.' : 'Belum ada invoice.' }}
                         columns={[
                         { title: 'Nomor', dataIndex: 'number', key: 'number', width: 100, render: (t: string) => <span className="whitespace-nowrap text-[12.5px] font-medium text-[#0F172A]">{t}</span> },
-                        { title: 'Customer', dataIndex: 'customer_name', key: 'customer_name', width: 170, render: (t: string) => <span className="text-[#5B6B82]">{t}</span> },
+                        {
+                            title: 'Customer', dataIndex: 'customer_name', key: 'customer_name', width: 190,
+                            render: (t: string, r: any) => {
+                                const category = receivableCategoryOf(r.receivable_category);
+                                return (
+                                    <div className="flex flex-col items-start gap-1">
+                                        <span className="text-[#5B6B82]">{t}</span>
+                                        <Badge tone={RECEIVABLE_CATEGORY_TONES[category]} dot={false}>
+                                            {RECEIVABLE_CATEGORY_SHORT[category]}
+                                        </Badge>
+                                    </div>
+                                );
+                            },
+                        },
                         { title: 'Jatuh Tempo', dataIndex: 'due_date', key: 'due_date', width: 96, render: (t: string) => <span className="whitespace-nowrap text-[12.5px] text-[#5B6B82]">{formatDate(t)}</span> },
                         {
                             title: 'Total', dataIndex: 'total', key: 'total', align: 'right' as const, width: 200,
@@ -473,7 +1002,7 @@ export default function FinanceIndex({
                                     <p className="whitespace-nowrap font-semibold tabular-nums text-[#0F172A]">{formatRupiah(r.total)}</p>
                                     <p className="mt-0.5 text-[10px] leading-snug tabular-nums text-[#8796AA]">
                                         DPP {formatNumber(Number(r.subtotal ?? 0))} · PPN {formatNumber(Number(r.ppn_amount ?? 0))}
-                                        {Number(r.pph23_amount ?? 0) > 0 ? ` · PPh 23 ${formatNumber(Number(r.pph23_amount))}` : ''}
+                                        {Number(r.pph23_amount ?? 0) > 0 ? ` · PPh ${formatNumber(Number(r.pph23_amount))}` : ''}
                                     </p>
                                 </div>
                             ),
@@ -510,18 +1039,33 @@ export default function FinanceIndex({
                                     label: 'Edit',
                                     onClick: () => {
                                         setEditTarget(r);
+                                        const pph = resolveInvoicePph(r);
+                                        const items: InvoiceItemRow[] = Array.isArray(r.items) && r.items.length > 0
+                                            ? r.items.map((it: any) => ({
+                                                description: String(it.description ?? ''),
+                                                qty: String(it.qty ?? 1),
+                                                price: String(it.price ?? 0),
+                                                kind: it.kind === 'material' ? 'material' : 'jasa',
+                                            }))
+                                            : [{ description: r.notes || 'Item invoice', qty: '1', price: String(r.subtotal ?? r.total ?? 0), kind: 'jasa' }];
                                         editInvoiceForm.setData({
-                                            customer_id: String(r.customer_id ?? ''), voyage_id: r.voyage_id ? String(r.voyage_id) : '',
+                                            customer_id: String(r.customer_id ?? ''),
+                                            voyage_id: r.voyage_id ? String(r.voyage_id) : '',
                                             issue_date: String(r.issue_date ?? '').slice(0, 10),
                                             due_date: r.due_date ? String(r.due_date).slice(0, 10) : '',
-                                            pph23: Number(r.pph23_amount) > 0, notes: r.notes ?? '',
+                                            pph_type: pph.pph_type,
+                                            pph23: pph.pph23,
+                                            pph_rate: pph.pph_rate,
+                                            notes: r.notes ?? '',
+                                            receivable_category: r.receivable_category ? receivableCategoryOf(r.receivable_category) : '',
+                                            invoice_kind: r.invoice_kind ?? 'umum',
                                             ppn_rate: String(r.ppn_rate ?? 12),
                                             dp_applied: String(r.dp_applied ?? 0),
                                             retention_pct: String(r.retention_pct ?? 0),
                                             nsfp: r.nsfp ?? '',
-                                            tax_invoice_no: r.tax_invoice_no ?? '',
+                                            tax_invoice_no: r.tax_invoice_no || r.fp_number || '',
                                             tax_invoice_date: r.tax_invoice_date ? String(r.tax_invoice_date).slice(0, 10) : '',
-                                            items: [{ description: r.notes || 'Item invoice', qty: '1', price: String(r.subtotal ?? r.total), kind: 'jasa' }],
+                                            items,
                                         });
                                         setModal('editInvoice');
                                     },
@@ -546,46 +1090,112 @@ export default function FinanceIndex({
                 </>
             )}
             {tab === 'piutang' && (
-                <Row gutter={[20, 20]}>
-                    <Col xs={24} xl={8}>
-                        <Card title="Aging Piutang">
-                            <div className="space-y-2 text-sm">
-                                {([
-                                    ['Belum Jatuh Tempo', aging?.jatuh_tempo, 'text-[#15803D]'],
-                                    ['\u2264 30 Hari Lewat', aging?.lebih_30, 'text-[#B45309]'],
-                                    ['31\u201360 Hari', aging?.lebih_60, 'text-[#B45309]'],
-                                    ['> 60 Hari', aging?.lebih_90, 'text-[#1D4E9E]'],
-                                ] as const).map(([l, v, c]) => (
-                                    <div key={l} className="flex justify-between border-b border-[#E2E8F0] py-2">
-                                        <span className="text-[#5B6B82]">{l}</span>
-                                        <span className={classNames('font-semibold tabular-nums', c)}>{formatRupiah((v as number) ?? 0)}</span>
+                <>
+                    <Card
+                        className="mb-5"
+                        title="Kategori Piutang"
+                        description="Pilih kategori untuk menyaring aging dan daftar invoice outstanding. Piutang Keagenan untuk tagihan jasa keagenan, Piutang Supplier untuk tagihan non-keagenan."
+                    >
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" role="tablist" aria-label="Kategori piutang">
+                            {piutangCategoryTabs.map((item) => {
+                                const active = piutangCategory === item.key;
+                                return (
+                                    <button
+                                        key={item.key}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={active}
+                                        onClick={() => setPiutangCategory(item.key)}
+                                        className={`rounded-xl border px-4 py-3 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+                                            active
+                                                ? 'border-primary/50 bg-primary-tint shadow-[0_10px_24px_-18px_rgba(29,78,158,0.6)]'
+                                                : 'border-[#E2E8F0] bg-white hover:border-primary/30 hover:bg-[#F8FAFD]'
+                                        }`}
+                                    >
+                                        <span className="flex items-center justify-between gap-2">
+                                            <span className={`text-[13px] font-semibold leading-tight ${active ? 'text-primary' : 'text-ink'}`}>{item.label}</span>
+                                            <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] leading-none ${active ? 'bg-primary text-white' : 'bg-[#F3F6FA] text-[#5B6B82]'}`}>
+                                                {formatNumber(item.count)}
+                                            </span>
+                                        </span>
+                                        <span className="mt-1.5 block text-base font-semibold tabular-nums text-[#0F172A]">{formatRupiah(item.total)}</span>
+                                        <span className="mt-0.5 block text-[11px] leading-tight text-[#5B6B82]">{formatNumber(item.overdue)} invoice lewat jatuh tempo</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </Card>
+                    <Row gutter={[20, 20]}>
+                        <Col xs={24} xl={8}>
+                            <Card
+                                title={piutangCategory === 'all' ? 'Aging Piutang' : `Aging ${RECEIVABLE_CATEGORY_LABELS[piutangCategory]}`}
+                                description={piutangCategory === 'all' ? 'Seluruh invoice terbuka.' : `Hanya invoice kategori ${RECEIVABLE_CATEGORY_SHORT[piutangCategory]}.`}
+                            >
+                                <div className="mb-3 grid grid-cols-2 gap-2">
+                                    <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFD] px-3 py-2">
+                                        <p className="text-[11px] text-[#5B6B82]">Total Outstanding</p>
+                                        <p className="mt-0.5 text-base font-semibold tabular-nums text-[#0F172A]">{formatRupiah(selectedPiutang ? selectedPiutang.total : piutangTotals.total)}</p>
                                     </div>
-                                ))}
-                            </div>
-                        </Card>
-                    </Col>
-                    <Col xs={24} xl={16}>
-                        <Card title="Invoice Outstanding">
-                            <ul className="space-y-2">
-                                {(openInvoices ?? []).map((i: any) => (
-                                    <li key={i.id} id={`record-invoice-${i.id}`} className="flex items-center justify-between rounded-lg border border-[#E2E8F0] px-3 py-2.5 text-sm">
-                                        <div>
-                                            <p className="font-medium text-[#0F172A]">{i.number} {'\u00b7'} {i.customer_name}</p>
-                                            <p className="text-xs text-[#5B6B82]">
-                                                Jatuh tempo {formatDate(i.due_date)}
-                                                {i.hari_lewat > 0 && <span className="font-semibold text-[#1D4E9E]"> {'\u00b7'} lewat {i.hari_lewat} hari</span>}
-                                            </p>
+                                    <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFD] px-3 py-2">
+                                        <p className="text-[11px] text-[#5B6B82]">Invoice Terbuka</p>
+                                        <p className="mt-0.5 text-base font-semibold tabular-nums text-[#0F172A]">{formatNumber(selectedPiutang ? selectedPiutang.count : piutangTotals.count)}</p>
+                                        <p className="mt-0.5 text-[10px] leading-tight text-[#B45309]">{formatNumber(selectedPiutang ? selectedPiutang.overdue_count : piutangTotals.overdue_count)} lewat jatuh tempo</p>
+                                    </div>
+                                </div>
+                                <div className="space-y-2 text-sm">
+                                    {([
+                                        ['Belum Jatuh Tempo', activeAging.jatuh_tempo, 'text-[#15803D]'],
+                                        ['\u2264 30 Hari Lewat', activeAging.lebih_30, 'text-[#B45309]'],
+                                        ['31\u201360 Hari', activeAging.lebih_60, 'text-[#B45309]'],
+                                        ['> 60 Hari', activeAging.lebih_90, 'text-[#1D4E9E]'],
+                                    ] as const).map(([l, v, c]) => (
+                                        <div key={l} className="flex justify-between border-b border-[#E2E8F0] py-2">
+                                            <span className="text-[#5B6B82]">{l}</span>
+                                            <span className={classNames('font-semibold tabular-nums', c)}>{formatRupiah((v as number) ?? 0)}</span>
                                         </div>
-                                        <div className="text-right">
-                                            <p className="font-semibold tabular-nums text-[#0F172A]">{formatRupiah(i.sisa)}</p>
-                                            {canManage && <button type="button" onClick={() => { setPayTarget({ kind: 'invoice', id: i.id, sisa: i.sisa, label: i.number }); setModal('payInvoice'); }} className="btn btn-secondary btn-sm">Bayar</button>}
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
-                        </Card>
-                    </Col>
-                </Row>
+                                    ))}
+                                </div>
+                            </Card>
+                        </Col>
+                        <Col xs={24} xl={16}>
+                            <Card
+                                title={piutangCategory === 'all' ? 'Invoice Outstanding' : `Invoice Outstanding ${RECEIVABLE_CATEGORY_LABELS[piutangCategory]}`}
+                                description={piutangCategory === 'all' ? 'Gabungan piutang keagenan dan supplier.' : `Daftar tagihan terbuka kategori ${RECEIVABLE_CATEGORY_SHORT[piutangCategory]}.`}
+                                actions={piutangCategory === 'all' ? undefined : (
+                                    <Badge tone={RECEIVABLE_CATEGORY_TONES[piutangCategory]}>{RECEIVABLE_CATEGORY_LABELS[piutangCategory]}</Badge>
+                                )}
+                            >
+                                {filteredOpenInvoices.length === 0 ? (
+                                    <p className="rounded-lg border border-dashed border-[#E2E8F0] px-3 py-6 text-center text-sm text-[#5B6B82]">
+                                        Belum ada piutang pada kategori ini.
+                                    </p>
+                                ) : (
+                                    <ul className="space-y-2">
+                                        {filteredOpenInvoices.map((i: any) => {
+                                            const category = receivableCategoryOf(i.receivable_category);
+                                            return (
+                                                <li key={i.id} id={`record-invoice-${i.id}`} className="flex items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] px-3 py-2.5 text-sm">
+                                                    <div className="min-w-0">
+                                                        <p className="font-medium text-[#0F172A]">{i.number} {'\u00b7'} {i.customer_name}</p>
+                                                        <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[#5B6B82]">
+                                                            <Badge tone={RECEIVABLE_CATEGORY_TONES[category]} dot={false}>{RECEIVABLE_CATEGORY_SHORT[category]}</Badge>
+                                                            <span>Jatuh tempo {formatDate(i.due_date)}</span>
+                                                            {i.hari_lewat > 0 && <span className="font-semibold text-[#1D4E9E]">{'\u00b7'} lewat {i.hari_lewat} hari</span>}
+                                                        </p>
+                                                    </div>
+                                                    <div className="shrink-0 text-right">
+                                                        <p className="font-semibold tabular-nums text-[#0F172A]">{formatRupiah(i.sisa)}</p>
+                                                        {canManage && <button type="button" onClick={() => { setPayTarget({ kind: 'invoice', id: i.id, sisa: i.sisa, label: i.number }); setModal('payInvoice'); }} className="btn btn-secondary btn-sm">Bayar</button>}
+                                                    </div>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                )}
+                            </Card>
+                        </Col>
+                    </Row>
+                </>
             )}
 
             {tab === 'hutang' && (
@@ -1329,7 +1939,7 @@ export default function FinanceIndex({
                 onClose={() => setModal(null)}
                 maxWidth="4xl"
                 title="Buat Invoice Jasa"
-                description="PPN 11% dihitung otomatis. Total tagihan = subtotal + PPN - PPh. FP hanya dicatat nomornya, sistem tidak menerbitkan Faktur Pajak."
+                description="PPN dihitung dari DPP (11/12 subtotal) dan ditambahkan ke total. PPh dipotong dari nilai jasa dan mengurangi total tagihan. Faktur Pajak hanya dicatat nomornya, sistem tidak menerbitkan Faktur Pajak."
                 footer={
                     <>
                         <SecondaryButton type="button" onClick={() => setModal(null)}>Batal</SecondaryButton>
@@ -1339,112 +1949,14 @@ export default function FinanceIndex({
             >
                 <form id="invoice-form" onSubmit={submitInvoice} className="p-4 sm:p-6">
                     <FormErrors errors={invoiceForm.errors} />
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Customer *</label>
-                            <Select className="mt-1 w-full" value={invoiceForm.data.customer_id || undefined} onChange={(v) => invoiceForm.setData('customer_id', v)} placeholder="Pilih customer"
-                                options={(customers ?? []).map((c: any) => ({ value: String(c.id), label: c.name }))}
-                            />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Tertaut Voyage (Project P&L)</label>
-                            <Select className="mt-1 w-full" value={invoiceForm.data.voyage_id || undefined} onChange={(v) => invoiceForm.setData('voyage_id', v)} placeholder="Tanpa voyage" allowClear
-                                options={(voyagesList ?? []).map((v: any) => ({ value: String(v.id), label: `${v.voyage_code} (${v.origin} → ${v.destination})` }))}
-                            />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Tanggal *</label>
-                            <Input type="date" className="mt-1 w-full" value={invoiceForm.data.issue_date} onChange={(e) => invoiceForm.setData('issue_date', e.target.value)} />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Jatuh Tempo</label>
-                            <Input type="date" className="mt-1 w-full" value={invoiceForm.data.due_date} onChange={(e) => invoiceForm.setData('due_date', e.target.value)} />
-                        </div>
-                    </div>
-
-                    <div className="mt-5">
-                        <div className="flex items-center justify-between gap-2">
-                            <label className="text-xs font-medium text-[#5B6B82]">Item (towing / sewa tongkang / tiket)</label>
-                            <button type="button" onClick={() => invoiceForm.setData('items', [...invoiceForm.data.items, { description: 'Tiket Penumpang', qty: '1', price: '185000', kind: 'jasa' }])} className="text-xs font-medium text-[#1D4E9E] hover:underline">+ Tambah baris</button>
-                        </div>
-                        <div className="mt-2 space-y-2">
-                            {invoiceForm.data.items.map((item, idx) => (
-                                <div key={idx} className="grid grid-cols-1 gap-2 rounded-xl border border-[#E2E8F0] p-2 sm:grid-cols-12 sm:items-center sm:border-0 sm:p-0">
-                                    <div className="sm:col-span-4">
-                                        <Select className="w-full" value={item.description || undefined} placeholder="Pilih layanan"
-                                            onChange={(v) => {
-                                                const cat = (serviceCatalog ?? []).find((s: any) => s.name === v);
-                                                invoiceForm.setData('items', invoiceForm.data.items.map((p, i) => i === idx ? { ...p, description: v, price: cat ? String(cat.default_price) : p.price } : p));
-                                            }}
-                                            options={(serviceCatalog ?? []).filter((s: any) => s.kind === 'pendapatan').map((s: any) => ({ value: s.name, label: s.name }))}
-                                        />
-                                    </div>
-                                    <div className="sm:col-span-2">
-                                        <Select className="w-full" value={item.kind || 'jasa'} onChange={(v) => invoiceForm.setData('items', invoiceForm.data.items.map((p, i) => i === idx ? { ...p, kind: v } : p))}
-                                            options={[{ value: 'jasa', label: 'Jasa' }, { value: 'material', label: 'Material' }]}
-                                        />
-                                    </div>
-                                    <div className="sm:col-span-2">
-                                        <NumericInput decimalPlaces={2} value={item.qty} onChange={(e) => invoiceForm.setData('items', invoiceForm.data.items.map((p, i) => i === idx ? { ...p, qty: e.target.value } : p))} className="w-full" />
-                                    </div>
-                                    <div className="sm:col-span-4">
-                                        <PriceInput value={item.price} onChange={(e) => invoiceForm.setData('items', invoiceForm.data.items.map((p, i) => i === idx ? { ...p, price: e.target.value } : p))} className="w-full" />
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    <label className="mt-4 flex items-center gap-2 text-sm">
-                        <Checkbox checked={invoiceForm.data.pph23} onChange={(e) => invoiceForm.setData('pph23', e.target.checked)} />
-                        Potong PPh 23 jasa (2%) - hanya atas nilai jasa
-                    </label>
-
-                    <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">PPN % (DPP 11/12)</label>
-                            <Input type="number" step="0.01" className="mt-1 w-full" value={invoiceForm.data.ppn_rate} onChange={(e) => invoiceForm.setData('ppn_rate', e.target.value)} />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">DP Dipakai (Rp)</label>
-                            <PriceInput value={invoiceForm.data.dp_applied} onChange={(e) => invoiceForm.setData('dp_applied', e.target.value)} className="mt-1 block w-full" />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Retensi %</label>
-                            <Input type="number" step="0.01" min="0" max="100" className="mt-1 w-full" value={invoiceForm.data.retention_pct} onChange={(e) => invoiceForm.setData('retention_pct', e.target.value)} placeholder="0" />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Tgl Faktur Pajak</label>
-                            <Input type="date" className="mt-1 w-full" value={invoiceForm.data.tax_invoice_date} onChange={(e) => invoiceForm.setData('tax_invoice_date', e.target.value)} />
-                        </div>
-                        <div className="col-span-2">
-                            <label className="text-xs font-medium text-[#5B6B82]">NSFP</label>
-                            <Input className="mt-1 w-full" value={invoiceForm.data.nsfp} onChange={(e) => invoiceForm.setData('nsfp', e.target.value)} placeholder="Nomor Seri Faktur Pajak" />
-                        </div>
-                        <div className="col-span-2">
-                            <label className="text-xs font-medium text-[#5B6B82]">No. Faktur Pajak</label>
-                            <Input className="mt-1 w-full" value={invoiceForm.data.tax_invoice_no} onChange={(e) => invoiceForm.setData('tax_invoice_no', e.target.value)} placeholder="010.045-..." />
-                        </div>
-                    </div>
-
-                    <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Tahap Invoice</label>
-                            <Select className="mt-1 w-full" value={invoiceForm.data.invoice_kind} onChange={(v) => invoiceForm.setData('invoice_kind', v)}
-                                options={[{ value: 'umum', label: 'Umum' }, { value: 'dp', label: 'Charter - DP' }, { value: 'pelunasan', label: 'Charter - Pelunasan' }, { value: 'dp100', label: 'Charter - DP 100%' }]}
-                            />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Tarif PPh (khusus; kosongkan = 2%)</label>
-                            <Select className="mt-1 w-full" value={invoiceForm.data.pph_rate || undefined} onChange={(v) => invoiceForm.setData('pph_rate', v)} placeholder="Ikuti checkbox PPh 23" allowClear
-                                options={[{ value: '0.012', label: '1,2% (charter, materi klien)' }, { value: '0.02', label: '2% (jasa reguler)' }, { value: '0.005', label: '0,5%' }]}
-                            />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">No. Faktur Pajak</label>
-                            <Input className="mt-1 w-full" value={invoiceForm.data.fp_number} onChange={(e) => invoiceForm.setData('fp_number', e.target.value)} placeholder="010.045-777.197.2026" />
-                        </div>
-                    </div>
+                    <InvoiceFormFields
+                        data={invoiceForm.data as unknown as InvoiceFormData}
+                        setData={invoiceForm.setData as any}
+                        customers={customerList}
+                        voyagesList={voyagesList ?? []}
+                        serviceCatalog={serviceCatalog ?? []}
+                        onCustomerCreated={handleCustomerCreated}
+                    />
                 </form>
             </Modal>
 
@@ -1683,9 +2195,9 @@ export default function FinanceIndex({
             <Modal
                 show={modal === 'editInvoice'}
                 onClose={closeEdit}
-                maxWidth="3xl"
+                maxWidth="4xl"
                 title={`Edit Invoice ${editTarget?.number ?? ''}`}
-                description="Hanya invoice tanpa pembayaran. Jurnal ditulis ulang otomatis."
+                description="Hanya invoice tanpa pembayaran. PPN ditambahkan ke total, PPh dipotong dari nilai jasa. Jurnal dan catatan PPh ditulis ulang otomatis."
                 footer={
                     <>
                         <SecondaryButton type="button" onClick={closeEdit}>Batal</SecondaryButton>
@@ -1695,66 +2207,14 @@ export default function FinanceIndex({
             >
                 <form id="edit-invoice-form" onSubmit={submitEditInvoice} className="p-4 sm:p-6">
                     <FormErrors errors={editInvoiceForm.errors} />
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Customer *</label>
-                            <Select className="mt-1 w-full" value={editInvoiceForm.data.customer_id || undefined} onChange={(v) => editInvoiceForm.setData('customer_id', v)} placeholder="Pilih customer"
-                                options={(customers ?? []).map((c: any) => ({ value: String(c.id), label: c.name }))}
-                            />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Tertaut Voyage</label>
-                            <Select className="mt-1 w-full" value={editInvoiceForm.data.voyage_id || undefined} onChange={(v) => editInvoiceForm.setData('voyage_id', v)} placeholder="Tanpa voyage" allowClear
-                                options={(voyagesList ?? []).map((v: any) => ({ value: String(v.id), label: v.voyage_code }))}
-                            />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Tanggal *</label>
-                            <Input type="date" className="mt-1 w-full" value={editInvoiceForm.data.issue_date} onChange={(e) => editInvoiceForm.setData('issue_date', e.target.value)} />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Jatuh Tempo</label>
-                            <Input type="date" className="mt-1 w-full" value={editInvoiceForm.data.due_date} onChange={(e) => editInvoiceForm.setData('due_date', e.target.value)} />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Deskripsi Item *</label>
-                            <Input className="mt-1 w-full" value={editInvoiceForm.data.items[0].description} onChange={(e) => editInvoiceForm.setData('items', [{ ...editInvoiceForm.data.items[0], description: e.target.value }])} placeholder="mis. Jasa Towing" />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Nilai (Rp) *</label>
-                            <PriceInput value={editInvoiceForm.data.items[0].price} onChange={(e) => editInvoiceForm.setData('items', [{ ...editInvoiceForm.data.items[0], price: e.target.value }])} className="mt-1 block w-full" />
-                        </div>
-                        <div className="sm:col-span-2">
-                            <label className="flex items-center gap-2 text-sm">
-                                <Checkbox checked={editInvoiceForm.data.pph23} onChange={(e) => editInvoiceForm.setData('pph23', e.target.checked)} />
-                                Potong PPh 23 (2%) - hanya atas jasa; PPN dihitung otomatis
-                            </label>
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">PPN % (DPP 11/12)</label>
-                            <Input type="number" step="0.01" className="mt-1 w-full" value={editInvoiceForm.data.ppn_rate} onChange={(e) => editInvoiceForm.setData('ppn_rate', e.target.value)} />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">DP Dipakai (Rp)</label>
-                            <PriceInput value={editInvoiceForm.data.dp_applied} onChange={(e) => editInvoiceForm.setData('dp_applied', e.target.value)} className="mt-1 block w-full" />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Retensi %</label>
-                            <Input type="number" step="0.01" className="mt-1 w-full" value={editInvoiceForm.data.retention_pct} onChange={(e) => editInvoiceForm.setData('retention_pct', e.target.value)} />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">NSFP</label>
-                            <Input className="mt-1 w-full" value={editInvoiceForm.data.nsfp} onChange={(e) => editInvoiceForm.setData('nsfp', e.target.value)} />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">No. Faktur Pajak</label>
-                            <Input className="mt-1 w-full" value={editInvoiceForm.data.tax_invoice_no} onChange={(e) => editInvoiceForm.setData('tax_invoice_no', e.target.value)} />
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-[#5B6B82]">Tgl Faktur Pajak</label>
-                            <Input type="date" className="mt-1 w-full" value={editInvoiceForm.data.tax_invoice_date} onChange={(e) => editInvoiceForm.setData('tax_invoice_date', e.target.value)} />
-                        </div>
-                    </div>
+                    <InvoiceFormFields
+                        data={editInvoiceForm.data as unknown as InvoiceFormData}
+                        setData={editInvoiceForm.setData as any}
+                        customers={customerList}
+                        voyagesList={voyagesList ?? []}
+                        serviceCatalog={serviceCatalog ?? []}
+                        onCustomerCreated={handleCustomerCreated}
+                    />
                 </form>
             </Modal>
 

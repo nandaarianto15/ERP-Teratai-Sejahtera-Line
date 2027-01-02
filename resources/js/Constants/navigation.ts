@@ -13,6 +13,7 @@ import {
     LayoutDashboard,
     ScrollText,
     Ship,
+    ShoppingCart,
     Terminal,
     Users,
     WalletCards,
@@ -46,6 +47,7 @@ export const NAV_ITEMS: NavItem[] = [
     { href: '/perjalanan', label: 'Perjalanan Kapal', icon: Anchor, permission: 'menu.voyages' },
     { href: '/operasional', label: 'Operasional', icon: Gauge, permission: 'menu.operations' },
     { href: '/inventory', label: 'Inventory', icon: Boxes, permission: 'menu.inventory' },
+    { href: '/permintaan-barang', label: 'Permintaan Barang', icon: ShoppingCart, permission: 'menu.item_requests' },
     { href: '/bbm', label: 'BBM', icon: Fuel, permission: 'menu.bbm' },
     { href: '/persetujuan', label: 'Persetujuan', icon: ClipboardCheck, permission: 'menu.approvals' },
 
@@ -73,6 +75,7 @@ export const ROLE_LABELS: Record<string, string> = {
     bbm: 'BBM',
     kepala_operasional: 'Kepala Operasional',
     finance: 'Finance',
+    kapten: 'Kapten / Awak Kapal',
     developer: 'Developer',
 };
 
@@ -98,7 +101,7 @@ export interface NavGroup {
 export const NAV_GROUP_DEFS: Array<{ key: string; label: string; hrefs: string[] }> = [
     { key: 'utama', label: 'Utama', hrefs: ['/dashboard'] },
     { key: 'persiapan', label: 'Persiapan & Kepatuhan', hrefs: ['/armada', '/dokumen'] },
-    { key: 'operasional', label: 'Operasional Pelayaran', hrefs: ['/perjalanan', '/operasional', '/inventory', '/bbm', '/persetujuan'] },
+    { key: 'operasional', label: 'Operasional Pelayaran', hrefs: ['/perjalanan', '/operasional', '/inventory', '/permintaan-barang', '/bbm', '/persetujuan'] },
     { key: 'sdm', label: 'SDM & Payroll', hrefs: ['/sdm', '/absensi', '/payroll'] },
     { key: 'keuangan', label: 'Keuangan & Analitik', hrefs: ['/keuangan', '/analytics', '/laporan'] },
     { key: 'sistem', label: 'Administrasi Sistem', hrefs: ['/audit', '/pengaturan', '/developer'] },
@@ -137,7 +140,7 @@ export const VOYAGE_STATUS_LABELS: Record<string, string> = {
     internal_review: 'Pemeriksaan Internal',
     awaiting_external_approval: 'Menunggu Persetujuan Eksternal',
     voyage_closure: 'Penutupan Perjalanan',
-    standby_bbm: 'Standby di Area BBM',
+    standby_bbm: 'Standby di Area Pengisian BBM',
     filling_bbm: 'Proses Pengisian BBM',
     to_vessel_point: 'Selesai Pengisian BBM / Menuju Titik Vessel',
     filling_vessel: 'Pengisian Vessel',
@@ -147,6 +150,8 @@ export const VOYAGE_STATUS_LABELS: Record<string, string> = {
     departed: 'Berangkat',
     in_transit: 'Dalam Pelayaran',
     arrived: 'Tiba',
+    to_unloading_point: 'Menuju Titik Bongkar/Muat',
+    anchored: 'Titik Berlabuh',
     completed: 'Selesai',
     delayed: 'Tertunda',
     cancelled: 'Dibatalkan',

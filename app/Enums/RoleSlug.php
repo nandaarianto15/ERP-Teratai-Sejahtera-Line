@@ -10,5 +10,6 @@ enum RoleSlug: string
     case Inventory = 'inventory';
     case KepalaOperasional = 'kepala_operasional';
     case Finance = 'finance';
+    case Kapten = 'kapten';
     case Developer = 'developer';
 }
